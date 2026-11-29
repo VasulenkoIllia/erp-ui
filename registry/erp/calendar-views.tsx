@@ -122,6 +122,8 @@ export default function CalendarViews(props: CalendarViewsProps) {
   )
   const menuEvent = menuId ? byId.get(menuId) : undefined
   const movingEvent = movingId ? byId.get(movingId) : undefined
+  // Меню зникає з анімацією вже тоді, коли вікно «Перенести…» взяло фокус: тоді меню його не повертає на подію.
+  const isMoving = useLatest(Boolean(movingEvent && onMove))
   const inputs = React.useMemo(
     () => events.map((event) => toInput(event, people, canMove)),
     [events, people, canMove],
@@ -210,7 +212,7 @@ export default function CalendarViews(props: CalendarViewsProps) {
           setMenuId(null)
           setMovingId(event.id)
         }}
-        focusAfter={focusedEvent}
+        focusAfter={() => (isMoving.current ? false : focusedEvent())}
       />
       {movingEvent && onMove ? (
         <CalendarMoveDialog

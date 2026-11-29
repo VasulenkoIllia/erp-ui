@@ -106,10 +106,10 @@ test.describe("календар: широкий екран", () => {
     await day(page, "2026-12-03")
       .getByRole("link", { name: /^Відкрити день/ })
       .click()
-    await expect(views.getByRole("button", { name: "День" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
+    // Точна назва: «День» без неї знаходить і «Тиждень».
+    await expect(
+      views.getByRole("button", { name: "День", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true")
     await expect(
       page.getByRole("button", { name: "Наступний день" }),
     ).toBeVisible()
@@ -150,6 +150,15 @@ test.describe("календар: широкий екран", () => {
     page,
   }) => {
     await open(page)
+    // Escape у вікні — нарада на місці, фокус на ній: меню, що зникло, фокуса не забрало.
+    const menu = await openMenu(page, "meeting-2")
+    await menu.getByRole("menuitem", { name: "Перенести…" }).press("Enter")
+    const dialog = page.getByRole("dialog", { name: "Перенести подію" })
+    await expect(dialog.getByRole("textbox", { name: "Дата" })).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    await expect(event(page, "meeting-2")).toBeFocused()
+
     await moveByKeyboard(page, "meeting-2", "04122026")
     await expect(
       day(page, "2026-12-04").locator('[data-calendar-event="meeting-2"]'),
@@ -212,7 +221,7 @@ test("телефон: список тижня й день, без горизон
   await expectNoHorizontalScroll(page)
   await expectNoA11yViolations(page)
 
-  await views.getByRole("button", { name: "День" }).click()
+  await views.getByRole("button", { name: "День", exact: true }).click()
   await expect(page.locator('[data-slot="calendar-toolbar"] h2')).toHaveText(
     "2 грудня 2026",
   )

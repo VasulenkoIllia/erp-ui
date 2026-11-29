@@ -191,8 +191,8 @@ export function CalendarEventMenu({
   renderLink?: CalendarRenderLink
   onClose: () => void
   onMove: (event: CalendarEvent) => void
-  /** Куди повернути фокус: елемент події, а не той, що FullCalendar уже замінив. */
-  focusAfter: () => HTMLElement | null
+  /** Куди повернути фокус: елемент події, а не той, що FullCalendar уже замінив; `false` — фокус уже взяло вікно. */
+  focusAfter: () => HTMLElement | null | false
 }) {
   const t = useErpUiT(ukCalendar)
   const popup = React.useRef<HTMLDivElement>(null)
