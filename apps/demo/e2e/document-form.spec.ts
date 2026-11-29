@@ -338,4 +338,40 @@ test.describe("великий документ на телефоні", () => {
       expect(focused.y + focused.height).toBeLessThanOrEqual(bar.y)
     await expectNoA11yViolations(page)
   })
+
+  test("поріг 12 рядків: прокрутка лишається на місці, новий рядок у фокусі на екрані", async ({
+    page,
+  }) => {
+    // Картки високі: перший кадр віртуального списку з оцінкою замість висот скоротив би сторінку,
+    // прокрутка стрибнула б до перших рядків, а новий рядок у фокусі пішов би за екран.
+    await openWith(page, {}, `${PAGE}?lines=11`)
+    await expect(rows(page)).toHaveCount(11)
+    const add = form(page).getByRole("button", { name: "Додати рядок" })
+    await add.scrollIntoViewIfNeeded()
+    // Місце рядка 11 у списку: на порозі над рядками з'являється пошук у рядках і зсуває весь список.
+    const topOf11 = () =>
+      row(page, 11).evaluate(
+        (node) =>
+          node.getBoundingClientRect().top -
+          (node.closest("ol")?.getBoundingClientRect().top ?? 0),
+      )
+    const before = {
+      top: await topOf11(),
+      scrollY: await page.evaluate(() => window.scrollY),
+    }
+    await add.click()
+    const product = row(page, 12).getByRole("combobox", {
+      name: "Товар чи послуга",
+    })
+    await expect(product).toBeFocused()
+    await expect(rows(page).first()).toHaveAttribute("aria-setsize", "12")
+    await expect(product).toBeInViewport()
+    // Віртуальний рядок має висоту в цілих пікселях: похибка до півпікселя на кожен із 10 рядків вище.
+    await expect
+      .poll(async () => Math.abs((await topOf11()) - before.top))
+      .toBeLessThanOrEqual(5)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(
+      before.scrollY - 2,
+    )
+  })
 })
