@@ -19,6 +19,10 @@
 - `lib/time-zone`: `isTimeZone` із запам'ятовуванням відповіді для `lib/recurrence` і `lib/user-timezone` (той і далі його експортує).
 - `hooks/use-settled-announcement`: `useSettledAnnouncement(key, message)` — скрінрідер чує текст перегляду після паузи в наборі. Ним тепер оголошує номер і `erp/numbering-preview`, поведінка та сама.
 - Демо: сторінка «Повтори» (`/#/recurrence`).
+- **Календар** `erp/event-calendar` (`EventCalendar`, ADR-0105) на FullCalendar 7 лінивим чанком (`erp/calendar-views`, `preloadEventCalendar`): місяць, тиждень, день і список тижня; вужче за 40rem контейнера — список і день, на старті список. Колір людини — один із п'яти кольорів графіків по колу з легендою, на події ім'я чи ініціали. Подію перетягують мишею цілою (тривалість та сама, подія з часом лишається з часом), з клавіатури — меню події з «Перенести…» (дата й час початку) чи причиною, чому не можна; фокус лишається на події після перенесення. «Відкрити» для роутера — `renderLink`. Без даних і без ra-core, у легкому наборі. Нові пакети реєстру: `@fullcalendar/react` 7 і його обов'язковий peer `temporal-polyfill` 1 (MIT), ставляться з `erp/event-calendar`.
+- **Шаблон календаря** `templates/list-calendar` (`ListCalendar`, з `templates/list-calendar-actions`): подання List Report, записи за видимим періодом одним запитом (до `MAX_PER_PAGE`, далі порада уточнити фільтр), перенесення зміною полів з версією чи дією модуля, оптимістичне, 409 і 404 з поясненням; причина в меню, коли запис редагує інша людина, це повтор серії, запис забороняє чи немає права `update`; стани колекції SPEC §8.1. Опції — `ListCalendarOptions`; поля-дати без часу (термін задачі) — `fields.isDateOnly`. Контракт — `lib/calendar-events` (`CalendarEvent`, `CalendarRange` з межами й днями, `personColor`, `movedEvent`, `calendarRangeFilter`), рядки — `lib/i18n-uk-calendar`, `lib/i18n-en-calendar`.
+- `DropdownMenuContent`: `anchor` — меню біля чужого елемента без кнопки-тригера. `LAYOUT_ICONS.calendar` — іконка подання «Календар».
+- Демо: сторінка «Календар» (`/#/calendar`) на ресурсі моків `meetings`.
 
 ### Змінено
 

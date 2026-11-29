@@ -31,6 +31,7 @@ export const ROUTES = {
   data: "/data",
   organizations: "/organizations",
   board: "/board",
+  calendar: "/calendar",
   photos: "/photos",
   recurrence: "/recurrence",
   inbox: "/notifications",

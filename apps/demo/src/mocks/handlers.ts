@@ -77,6 +77,13 @@ import {
   responsibleOf,
 } from "@/data/organizations"
 import {
+  makeMeetings,
+  MEETING_DONE_DENIAL,
+  MEETINGS,
+  meetingSchema,
+  type Meeting,
+} from "@/data/meetings"
+import {
   makePipelineDeals,
   PIPELINE,
   PIPELINE_CLOSED_DENIAL,
@@ -182,6 +189,23 @@ const pipeline = createResourceHandlers<PipelineDeal>({
   },
   deniedActions: (_actor, deal) =>
     deal.stage === "won" ? { update: PIPELINE_CLOSED_DENIAL } : undefined,
+})
+
+// Календар демо (UI08, ADR-0105): наради команди; проведену нараду не переносять.
+const meetings = createResourceHandlers<Meeting>({
+  resource: MEETINGS,
+  schema: meetingSchema,
+  data: makeMeetings,
+  searchFields: ["title"],
+  label: { uk: "Наради", en: "Meetings" },
+  fieldLabels: {
+    title: { uk: "Назва", en: "Title" },
+    startsAt: { uk: "Початок", en: "Starts" },
+    endsAt: { uk: "Кінець", en: "Ends" },
+    owner: { uk: "Організатор", en: "Organiser" },
+  },
+  deniedActions: (_actor, meeting) =>
+    meeting.isDone ? { update: MEETING_DONE_DENIAL } : undefined,
 })
 
 const invoiceBulk = createBulkHandlers<Invoice>({
@@ -603,6 +627,7 @@ export const handlers = [
     apiResources: {
       invoices: { uk: "Рахунки", en: "Invoices" },
       [PIPELINE]: { uk: "Воронка продажів", en: "Sales pipeline" },
+      [MEETINGS]: { uk: "Наради", en: "Meetings" },
       organizations: { uk: "Організації", en: "Organizations" },
       contacts: { uk: "Контакти", en: "Contacts" },
       segments: { uk: "Сегменти", en: "Segments" },
@@ -645,6 +670,7 @@ export const handlers = [
   ...timeline.handlers,
   ...products.handlers,
   ...pipeline.handlers,
+  ...meetings.handlers,
   ...invoices.handlers,
   ...documentTransitions,
   ...documentFlow,

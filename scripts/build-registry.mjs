@@ -65,6 +65,11 @@ const PEERS = new Set(["react", "react-dom"])
 const TYPE_PACKAGES = {
   "google-libphonenumber": "@types/google-libphonenumber",
 }
+/** Пакет → обов'язкові peer-пакети, яких код кіта сам не імпортує: ставляться разом із ним. */
+const REQUIRED_PEERS = {
+  // FullCalendar 7 рахує дати через Temporal (ADR-0105).
+  "@fullcalendar/react": ["temporal-polyfill"],
+}
 /** Пакети лише для розробки й тестів (моки, e2e): у devDependencies, не в збірку застосунку. */
 const DEV_PACKAGES = new Set([
   "msw",
@@ -239,6 +244,7 @@ function build() {
         else if (!spec.startsWith("@/")) {
           const pkgName = packageName(spec)
           if (!PEERS.has(pkgName)) packages.add(pkgName)
+          for (const peer of REQUIRED_PEERS[pkgName] ?? []) packages.add(peer)
         }
       }
     }

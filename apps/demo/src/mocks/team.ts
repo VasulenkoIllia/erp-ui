@@ -29,6 +29,7 @@ export const ROLES: MockRole[] = [
       "sales-refunds:*",
       "products:*",
       "pipeline:*",
+      "meetings:*",
       "organizations:*",
       "contacts:*",
       "segments:*",
@@ -111,6 +112,10 @@ export const ROLES: MockRole[] = [
       "pipeline:read",
       "pipeline:create",
       "pipeline:update",
+      // Календар демо: наради переносить і створює, видаляє — бухгалтер.
+      "meetings:read",
+      "meetings:create",
+      "meetings:update",
       "organizations:read:own",
       "organizations:create",
       "organizations:update:own",
@@ -162,6 +167,8 @@ export const ROLES: MockRole[] = [
       "sales-refunds:read",
       // Дошка демо лише для перегляду: без «Перемістити в…» і швидкого створення.
       "pipeline:read",
+      // Календар демо лише для перегляду: без перетягування й «Перенести…».
+      "meetings:read",
       "organizations:read",
       "contacts:read",
       "segments:read",
@@ -302,6 +309,11 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
   },
   pipeline: {
     label: { uk: "Воронка продажів", en: "Sales pipeline" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete"],
+  },
+  meetings: {
+    label: { uk: "Наради", en: "Meetings" },
     group: SALES,
     actions: ["read", "create", "update", "delete"],
   },
