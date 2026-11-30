@@ -446,6 +446,14 @@ export const CODE_ITEMS = {
     demo: "recurrence",
     spec: ["UI41", "§11"],
   },
+  "lib/calendar-events": {
+    title: "Події календаря",
+    description:
+      "Контракт UI08: CalendarEvent (початок і кінець — мітка ISO 8601 чи дата на весь день, людина, причина, чому не можна перенести, «Редагує …», адреса запису), CalendarPerson, вид календаря; personColor — один із п'яти кольорів графіків за порядком людей; movedEvent і eventStartParts — перенесення з тією самою тривалістю в поясі календаря; calendarRangeFilter — фільтр списку за видимим періодом (подія перетинає період чи починається в ньому, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.1"],
+  },
   "lib/amount-in-words": {
     title: "Сума прописом",
     description:
@@ -1588,6 +1596,21 @@ export const CODE_ITEMS = {
     demo: "recurrence",
     spec: ["UI41", "§11"],
   },
+  "lib/i18n-uk-calendar": {
+    title: "Рядки календаря українською",
+    description:
+      "Види, «Сьогодні», попередній і наступний період, «ще N», меню події, «Перенести…» з причинами, вікно перенесення, кількість подій і межа завантаження (UI08, ADR-0105): окремий файл, простір імен erp-ui той самий; вантажиться з календарем: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§11"],
+  },
+  "lib/i18n-en-calendar": {
+    title: "Рядки календаря англійською",
+    description: "Ті самі рядки календаря англійською.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§11"],
+  },
   "lib/i18n-uk-document-lines": {
     title: "Рядки редактора рядків документа українською",
     description:
@@ -2257,6 +2280,22 @@ export const CODE_ITEMS = {
     demo: "contacts",
     spec: ["§7", "PF16"],
   },
+  "templates/list-calendar": {
+    title: "Календар (Calendar)",
+    description:
+      "Шаблон календаря: подання List Report (layouts) з тими самими вкладками, пошуком і видами; записи за видимим періодом одним запитом (фільтр поля початку й кінця, до MAX_PER_PAGE, порада уточнити фільтр на межі), колір і ім'я людини з поля запису; перенесення зміною полів з версією чи дією модуля, оптимістичне, 409 і 404 з поясненням; причина без права, з позначкою запису, для повтору серії (переносять у формі) чи коли запис редагує інша людина; стани колекції SPEC §8.1 (SPEC §7, UI08, ADR-0091, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§7", "§8.1", "§8.4", "§9", "§10"],
+  },
+  "templates/list-calendar-actions": {
+    title: "Дії календаря",
+    description:
+      "Частина templates/list-calendar: перенесення події (дія модуля чи зміна полів початку й кінця з версією), подія одразу на новому місці зі спінером, 409, 404 чи збій повертають її з поясненням, оголошення після успіху (ADR-0105). Ставиться разом із шаблоном.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.1", "§10"],
+  },
   "templates/board": {
     title: "Дошка (Board)",
     description:
@@ -2360,6 +2399,62 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "data",
     spec: ["§7", "§8.1", "§10"],
+  },
+  "erp/event-calendar": {
+    title: "Календар",
+    description:
+      "EventCalendar на FullCalendar 7 лінивим чанком: місяць, тиждень, день і список; на вузькому контейнері (до 40rem) лише список і день, список за замовчуванням; колір людини з легендою (п'ять кольорів графіків) і ім'я чи ініціали на події — колір не єдина ознака; подію перетягують мишею цілою, без зміни тривалості, а з клавіатури — меню події «Перенести…» з датою й часом; причина, чому не можна, — у меню (SPEC §8.4); фокус переживає перемальовування; лише токени тем. Без даних і без ra-core: дані дає templates/list-calendar чи свій сервер проекту (SPEC §7, UI08, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§7", "§8.1", "§9", "§10"],
+  },
+  "erp/calendar-views": {
+    title: "Види календаря",
+    description:
+      "Частина erp/event-calendar (лінивий чанк з FullCalendar і Temporal): панель календаря, сітка місяця, тижня й дня, список, меню й вікно перенесення; назва періоду мовою кіта, перший день — понеділок, тижні ISO, години 24. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§9", "§10", "§11"],
+  },
+  "erp/calendar-skin": {
+    title: "Оформлення календаря",
+    description:
+      "Частина erp/event-calendar: класи FullCalendar на токенах тем (перебудова shadcn-теми FullCalendar, ADR-0006): тло події з кольору людини й смуга збоку, текст кольору тексту, кільце фокуса, сьогодні — основний колір; без зміни тривалості, фонових подій і номерів тижнів. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§6", "§10"],
+  },
+  "erp/calendar-toolbar": {
+    title: "Панель календаря",
+    description:
+      "Частина erp/event-calendar: «Сьогодні», попередній і наступний період з назвою за видом, назва періоду (h2, aria-live), кнопки видів з aria-pressed. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
+  },
+  "erp/calendar-event": {
+    title: "Подія календаря",
+    description:
+      "Частина erp/event-calendar: вміст події (час, назва, ім'я чи ініціали, «Редагує …», спінер перенесення; повна назва для скрінрідера) і меню події біля неї: «Відкрити», «Перенести…» чи причина, чому не можна. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.4", "§10"],
+  },
+  "erp/calendar-move-dialog": {
+    title: "Вікно перенесення події",
+    description:
+      "Частина erp/event-calendar: «Перенести…» з клавіатури — дата й час початку в поясі календаря (для події на весь день лише дата), тривалість та сама, помилка біля поля. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
+  },
+  "erp/calendar-focus": {
+    title: "Фокус на події календаря",
+    description:
+      "Частина erp/event-calendar: подія з фокусом лишається з фокусом, коли FullCalendar малює її заново (перенесення, оновлення з сервера); туди ж повертається фокус після меню й вікна (WCAG 2.4.3). Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
   },
   "erp/kanban": {
     title: "Дошка-канбан",
@@ -4470,6 +4565,7 @@ export const LIGHT_SET = [
   "erp/data-table",
   "erp/date-input",
   "erp/error-boundary",
+  "erp/event-calendar",
   "erp/file-drop",
   "erp/form-field",
   "erp/form-select",

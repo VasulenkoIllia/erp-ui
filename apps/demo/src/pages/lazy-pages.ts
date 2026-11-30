@@ -103,6 +103,10 @@ export const PAGES = {
   ),
   // Шаблон Board: дошка — подання списку угод (ADR-0091, ADR-0100).
   board: lazyWithPreload(() => import("./BoardPage").then((m) => m.BoardPage)),
+  // Календар — подання списку нарад (ADR-0091, ADR-0105).
+  calendar: lazyWithPreload(() =>
+    import("./CalendarPage").then((m) => m.CalendarPage),
+  ),
   // Фото: поле кількох фото, перегляд фото товару, сітка карток (UI11, ADR-0101).
   photos: lazyWithPreload(() =>
     import("./PhotosPage").then((m) => m.PhotosPage),

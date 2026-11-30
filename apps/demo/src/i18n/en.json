@@ -25,6 +25,7 @@
       "data": "Data & mocks",
       "organizations": "Organizations",
       "board": "Board",
+      "calendar": "Calendar",
       "photos": "Photos",
       "recurrence": "Repeats",
       "security": "Account security",
@@ -575,6 +576,31 @@
     "exported_other": "Export of {{value}} deals queued (demo)",
     "count_one": "{{value}} deal",
     "count_other": "{{value}} deals"
+  },
+  "calendarPage": {
+    "title": "Calendar",
+    "lead": "The calendar template: the same meetings as a calendar or a table, with the same tabs, search and views. Month, week, day and list; on a phone, list and day. The colour shows the organiser, and every meeting carries their name or initials. Drag a meeting to another day or time with a mouse; with a keyboard, open its menu and choose “Move…”. Weekly planning repeats, so it's moved in the form; a past meeting can't be moved, and a colleague is editing one meeting right now. The team lead sees the calendar read-only. Mock scenarios for the meetings resource (error, empty, offline, forbidden, conflict) are in the developer panel.",
+    "search": "Search by title",
+    "tabsLabel": "Meetings",
+    "tableLabel": "Meetings",
+    "layouts": {
+      "calendar": "Calendar",
+      "table": "Table"
+    },
+    "tabs": {
+      "all": "All",
+      "mine": "Mine"
+    },
+    "noOwner": "No organiser",
+    "noRight": "A manager or an accountant can move meetings",
+    "done": "A past meeting can't be moved",
+    "columns": {
+      "title": "Meeting",
+      "startsAt": "When",
+      "owner": "Organiser"
+    },
+    "count_one": "{{value}} meeting",
+    "count_other": "{{value}} meetings"
   },
   "organizationPage": {
     "back": "Back to organizations",

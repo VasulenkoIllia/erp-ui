@@ -33,6 +33,7 @@ import { ukRichText } from "@/registry/lib/i18n-uk-rich-text"
 import { ukTimeline } from "@/registry/lib/i18n-uk-timeline"
 import { ukTrash } from "@/registry/lib/i18n-uk-trash"
 import { ukBoard } from "@/registry/lib/i18n-uk-board"
+import { ukCalendar } from "@/registry/lib/i18n-uk-calendar"
 import { ukPhotos } from "@/registry/lib/i18n-uk-photos"
 import { ukSetup } from "@/registry/lib/i18n-uk-setup"
 import { ukWebhooks } from "@/registry/lib/i18n-uk-webhooks"
@@ -75,6 +76,7 @@ export const uk = {
   ...ukBoard,
   ...ukPhotos,
   ...ukRecurrence,
+  ...ukCalendar,
 }
 
 export type ErpUiMessages = typeof uk
@@ -88,6 +90,7 @@ export const ukParts: Readonly<Record<string, object>> = {
   ukAccess,
   ukAudit,
   ukBoard,
+  ukCalendar,
   ukCompany,
   ukDevPanel,
   ukDocumentGenerator,

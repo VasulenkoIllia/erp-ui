@@ -39,6 +39,7 @@ export const MOCK_RESOURCES = [
   "import-runs",
   "products",
   "pipeline",
+  "meetings",
   "realtime",
   "timeline",
 ]

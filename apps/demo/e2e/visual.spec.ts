@@ -89,6 +89,8 @@ const SHOT_PAGES = {
   photos: "/#/photos",
   // Повтори (крок UI41, ADR-0104): задача, нарада в іншому поясі, новий повтор, чуже правило, лише читання, пропуски.
   recurrence: "/#/recurrence",
+  // Календар (крок UI08, ADR-0105): наради місяцем (на телефоні списком), легенда, повтор, «Редагує …».
+  calendar: "/#/calendar",
   // Модуль B1 (крок 1.4a, ADR-0025): списки й картки з розширенням демо.
   companyCard: "/#/m/A1/company",
   companyCurrencies: "/#/m/A1/currencies",
@@ -152,6 +154,14 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
   if (pageId === "board") {
     await expect(page.locator("[data-kanban-card]").first()).toBeVisible()
     await expect(page.locator('[data-slot="kanban"]')).toHaveAttribute(
+      "aria-busy",
+      "false",
+    )
+  }
+  // Календар: FullCalendar довантажився, наради вже з сервера, а не скелетон.
+  if (pageId === "calendar") {
+    await expect(page.locator("[data-calendar-event]").first()).toBeVisible()
+    await expect(page.locator('[data-slot="calendar-grid"]')).toHaveAttribute(
       "aria-busy",
       "false",
     )
