@@ -145,7 +145,7 @@ export interface ProductCardProps {
   readonly description?: React.ReactNode
   readonly prices?: React.ReactNode
   readonly badges?: React.ReactNode
-  /** Згорнута таблиця варіантів: `ProductVariants`. */
+  /** Таблиця варіантів: `ProductVariants`, розгорткою в картці чи в бічній панелі. */
   readonly variants?: React.ReactNode
   /** Дії картки: оцінка, прив'язки. */
   readonly actions?: React.ReactNode
@@ -177,7 +177,13 @@ export function ProductCard({
         className,
       )}
     >
-      {photo}
+      {photo ? (
+        // Фото над рядком під ним: невидима зона дотику 44 px посилання в `eyebrow` заходить угору на мініатюри,
+        // а натиск по їхньому краю має дістатися мініатюри (ADR-0106).
+        <div className="relative z-1" data-slot="product-card-photo">
+          {photo}
+        </div>
+      ) : null}
       {eyebrow ? (
         <div className="text-xs text-muted-foreground">{eyebrow}</div>
       ) : null}
@@ -223,9 +229,9 @@ export interface ProductVariantsProps<T> {
    * кнопка на всю ширину картки відкриває бічну панель (`ui/sheet`), картки ряду лишаються однакові.
    */
   readonly display?: "inline" | "sheet"
-  /** Заголовок панелі (`display="sheet"`): назва товару. Без нього — `label`. */
+  /** Заголовок панелі, лише з `display="sheet"`: назва товару. Без нього — `label`. */
   readonly title?: React.ReactNode
-  /** Рядок під заголовком панелі (`display="sheet"`): «постачальник · код · 12 варіантів». */
+  /** Рядок під заголовком панелі, лише з `display="sheet"`: «постачальник · код · 12 варіантів». */
   readonly description?: React.ReactNode
   /** Вміст під таблицею, поки її відкрито: інше про товар (збіги, посилання). */
   readonly children?: React.ReactNode
@@ -234,7 +240,10 @@ export interface ProductVariantsProps<T> {
 type VariantTableProps<T> = Pick<
   ProductVariantsProps<T>,
   "columns" | "rows" | "getRowId" | "label"
->
+> & {
+  /** Назва області горизонтальної прокрутки широкої таблиці; без неї — «Таблиця». */
+  readonly scrollLabel?: string
+}
 
 const isEmptyValue = (value: React.ReactNode) =>
   value === null || value === undefined || value === "" || value === false
@@ -244,13 +253,14 @@ function VariantTable<T>({
   rows,
   getRowId,
   label,
+  scrollLabel,
 }: VariantTableProps<T>) {
   const shown = columns.filter(
     (column) =>
       column.keep || rows.some((row) => !isEmptyValue(column.value(row))),
   )
   return (
-    <Table label={label} aria-label={label}>
+    <Table label={scrollLabel} aria-label={label}>
       <TableHeader>
         <TableRow>
           {shown.map((column) => (
@@ -306,7 +316,7 @@ function VariantsInline<T>({
       </summary>
       {isOpen ? (
         <div className="border-t">
-          <VariantTable {...table} />
+          <VariantTable {...table} scrollLabel={table.label} />
           {children ? <div className="p-2">{children}</div> : null}
         </div>
       ) : null}
@@ -341,6 +351,7 @@ function VariantsSheet<T>({
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger
+        data-slot="product-variants"
         render={
           <Button
             variant="outline"
@@ -353,13 +364,14 @@ function VariantsSheet<T>({
       </SheetTrigger>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
         <SheetHeader className="pr-12">
-          <SheetTitle>{title ?? table.label}</SheetTitle>
+          <SheetTitle>{title || table.label}</SheetTitle>
           {description ? (
             <SheetDescription>{description}</SheetDescription>
           ) : null}
         </SheetHeader>
         {/* Своя прокрутка панелі: область у порядку фокуса, тож клавіші гортають і довгу таблицю; pt — місце для
-            кільця фокуса таблиці. Вміст панелі малюється, лише поки вона відкрита. */}
+            кільця фокуса таблиці. Вміст панелі малюється, лише поки вона відкрита. Область широкої таблиці
+            всередині — «Таблиця», а не ще раз `label`. */}
         <div
           role="region"
           aria-label={table.label}

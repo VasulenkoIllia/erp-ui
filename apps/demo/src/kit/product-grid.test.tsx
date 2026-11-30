@@ -87,28 +87,27 @@ describe("PhotoGallery", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
-  it("вигляд параметрами: типово сіре тло й квадрат; біла плитка — світла тема, 4:3, мініатюри 56 px (ADR-0106)", () => {
-    const frameOf = (gallery: HTMLElement) =>
-      gallery.querySelector('[data-slot="photo-gallery-frame"]')
+  it("вигляд параметрами: типово сіре тло й квадрат; біла плитка — світлі поверхні, 4:3, мініатюри 56 px (ADR-0106)", () => {
     const { container, rerender } = render(
       <PhotoGallery photos={photos} name="Чашка" />,
     )
-    const gallery = container.querySelector<HTMLElement>(
-      '[data-slot="photo-gallery"]',
-    )
-    if (!gallery) throw new Error("no gallery")
-    expect(gallery).not.toHaveAttribute("data-theme")
-    // Над зоною дотику посилання з рядка під фото.
-    expect(gallery).toHaveClass("relative", "z-1")
-    expect(frameOf(gallery)).toHaveClass("aspect-square", "bg-muted")
+    const frame = container.querySelector('[data-slot="photo-gallery-frame"]')
+    // Поверхня мініатюри — її єдиний дочірній елемент; обводка й кільце фокуса — на самій кнопці.
+    const faces = () =>
+      screen.getAllByRole("button").map((thumb) => thumb.firstElementChild)
+    expect(frame).toHaveClass("aspect-square", "bg-muted")
+    expect(frame).not.toHaveAttribute("data-theme")
     expect(screen.getByRole("group", { name: "Фото: Чашка" })).toHaveAttribute(
       "data-slot",
       "photo-gallery-thumbs",
     )
-    const thumbs = screen.getAllByRole("button")
-    for (const thumb of thumbs) {
+    for (const thumb of screen.getAllByRole("button")) {
       expect(thumb).toHaveAttribute("data-slot", "photo-gallery-thumb")
-      expect(thumb).toHaveClass("size-11", "bg-muted")
+      expect(thumb).toHaveClass("size-11")
+    }
+    for (const face of faces()) {
+      expect(face).toHaveClass("bg-muted")
+      expect(face).not.toHaveAttribute("data-theme")
     }
 
     rerender(
@@ -120,11 +119,18 @@ describe("PhotoGallery", () => {
         thumbSize="lg"
       />,
     )
-    expect(gallery).toHaveAttribute("data-theme", "light")
-    expect(frameOf(gallery)).toHaveClass("aspect-4/3", "bg-card")
-    expect(frameOf(gallery)).not.toHaveClass("bg-muted")
-    for (const thumb of screen.getAllByRole("button"))
-      expect(thumb).toHaveClass("size-14", "bg-card")
+    expect(frame).toHaveAttribute("data-theme", "light")
+    expect(frame).toHaveClass("aspect-4/3", "bg-card", "text-card-foreground")
+    expect(frame).not.toHaveClass("bg-muted")
+    for (const thumb of screen.getAllByRole("button")) {
+      expect(thumb).toHaveClass("size-14")
+      // Кільце фокуса й позначка вибраної — теми сторінки: на темній картці їх видно.
+      expect(thumb).not.toHaveAttribute("data-theme")
+    }
+    for (const face of faces()) {
+      expect(face).toHaveAttribute("data-theme", "light")
+      expect(face).toHaveClass("bg-card")
+    }
   })
 
   it("велике фото — лише за адресою http(s)", () => {
@@ -191,6 +197,23 @@ describe("ProductGrid", () => {
     expect(
       screen.getByRole("article", { name: "Нова назва" }),
     ).toBeInTheDocument()
+  })
+
+  it("фото картки — над рядком під ним: зона дотику посилання не перехоплює мініатюри (ADR-0106)", () => {
+    render(
+      <ProductCard
+        title="Чашка"
+        photo={<PhotoGallery photos={[]} name="Чашка" />}
+      />,
+    )
+    const photo = screen
+      .getByRole("article")
+      .querySelector('[data-slot="product-card-photo"]')
+    expect(photo).toHaveClass("relative", "z-1")
+    // Сама галерея поза карткою стосу шарів не створює.
+    expect(photo?.querySelector('[data-slot="photo-gallery"]')).not.toHaveClass(
+      "z-1",
+    )
   })
 
   it("перше завантаження — скелетони, список зайнятий", async () => {
@@ -314,6 +337,7 @@ describe("ProductVariants", () => {
       ).not.toBeInTheDocument()
       expect(screen.queryByRole("table")).not.toBeInTheDocument()
       const button = screen.getByRole("button", { name: "2 варіанти" })
+      expect(button).toHaveAttribute("data-slot", "product-variants")
       await user.click(button)
       await waitForDialogFocus()
 
@@ -358,8 +382,9 @@ describe("ProductVariants", () => {
       />,
     )
     await user.click(screen.getByRole("button", { name: "2 варіанти" }))
+    await waitForDialogFocus()
     expect(
-      await screen.findByRole("dialog", { name: "Варіанти: Чашка" }),
+      screen.getByRole("dialog", { name: "Варіанти: Чашка" }),
     ).toBeInTheDocument()
   })
 })

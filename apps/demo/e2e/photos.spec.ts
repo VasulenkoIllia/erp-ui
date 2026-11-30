@@ -390,7 +390,7 @@ test.describe("перегляд фото й сітка", () => {
     ).toBeVisible()
   })
 
-  test("варіанти в бічній панелі: картки ряду однакові, «Назад» закриває панель (ADR-0106)", async ({
+  test("варіанти в бічній панелі: картки ряду однакові, зміна адреси «Назад» закриває панель (ADR-0106)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -400,7 +400,8 @@ test.describe("перегляд фото й сітка", () => {
       .getByRole("list", { name: "Результати пошуку" })
       .getByRole("article")
     const card = cards.first()
-    // Запис історії з тією самою адресою: «Назад» лишає сторінку, тож панель закриває саме вона, а не перехід.
+    // Панель запису в історію не додає: «Назад» іде на попередню адресу й закриває панель разом із нею. Тут попередній
+    // запис — та сама сторінка (на іншій сторінці панель зникла б разом із сіткою), тож закриває саме слухач панелі.
     await page.evaluate(() => {
       history.pushState(null, "", location.href)
     })
@@ -423,7 +424,8 @@ test.describe("перегляд фото й сітка", () => {
       card.boundingBox(),
       cards.nth(1).boundingBox(),
     ])
-    expect(first?.width).toBe(second?.width)
+    if (!first || !second) throw new Error("no cards")
+    expect(first.width).toBe(second.width)
     expect((await sheet.boundingBox())?.width).toBe(672)
 
     await page.goBack()
@@ -442,9 +444,8 @@ test.describe("перегляд фото й сітка", () => {
       .getByRole("list", { name: "Результати пошуку" })
       .getByRole("article")
       .first()
-    const gallery = card.locator('[data-slot="photo-gallery"]')
-    await expect(gallery).toHaveAttribute("data-theme", "light")
-    const frame = gallery.locator('[data-slot="photo-gallery-frame"]')
+    const frame = card.locator('[data-slot="photo-gallery-frame"]')
+    await expect(frame).toHaveAttribute("data-theme", "light")
     expect(await rgbOf(frame)).toEqual([255, 255, 255])
     const box = await frame.boundingBox()
     expect(Math.round(((box?.width ?? 0) / (box?.height ?? 1)) * 100)).toBe(133)
@@ -455,7 +456,7 @@ test.describe("перегляд фото й сітка", () => {
 
     // Короткий підпис постачальника ставить посилання під мініатюри: його зона дотику 44 px заходить на них.
     const link = card.getByRole("link", {
-      name: "Сторінка товару «Чашка керамічна 310 мл» на сайті постачальника",
+      name: "Сторінка товару «Чашка керамічна 310 мл» на сайті постачальника, у новій вкладці",
     })
     await link.evaluate((element) => {
       const [supplier, code] = element.parentElement?.children ?? []
@@ -502,7 +503,7 @@ async function rgbOf(locator: Locator): Promise<number[]> {
   })
 }
 
-async function showVariantsInSheet(page: Page) {
+async function showVariantsInSheet(page: Page): Promise<void> {
   await page.getByRole("combobox", { name: "Варіанти" }).click()
   await page.getByRole("option", { name: "У бічній панелі" }).click()
 }
@@ -550,6 +551,8 @@ for (const theme of ["light", "dark"] as const) {
       .click()
     const sheet = page.getByRole("dialog", { name: "Чашка керамічна 310 мл" })
     await expect(sheet.getByRole("table")).toBeVisible()
+    // Поява панелі починається кадром пізніше: axe посеред неї бачить напівпрозорий підпис.
+    await expect(sheet).toHaveCSS("opacity", "1")
     // Уся ширина вікна (без смуги прокрутки, якщо вона є), а не 3/4, як у шторки типово.
     const viewportWidth = await page.evaluate(
       () => document.documentElement.clientWidth,

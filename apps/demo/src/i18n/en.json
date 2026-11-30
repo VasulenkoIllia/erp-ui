@@ -1416,7 +1416,7 @@
       "stock": "In stock: {{value}} pcs",
       "noStock": "Stock unknown",
       "page": "Product page",
-      "pageOf": "Product page «{{name}}» on the supplier's site",
+      "pageOf": "Product page «{{name}}» on the supplier's site, in a new tab",
       "variants_one": "{{count}} variant",
       "variants_other": "{{count}} variants",
       "variantsLabel": "Variants: {{name}}",

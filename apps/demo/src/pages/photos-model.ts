@@ -9,11 +9,11 @@ export type GalleryLook = Pick<
 >
 
 /** Біла плитка (ADR-0106): фото постачальників на білому й у темній темі, нижча рамка, більші мініатюри. */
-export const WHITE_TILE: GalleryLook = {
+export const WHITE_TILE = {
   surface: "white",
   aspect: "4/3",
   thumbSize: "lg",
-}
+} satisfies GalleryLook
 
 /**
  * Товари сторінки «Фото» (UI11, ADR-0101): каталог постачальників для пошуку за фото. Шість зразків

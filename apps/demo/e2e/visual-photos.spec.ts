@@ -107,9 +107,10 @@ test.describe("скриншоти кроку UI11b @screenshots", () => {
         .first()
         .getByRole("button", { name: "4 варіанти" })
         .click()
+      // Поява панелі починається кадром пізніше: axe і знімок — коли вона вже непрозора.
       await expect(
         page.getByRole("dialog", { name: "Чашка керамічна 310 мл" }),
-      ).toBeVisible()
+      ).toHaveCSS("opacity", "1")
       await expectNoA11yViolations(page)
       await page.screenshot({
         path: path.join(

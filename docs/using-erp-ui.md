@@ -232,8 +232,9 @@ export function SearchForm({ onSearch }: { onSearch: (images: string[]) => Promi
   `eyebrow`, `title`, `description`, `prices`, `badges`, `variants`, `actions`; варіанти — `ProductVariants` з колонками
   `{ id, header, value, numeric?, keep? }`: таблиця малюється при відкритті, порожні колонки сховано. Типово таблиця
   розгортається в картці й картка займає дві колонки сітки; `display="sheet"` відкриває її в бічній панелі (заголовок
-  `title`, рядок `description`, під таблицею — `children`), і картки ряду лишаються однакові. «Назад» браузера панель
-  закриває. Порожній результат — `PageState kind="empty" compact` замість сітки.
+  `title`, рядок `description`, під таблицею — `children`), і картки ряду лишаються однакові. Зміна адреси закриває
+  панель: «Назад» закриває її й веде на попередню адресу, як і без панелі. Порожній результат — `PageState kind="empty"
+  compact` замість сітки.
 
 ## 2. Компоненти
 
