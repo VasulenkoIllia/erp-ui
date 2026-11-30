@@ -10,6 +10,7 @@ import {
   type VariantColumn,
 } from "@/registry/erp/product-grid"
 import { useFormat } from "@/registry/lib/format"
+import { ACTION_ICONS } from "@/registry/lib/icons"
 import { Badge } from "@/registry/ui/badge"
 import { Button } from "@/registry/ui/button"
 import { Checkbox } from "@/registry/ui/checkbox"
@@ -27,6 +28,7 @@ import { ukPhotosPage } from "@/i18n/pages"
 import {
   demoProducts,
   SAMPLE_COUNT,
+  WHITE_TILE,
   type DemoProduct,
   type DemoVariant,
 } from "./photos-model"
@@ -77,8 +79,46 @@ function useVariantColumns(): VariantColumn<DemoVariant>[] {
   )
 }
 
+const ExternalIcon = ACTION_ICONS.external
+
+/**
+ * Постачальник і код одним рядком, сторінка постачальника — за іконкою. Зона дотику 44 px посилання заходить на
+ * мініатюри над рядком, а галерея лежить вище (ADR-0106): натиск по мініатюрі дістається мініатюри.
+ */
+function Eyebrow({ product }: { product: DemoProduct }) {
+  const { t } = useDemoTranslation([ukPhotosPage], {
+    keyPrefix: "photosPage.grid",
+  })
+  return (
+    <div className="flex min-w-0 items-center">
+      <span className="truncate">{product.supplier}</span>
+      {/* pre: гнучкий елемент губить пробіл на початку */}
+      <span className="shrink-0 whitespace-pre">{` · ${product.code}`}</span>
+      <a
+        className="touch-target relative ml-2 inline-flex shrink-0 rounded-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        href={`https://supplier.example/products/${product.code}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t("pageOf", { name: product.name })}
+        title={t("page")}
+      >
+        <ExternalIcon aria-hidden className="size-3.5" />
+      </a>
+    </div>
+  )
+}
+
+type VariantsDisplay = "inline" | "sheet"
+
+interface DemoCardProps {
+  product: DemoProduct
+  rank: number
+  display: VariantsDisplay
+  isWhite: boolean
+}
+
 /** Картка товару демо: оцінка й прив'язка — свій стан картки. */
-function DemoCard({ product, rank }: { product: DemoProduct; rank: number }) {
+function DemoCard({ product, rank, display, isWhite }: DemoCardProps) {
   const { t } = useDemoTranslation([ukPhotosPage], {
     keyPrefix: "photosPage.grid",
   })
@@ -87,6 +127,7 @@ function DemoCard({ product, rank }: { product: DemoProduct; rank: number }) {
   const [grade, setGrade] = useState<"similar" | "notSimilar" | null>(null)
   const [linked, setLinked] = useState(false)
   const price = (value: number) => format.price(String(value), "UAH")
+  const variantsCount = t("variants", { count: product.variants.length })
   return (
     <ProductCard
       photo={
@@ -94,9 +135,10 @@ function DemoCard({ product, rank }: { product: DemoProduct; rank: number }) {
           photos={product.photos}
           name={product.name}
           badge={<RankBadge rank={rank} />}
+          {...(isWhite ? WHITE_TILE : null)}
         />
       }
-      eyebrow={`${product.supplier} · ${product.code}`}
+      eyebrow={<Eyebrow product={product} />}
       title={product.name}
       description={
         <>
@@ -129,8 +171,11 @@ function DemoCard({ product, rank }: { product: DemoProduct; rank: number }) {
       }
       variants={
         <ProductVariants
-          summary={t("variants", { count: product.variants.length })}
+          display={display}
+          summary={variantsCount}
           label={t("variantsLabel", { name: product.name })}
+          title={product.name}
+          description={`${product.supplier} · ${product.code} · ${variantsCount}`}
           columns={columns}
           rows={product.variants}
           getRowId={(row) => row.sku}
@@ -185,13 +230,24 @@ export function PhotosGridSection() {
   const [count, setCount] = useState<number>(SAMPLE_COUNT)
   const [isLoading, setIsLoading] = useState(false)
   const [isEmpty, setIsEmpty] = useState(false)
+  const [display, setDisplay] = useState<VariantsDisplay>("inline")
+  const [isWhite, setIsWhite] = useState(false)
   const products = useMemo(() => demoProducts(count), [count])
   const renderItem = useCallback(
     (product: DemoProduct, index: number) => (
-      <DemoCard product={product} rank={index + 1} />
+      <DemoCard
+        product={product}
+        rank={index + 1}
+        display={display}
+        isWhite={isWhite}
+      />
     ),
-    [],
+    [display, isWhite],
   )
+  const displays = [
+    { value: "inline", label: t("displayInline") },
+    { value: "sheet", label: t("displaySheet") },
+  ] as const
   return (
     <Section title={t("title")} description={t("description")}>
       <div className="flex flex-wrap items-center gap-4">
@@ -220,6 +276,28 @@ export function PhotosGridSection() {
         <Label>
           <Checkbox checked={isEmpty} onCheckedChange={setIsEmpty} />
           {t("empty")}
+        </Label>
+        <Select
+          value={display}
+          items={displays}
+          onValueChange={(value) => {
+            if (value === "inline" || value === "sheet") setDisplay(value)
+          }}
+        >
+          <SelectTrigger aria-label={t("display")} className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {displays.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Label>
+          <Checkbox checked={isWhite} onCheckedChange={setIsWhite} />
+          {t("white")}
         </Label>
       </div>
       {isEmpty && !isLoading ? (
