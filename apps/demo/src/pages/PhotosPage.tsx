@@ -14,7 +14,12 @@ import { ukPhotosPage } from "@/i18n/pages"
 
 import { PageHeader } from "./PageHeader"
 import { PhotosGridSection, RankBadge } from "./photos-grid-section"
-import { demoProducts } from "./photos-model"
+import {
+  demoProducts,
+  WHITE_TILE,
+  type DemoProduct,
+  type GalleryLook,
+} from "./photos-model"
 import { Section } from "./Section"
 
 interface SentPhoto {
@@ -169,28 +174,40 @@ function DisabledInputSection() {
 
 const [MUG, , BAG, PEN, CAP] = demoProducts(5)
 
-/** Стани перегляду фото: кілька фото з запасним джерелом, одне, жодне не завантажилось, без фото. */
+interface GalleryCase {
+  id: "several" | "one" | "failed" | "none" | "white"
+  product: DemoProduct | undefined
+  rank: number
+  look?: GalleryLook
+}
+
+/**
+ * Стани перегляду фото: кілька фото з запасним джерелом, одне, жодне не завантажилось, без фото; біла плитка
+ * з рамкою 4:3 і мініатюрами 56 px.
+ */
 function GallerySection() {
   const { t } = useDemoTranslation([ukPhotosPage], {
     keyPrefix: "photosPage.gallery",
   })
-  const cases = [
-    { title: t("several"), product: MUG, rank: 1 },
-    { title: t("one"), product: CAP, rank: 2 },
-    { title: t("failed"), product: BAG, rank: 3 },
-    { title: t("none"), product: PEN, rank: 4 },
+  const cases: GalleryCase[] = [
+    { id: "several", product: MUG, rank: 1 },
+    { id: "one", product: CAP, rank: 2 },
+    { id: "failed", product: BAG, rank: 3 },
+    { id: "none", product: PEN, rank: 4 },
+    { id: "white", product: MUG, rank: 5, look: WHITE_TILE },
   ]
   return (
     <Section title={t("title")} description={t("description")}>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4">
-        {cases.map(({ title, product, rank }) =>
-          product ? (
-            <li key={product.id} className="space-y-2">
-              <p className="text-sm font-medium">{title}</p>
+        {cases.map((each) =>
+          each.product ? (
+            <li key={each.id} className="space-y-2">
+              <p className="text-sm font-medium">{t(each.id)}</p>
               <PhotoGallery
-                photos={product.photos}
-                name={product.name}
-                badge={<RankBadge rank={rank} />}
+                photos={each.product.photos}
+                name={each.product.name}
+                badge={<RankBadge rank={each.rank} />}
+                {...each.look}
               />
             </li>
           ) : null,

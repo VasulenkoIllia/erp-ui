@@ -1,6 +1,13 @@
 import * as React from "react"
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -11,6 +18,8 @@ import {
   ProductVariants,
   type VariantColumn,
 } from "@/registry/erp/product-grid"
+
+import { waitForDialogFocus } from "@/test/dialog-focus"
 
 describe("PhotoGallery", () => {
   const photos = [
@@ -76,6 +85,46 @@ describe("PhotoGallery", () => {
     )
     expect(screen.getByText("Без фото")).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("вигляд параметрами: типово сіре тло й квадрат; біла плитка — світла тема, 4:3, мініатюри 56 px (ADR-0106)", () => {
+    const frameOf = (gallery: HTMLElement) =>
+      gallery.querySelector('[data-slot="photo-gallery-frame"]')
+    const { container, rerender } = render(
+      <PhotoGallery photos={photos} name="Чашка" />,
+    )
+    const gallery = container.querySelector<HTMLElement>(
+      '[data-slot="photo-gallery"]',
+    )
+    if (!gallery) throw new Error("no gallery")
+    expect(gallery).not.toHaveAttribute("data-theme")
+    // Над зоною дотику посилання з рядка під фото.
+    expect(gallery).toHaveClass("relative", "z-1")
+    expect(frameOf(gallery)).toHaveClass("aspect-square", "bg-muted")
+    expect(screen.getByRole("group", { name: "Фото: Чашка" })).toHaveAttribute(
+      "data-slot",
+      "photo-gallery-thumbs",
+    )
+    const thumbs = screen.getAllByRole("button")
+    for (const thumb of thumbs) {
+      expect(thumb).toHaveAttribute("data-slot", "photo-gallery-thumb")
+      expect(thumb).toHaveClass("size-11", "bg-muted")
+    }
+
+    rerender(
+      <PhotoGallery
+        photos={photos}
+        name="Чашка"
+        surface="white"
+        aspect="4/3"
+        thumbSize="lg"
+      />,
+    )
+    expect(gallery).toHaveAttribute("data-theme", "light")
+    expect(frameOf(gallery)).toHaveClass("aspect-4/3", "bg-card")
+    expect(frameOf(gallery)).not.toHaveClass("bg-muted")
+    for (const thumb of screen.getAllByRole("button"))
+      expect(thumb).toHaveClass("size-14", "bg-card")
   })
 
   it("велике фото — лише за адресою http(s)", () => {
@@ -180,6 +229,11 @@ const COLUMNS: VariantColumn<Variant>[] = [
   { id: "note", header: "Примітка", value: () => null, keep: true },
 ]
 
+const ROWS: Variant[] = [
+  { sku: "A-1", size: null, price: 10 },
+  { sku: "A-2", size: null, price: null },
+]
+
 describe("ProductVariants", () => {
   it("таблиця з'являється, коли її відкрили; порожні колонки сховано", () => {
     render(
@@ -209,5 +263,103 @@ describe("ProductVariants", () => {
       .map((header) => header.textContent)
     expect(headers).toEqual(["Артикул", "Ціна", "Примітка"])
     expect(screen.getAllByRole("row")).toHaveLength(3)
+  })
+
+  it("у розгортці вміст під таблицею з'являється разом із нею", () => {
+    render(
+      <ProductVariants
+        summary="2 варіанти"
+        label="Варіанти: Чашка"
+        columns={COLUMNS}
+        rows={ROWS}
+        getRowId={(row) => row.sku}
+      >
+        <p>Збіги в конкурентів</p>
+      </ProductVariants>,
+    )
+    expect(screen.queryByText("Збіги в конкурентів")).not.toBeInTheDocument()
+    const details = screen.getByText("2 варіанти").closest("details")
+    if (!details) throw new Error("no details")
+    details.open = true
+    fireEvent(details, new Event("toggle"))
+    expect(screen.getByText("Збіги в конкурентів")).toBeInTheDocument()
+  })
+
+  it.each(["popstate", "hashchange"] as const)(
+    "display=sheet: кнопка відкриває панель з назвою, підписом і таблицею в області з прокруткою; %s закриває (ADR-0106)",
+    async (event) => {
+      const user = userEvent.setup()
+      render(
+        <ProductCard
+          title="Чашка"
+          variants={
+            <ProductVariants
+              display="sheet"
+              summary="2 варіанти"
+              label="Варіанти: Чашка"
+              title="Чашка керамічна"
+              description="Постачальник А · MG-310 · 2 варіанти"
+              columns={COLUMNS}
+              rows={ROWS}
+              getRowId={(row) => row.sku}
+            >
+              <p>Збіги в конкурентів</p>
+            </ProductVariants>
+          }
+        />,
+      )
+      // Без <details>: правило двох колонок сітки картку не чіпає.
+      expect(
+        screen.getByRole("article").querySelector("details"),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole("table")).not.toBeInTheDocument()
+      const button = screen.getByRole("button", { name: "2 варіанти" })
+      await user.click(button)
+      await waitForDialogFocus()
+
+      const dialog = screen.getByRole("dialog", { name: "Чашка керамічна" })
+      expect(dialog).toHaveAccessibleDescription(
+        "Постачальник А · MG-310 · 2 варіанти",
+      )
+      const region = within(dialog).getByRole("region", {
+        name: "Варіанти: Чашка",
+      })
+      expect(region).toHaveAttribute("tabindex", "0")
+      expect(
+        within(region).getByRole("table", { name: "Варіанти: Чашка" }),
+      ).toBeInTheDocument()
+      expect(
+        within(region)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual(["Артикул", "Ціна", "Примітка"])
+      expect(within(region).getByText("Збіги в конкурентів")).toBeVisible()
+
+      act(() => {
+        window.dispatchEvent(new Event(event))
+      })
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      })
+      expect(screen.queryByRole("table")).not.toBeInTheDocument()
+    },
+  )
+
+  it("display=sheet без title: заголовок панелі — label", async () => {
+    const user = userEvent.setup()
+    render(
+      <ProductVariants
+        display="sheet"
+        summary="2 варіанти"
+        label="Варіанти: Чашка"
+        columns={COLUMNS}
+        rows={ROWS}
+        getRowId={(row) => row.sku}
+      />,
+    )
+    await user.click(screen.getByRole("button", { name: "2 варіанти" }))
+    expect(
+      await screen.findByRole("dialog", { name: "Варіанти: Чашка" }),
+    ).toBeInTheDocument()
   })
 })

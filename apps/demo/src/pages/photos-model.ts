@@ -1,4 +1,19 @@
-import type { GalleryPhoto } from "@/registry/erp/photo-gallery"
+import type {
+  GalleryPhoto,
+  PhotoGalleryProps,
+} from "@/registry/erp/photo-gallery"
+
+export type GalleryLook = Pick<
+  PhotoGalleryProps,
+  "surface" | "aspect" | "thumbSize"
+>
+
+/** Біла плитка (ADR-0106): фото постачальників на білому й у темній темі, нижча рамка, більші мініатюри. */
+export const WHITE_TILE: GalleryLook = {
+  surface: "white",
+  aspect: "4/3",
+  thumbSize: "lg",
+}
 
 /**
  * Товари сторінки «Фото» (UI11, ADR-0101): каталог постачальників для пошуку за фото. Шість зразків

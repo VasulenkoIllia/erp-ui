@@ -223,12 +223,17 @@ export function SearchForm({ onSearch }: { onSearch: (images: string[]) => Promi
 - **Фото товару** — `PhotoGallery` з `erp/photo-gallery`: `photos={[{ sources: [свояКопія, посиланняПостачальника],
   href: велике }]}`, `name` (опис фото), `badge` (місце в результатах). Джерела пробуються по черзі; жодне — «Фото не
   завантажилось», порожній список — «Без фото». Чужі адреси — з `referrerPolicy="no-referrer"`; CSP `img-src` має
-  дозволяти їхнє походження (`https:`) і `blob:`.
+  дозволяти їхнє походження (`https:`) і `blob:`. Вигляд — параметрами, а не класами по розмітці (ADR-0106):
+  `surface="white"` — біла плитка й у темній темі (фото постачальників на білому тлі), `aspect="4/3"` — нижча рамка,
+  `thumbSize="lg"` — мініатюри 56 px; мініатюри мають `data-slot="photo-gallery-thumb"`. Посилання на сторінку
+  постачальника — іконка `ACTION_ICONS.external`.
 - **Сітка** — `ProductGrid` з `erp/product-grid`: `items`, `getKey`, `renderItem` через `useCallback` (інакше сотня карток
   перемальовується з кожною літерою в полі пошуку), `label`, `loading`. Картка — `ProductCard` зі слотами `photo`,
   `eyebrow`, `title`, `description`, `prices`, `badges`, `variants`, `actions`; варіанти — `ProductVariants` з колонками
-  `{ id, header, value, numeric?, keep? }`: таблиця малюється при відкритті, порожні колонки сховано. Порожній результат —
-  `PageState kind="empty" compact` замість сітки.
+  `{ id, header, value, numeric?, keep? }`: таблиця малюється при відкритті, порожні колонки сховано. Типово таблиця
+  розгортається в картці й картка займає дві колонки сітки; `display="sheet"` відкриває її в бічній панелі (заголовок
+  `title`, рядок `description`, під таблицею — `children`), і картки ряду лишаються однакові. «Назад» браузера панель
+  закриває. Порожній результат — `PageState kind="empty" compact` замість сітки.
 
 ## 2. Компоненти
 

@@ -54,6 +54,7 @@ import {
   DoorOpen,
   Download,
   Ellipsis,
+  ExternalLink,
   Factory,
   FileCheck,
   FileDown,
@@ -467,6 +468,8 @@ export const ACTION_ICONS = {
   search: Search,
   refresh: RefreshCw,
   link: Link,
+  /** Сторінка на іншому сайті (постачальника, банку), що відкривається в новій вкладці. */
+  external: ExternalLink,
   more: Ellipsis,
   settings: Settings,
 } satisfies Record<string, LucideIcon>
