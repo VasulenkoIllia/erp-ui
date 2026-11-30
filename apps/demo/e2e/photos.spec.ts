@@ -434,7 +434,9 @@ test.describe("перегляд фото й сітка", () => {
     if (!before || !first || !second) throw new Error("no cards")
     expect(first.width).toBe(before.width)
     expect(first.width).toBe(second.width)
-    expect((await sheet.boundingBox())?.width).toBe(672)
+    // Посеред появи панель ще зсунута на дробові пікселі: міряємо, коли вона з'явилась.
+    await expect(sheet).toHaveCSS("opacity", "1")
+    expect(Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(672)
 
     await page.goBack()
     await expect(sheet).toHaveCount(0)
@@ -565,7 +567,9 @@ for (const theme of ["light", "dark"] as const) {
     const viewportWidth = await page.evaluate(
       () => document.documentElement.clientWidth,
     )
-    expect((await sheet.boundingBox())?.width).toBe(viewportWidth)
+    expect(Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(
+      viewportWidth,
+    )
     await expectNoHorizontalScroll(page)
     await expectNoA11yViolations(page)
   })
