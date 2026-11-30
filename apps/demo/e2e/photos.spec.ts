@@ -406,6 +406,7 @@ test.describe("перегляд фото й сітка", () => {
       history.pushState(null, "", location.href)
     })
     const button = card.getByRole("button", { name: "4 варіанти" })
+    const before = await card.boundingBox()
     await button.click()
     const sheet = page.getByRole("dialog", { name: "Чашка керамічна 310 мл" })
     await expect(sheet).toContainText("Постачальник А · MG-310 · 4 варіанти")
@@ -419,12 +420,19 @@ test.describe("перегляд фото й сітка", () => {
       "Залишок",
       "Ціна",
     ])
-    await expect(card.getByRole("table")).toHaveCount(0)
+    // Сторінка під модальною панеллю схована від скрінрідера (`aria-hidden`): картки під нею — з `includeHidden`.
+    const under = page
+      .getByRole("list", { name: "Результати пошуку", includeHidden: true })
+      .getByRole("article", { includeHidden: true })
+    await expect(
+      under.first().getByRole("table", { includeHidden: true }),
+    ).toHaveCount(0)
     const [first, second] = await Promise.all([
-      card.boundingBox(),
-      cards.nth(1).boundingBox(),
+      under.nth(0).boundingBox(),
+      under.nth(1).boundingBox(),
     ])
-    if (!first || !second) throw new Error("no cards")
+    if (!before || !first || !second) throw new Error("no cards")
+    expect(first.width).toBe(before.width)
     expect(first.width).toBe(second.width)
     expect((await sheet.boundingBox())?.width).toBe(672)
 
