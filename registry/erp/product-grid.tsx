@@ -178,9 +178,11 @@ export function ProductCard({
       )}
     >
       {photo ? (
-        // Фото над рядком під ним: невидима зона дотику 44 px посилання в `eyebrow` заходить угору на мініатюри,
-        // а натиск по їхньому краю має дістатися мініатюри (ADR-0106).
-        <div className="relative z-1" data-slot="product-card-photo">
+        // Фото над рядком під ним: зона дотику 44 px посилання в `eyebrow` не перехоплює мініатюри (ADR-0106).
+        <div
+          className="relative z-1 flex flex-col"
+          data-slot="product-card-photo"
+        >
           {photo}
         </div>
       ) : null}
@@ -334,8 +336,7 @@ function VariantsSheet<T>({
   ...table
 }: VariantsSheetProps<T>) {
   const [isOpen, setIsOpen] = React.useState(false)
-  // Модальна панель не зупиняє «Назад» браузера: сторінка під нею змінилась би, а панель лишилась би зверху.
-  // hashchange — перехід посиланням у застосунку з адресами після #.
+  // Зміна адреси («Назад», перехід за #) закриває панель: інакше вона лишилась би над іншою сторінкою.
   React.useEffect(() => {
     if (!isOpen) return
     const close = () => {
@@ -369,9 +370,8 @@ function VariantsSheet<T>({
             <SheetDescription>{description}</SheetDescription>
           ) : null}
         </SheetHeader>
-        {/* Своя прокрутка панелі: область у порядку фокуса, тож клавіші гортають і довгу таблицю; pt — місце для
-            кільця фокуса таблиці. Вміст панелі малюється, лише поки вона відкрита. Область широкої таблиці
-            всередині — «Таблиця», а не ще раз `label`. */}
+        {/* Своя прокрутка: область у порядку фокуса, клавіші гортають довгу таблицю; pt — місце для кільця фокуса.
+            Малюється лише відкритою. Область широкої таблиці всередині — «Таблиця», а не ще раз `label`. */}
         <div
           role="region"
           aria-label={table.label}
