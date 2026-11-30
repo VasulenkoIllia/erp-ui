@@ -19,6 +19,17 @@ const toast = (page: Page, text: string | RegExp) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text })
 const bin = (page: Page) =>
   page.getByRole("list", { name: "Видалені записи" }).first()
+/**
+ * Картка товару: той самий «Артикул SKU-006» має й рядок кошика, поки товар у ньому. Після «Скасувати»
+ * картка повертається раніше, ніж кошик оновлює список, тож пошук по всій сторінці на мить бачить два тексти.
+ */
+const productCard = (page: Page) =>
+  page.locator('[data-slot="card"]').filter({
+    has: page.getByRole("heading", {
+      level: 2,
+      name: "Видалення зі «Скасувати»",
+    }),
+  })
 const restoreOf = (page: Page, name: string) =>
   page.getByRole("button", { name: `Відновити: ${name}` })
 
@@ -30,7 +41,7 @@ test.describe("PF16: кошик", () => {
   }) => {
     await openWith(page, {}, PAGE)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Кошик")
-    await expect(page.getByText("Артикул SKU-006")).toBeVisible()
+    await expect(productCard(page).getByText("Артикул SKU-006")).toBeVisible()
     await expect(bin(page).getByRole("listitem")).toHaveCount(4)
     await expect(bin(page).getByRole("listitem").first()).toContainText(
       "Фільтри для кави",
@@ -60,7 +71,7 @@ test.describe("PF16: кошик", () => {
     )
     await moved.getByRole("button", { name: "Скасувати" }).click()
     await expect(toast(page, "Відновлено: Кавомолка")).toBeVisible()
-    await expect(page.getByText("Артикул SKU-006")).toBeVisible()
+    await expect(productCard(page).getByText("Артикул SKU-006")).toBeVisible()
     await expect(bin(page).getByRole("listitem")).toHaveCount(4)
 
     await restoreOf(page, "Набір чашок, стара картка").click()
