@@ -60,6 +60,8 @@ const SHOT_PAGES = {
   forms: "/#/forms",
   pickers: "/#/pickers",
   icons: "/#/icons",
+  // Курсори (крок Б14, ADR-0107): зразки руки, «заборонено» й інших видів.
+  cursors: "/#/cursors",
   shortcuts: "/#/shortcuts",
   realtime: "/#/realtime",
   // Документ (крок PF03a, ADR-0057): список, картка з панеллю дій і варіанти панелі.

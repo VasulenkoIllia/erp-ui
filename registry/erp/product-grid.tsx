@@ -313,7 +313,7 @@ function VariantsInline<T>({
         setIsOpen(event.currentTarget.open)
       }}
     >
-      <summary className="min-h-touch cursor-pointer rounded-md px-2 py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className="min-h-touch rounded-md px-2 py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring">
         {summary}
       </summary>
       {isOpen ? (

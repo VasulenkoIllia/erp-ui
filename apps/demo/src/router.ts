@@ -12,6 +12,7 @@ export const ROUTES = {
   forms: "/forms",
   pickers: "/pickers",
   icons: "/icons",
+  cursors: "/cursors",
   shortcuts: "/shortcuts",
   wizard: "/wizard",
   importExport: "/import-export",
