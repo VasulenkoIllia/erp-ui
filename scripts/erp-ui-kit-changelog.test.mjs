@@ -175,6 +175,7 @@ const RELEASES_WITH_STEPS_IN_INTRO = [
   { from: "1.4.0", to: "1.5.0", firstStep: "Рядки функцій кіта" },
   { from: "1.5.0", to: "1.6.0", firstStep: "CLI shadcn 4.23.0" },
   { from: "1.6.0", to: "1.7.0", firstStep: "Дошка" },
+  { from: "1.7.0", to: "1.7.1", firstStep: "Поле фото" },
 ]
 
 for (const { from, to, firstStep } of RELEASES_WITH_STEPS_IN_INTRO) {
