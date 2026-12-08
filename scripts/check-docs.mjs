@@ -4,6 +4,7 @@
  *   - покажчик ADR актуальний, рядки «Змінено» збігаються з ним в обидва боки (`scripts/adr-index.mjs`, ADR-0080);
  *   - скіл: ядро `SKILL.md` і кожна довідка `references/<тема>.md` у межах розміру, таблиця ядра називає кожну
  *     довідку, названі довідки існують, а реєстр ставить у проект кожен файл скіла за його шляхом;
+ *   - блок проекту `CLAUDE.project.md` у межах розміру (ADR-0109);
  *   - назви в лапках `…` у скілі й блоці `CLAUDE.project.md` є в коді кіта (без коментарів): компоненти,
  *     хуки, фабрики й інші назви з великою літерою всередині — у `registry/`, елементи (`erp/…`, `lib/…`) —
  *     у реєстрі. Перевіряється перша назва відрізка: `useFormat()` і `<DataTable columns={…} />` теж.
@@ -21,6 +22,8 @@ const REGISTRY_CONFIG = "registry/registry.config.mjs"
 export const SKILL_CORE_MAX_BYTES = 8 * 1024
 /** Довідку агент відкриває за темою задачі. */
 export const SKILL_REFERENCE_MAX_BYTES = 12 * 1024
+/** Блок проекту читається в кожній сесії агента, навіть без задачі з інтерфейсом (ADR-0109). */
+export const PROJECT_BLOCK_MAX_BYTES = 2 * 1024
 const REFERENCE_FILE = /^[a-z0-9-]+\.md$/
 const REFERENCE_LINK = /(?<![\w/.-])references\/[\w.-]+\.md/g
 const CODE_SPAN = /`([^`\n]+)`/g
@@ -103,6 +106,16 @@ export function skillProblems(root) {
         problems.push(`${SKILL_DIR}/${file}: довідки ${link} немає`)
   }
   return problems
+}
+
+/** Блок проекту — вказівники на скіл і довідку кіта, а не їхній переказ. */
+export function projectBlockProblems(root) {
+  const size = bytes(readFileSync(path.join(root, PROJECT_BLOCK), "utf8"))
+  return size > PROJECT_BLOCK_MAX_BYTES
+    ? [
+        `${PROJECT_BLOCK}: ${String(size)} Б, межа блока ${String(PROJECT_BLOCK_MAX_BYTES)} Б — подробиці йдуть у довідку скіла, у блоці лишається посилання`,
+      ]
+    : []
 }
 
 /** Кожен файл скіла ставиться в проект за своїм шляхом: він є в елементах `claude` і `base` реєстру. */
@@ -244,6 +257,7 @@ function main() {
       () => checkAdrDir(path.join(root, "docs/adr")).problems,
     ),
     ...runCheck("скіл", () => skillProblems(root)),
+    ...runCheck("блок проекту", () => projectBlockProblems(root)),
     ...runCheck("файли скіла в реєстрі", () => shippedProblems(root)),
     ...runCheck("назви в скілі", () => identifierProblems(root)),
   ]

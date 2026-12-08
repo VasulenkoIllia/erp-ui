@@ -50,20 +50,51 @@
  * ховає й вимикає дії; сервер (і MSW-моки) перевіряють ті самі права самі.
  */
 import type { AuthProvider } from "@/registry/lib/ra-core"
-import { z } from "zod"
 
 import { ApiError, isApiError, type ApiClient } from "@/registry/lib/api"
-import { PALETTES } from "@/registry/lib/appearance"
+import {
+  AUTH_ENDPOINTS,
+  authMethodsSchema,
+  brandingSchema,
+  challengeSchema,
+  challengeVerifyRequestSchema,
+  companyRefSchema,
+  inviteAcceptRequestSchema,
+  loginRequestSchema,
+  loginResultSchema,
+  loginStartRequestSchema,
+  meSchema,
+  PASSWORD_CHANGE_REASONS,
+  PASSWORDLESS_METHODS,
+  reauthRequestSchema,
+  signUpRequestSchema,
+  ssoProviderSchema,
+  type AuthMethods,
+  type Branding,
+  type Challenge,
+  type LoginResult,
+  type Me,
+  type PasswordChangeReason,
+  type PasswordlessMethod,
+  type SignUpRequest,
+  type SsoProvider,
+} from "@/registry/lib/auth-core"
 import {
   AUTH_FACTORS,
-  SETUP_FACTORS,
   type AuthFactor,
+  type SETUP_FACTORS,
 } from "@/registry/lib/auth-factors"
 import {
   getCompanyId,
   setCompanyId,
   syncCompany,
 } from "@/registry/lib/company-scope"
+import {
+  callEndpoint,
+  endpointPath,
+  type Endpoint,
+  type EndpointBody,
+} from "@/registry/lib/endpoints"
 import {
   inviteChecker,
   inviteSchema,
@@ -90,160 +121,43 @@ import { broadcastAuthEvent, setSessionExpiresAt } from "@/registry/lib/session"
 export { AUTH_FACTORS }
 export type { AuthFactor }
 
-/** Вхід без пароля: код чи посилання на email, код у SMS/Viber, ключ доступу. */
-export const PASSWORDLESS_METHODS = ["email", "sms", "passkey"] as const
-export type PasswordlessMethod = (typeof PASSWORDLESS_METHODS)[number]
-
-export const ssoProviderSchema = z.object({
-  /** Сегмент шляху `/auth/sso/<id>/start`. */
-  id: z.string(),
-  /** google і apple мають готові кнопки за правилами брендів; oidc — будь-який провайдер з конфігу. */
-  type: z.enum(["google", "apple", "oidc"]),
-  /** Назва для кнопки «Увійти через …» (для oidc). */
-  name: z.string(),
-})
-export type SsoProvider = z.infer<typeof ssoProviderSchema>
-
 // Сумісність: імена жили тут до ADR-0092; новий код бере їх з lib/localized-text.
 export { localizedText, localizedTextSchema }
 export type { LocalizedText }
 
-/** Бренд сторінки входу (white-label): сервер обирає за доменом. */
-export const brandingSchema = z.object({
-  /** Назва компанії чи продукту: заголовок вкладки й підпис логотипа. */
-  name: z.string(),
-  logoUrl: z.string().optional(),
-  /** Логотип для темної теми; немає — той самий. */
-  logoDarkUrl: z.string().optional(),
-  /** Палітра бренду — типова для гостя й для користувача без власного вибору. */
-  palette: z.enum(PALETTES).optional(),
-  /** Бічна панель на широких екранах. */
-  panel: z
-    .object({
-      title: localizedTextSchema,
-      text: localizedTextSchema.optional(),
-      /** Фонове зображення (декоративне). */
-      imageUrl: z.string().optional(),
-    })
-    .optional(),
-  supportEmail: z.string().optional(),
-  termsUrl: z.string().optional(),
-  privacyUrl: z.string().optional(),
-})
-export type Branding = z.infer<typeof brandingSchema>
+// Схеми й перелік адрес без ra-core — у `lib/auth-core` (ADR-0093, ADR-0109); проект бере їх і звідси, як раніше.
+export {
+  AUTH_ENDPOINTS,
+  authMethodsSchema,
+  brandingSchema,
+  challengeSchema,
+  challengeVerifyRequestSchema,
+  companyRefSchema,
+  inviteAcceptRequestSchema,
+  loginRequestSchema,
+  loginResultSchema,
+  loginStartRequestSchema,
+  meSchema,
+  PASSWORD_CHANGE_REASONS,
+  PASSWORDLESS_METHODS,
+  reauthRequestSchema,
+  signUpRequestSchema,
+  ssoProviderSchema,
+}
+export type {
+  AuthMethods,
+  Branding,
+  Challenge,
+  LoginResult,
+  Me,
+  PasswordChangeReason,
+  PasswordlessMethod,
+  SignUpRequest,
+  SsoProvider,
+}
 
-export const authMethodsSchema = z.object({
-  password: z.boolean(),
-  passwordless: z.array(z.enum(PASSWORDLESS_METHODS)),
-  providers: z.array(ssoProviderSchema),
-  passwordReset: z.boolean(),
-  signUp: z.boolean(),
-  /** Скільки днів пристрій може бути довіреним (без другого фактора); 0 — вимкнено. */
-  trustedDeviceDays: z.number().int().min(0),
-  /** Автовихід після бездіяльності, хв; null — вимкнено. */
-  idleTimeoutMinutes: z.number().int().positive().nullable(),
-  /** Ключ сайту Turnstile для перевірки «не бот». */
-  captchaSiteKey: z.string().optional(),
-  branding: brandingSchema.optional(),
-  /** Вимоги до пароля з політики організації (ADR-0012); немає — типові кіта. */
-  passwordPolicy: z.object({ minLength: z.number().int().min(1) }).optional(),
-})
-export type AuthMethods = z.infer<typeof authMethodsSchema>
-
-export const challengeSchema = z.object({
-  /** Методи, якими можна підтвердити цей вхід. */
-  methods: z.array(z.enum(AUTH_FACTORS)).min(1),
-  /** Поточний метод: для sms/email код уже надіслано. */
-  method: z.enum(AUTH_FACTORS),
-  /** Куди надіслано код, у маскованому вигляді: «+380 •• ••• 45», «o•••@zoriana.example». */
-  destination: z.string().optional(),
-  /** Через скільки секунд можна надіслати код знову. */
-  resendIn: z.number().int().min(0).optional(),
-  /** Довжина коду (за замовчуванням 6; резервні коди — свої). */
-  codeLength: z.number().int().min(4).max(12).optional(),
-  /** true — другий крок після пароля; false — вхід без пароля. */
-  secondFactor: z.boolean(),
-})
-export type Challenge = z.infer<typeof challengeSchema>
-
-/** Чому треба новий пароль: тимчасовий, минув термін, не відповідає політиці. */
-export const PASSWORD_CHANGE_REASONS = [
-  "temporary",
-  "expired",
-  "policy",
-] as const
-export type PasswordChangeReason = (typeof PASSWORD_CHANGE_REASONS)[number]
-
-export const loginResultSchema = z.discriminatedUnion("status", [
-  z.object({
-    status: z.literal("authenticated"),
-    /** Компанія, до якої людину щойно додали (запрошення, ADR-0040): стає поточною. */
-    companyId: z.string().nullish(),
-  }),
-  z.object({ status: z.literal("challenge"), challenge: challengeSchema }),
-  z.object({
-    status: z.literal("password_change_required"),
-    reason: z.enum(PASSWORD_CHANGE_REASONS).optional(),
-  }),
-  z.object({
-    status: z.literal("factor_setup_required"),
-    /** Які фактори політика дозволяє налаштувати. */
-    factors: z.array(z.enum(SETUP_FACTORS)).min(1),
-  }),
-])
-export type LoginResult = z.infer<typeof loginResultSchema>
-
-export const companyRefSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional(),
-})
-
-export const meSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string(),
-  phone: z.string().optional(),
-  avatarUrl: z.string().optional(),
-  roles: z.array(z.string()),
-  /** Ефективні права з усіх ролей: "invoices:read", "invoices:*", "*". */
-  permissions: z.array(z.string()),
-  companies: z.array(companyRefSchema),
-  /** Компанія за замовчуванням для `X-Company-Id`. */
-  companyId: z.string().nullable(),
-  /** Увімкнені другі фактори; порожньо — другого кроку немає. */
-  factors: z.array(z.enum(AUTH_FACTORS)),
-  /** Коли сесія закінчиться без активності (ISO). */
-  sessionExpiresAt: z.string().optional(),
-  /** Адміністратор, що працює від імені цього користувача («Увійти як…»). */
-  impersonator: z.object({ id: z.string(), name: z.string() }).optional(),
-  /** Профіль (ADR-0012): посада, часовий пояс IANA, підпис для листів. */
-  position: z.string().optional(),
-  timezone: z.string().optional(),
-  signature: z.string().optional(),
-})
-export type Me = z.infer<typeof meSchema>
-
-export const signUpRequestSchema = z.object({
-  name: z.string().min(1),
-  email: z.email(),
-  password: z.string().min(1),
-  company: z.object({
-    name: z.string().min(1),
-    /** ЄДРПОУ або РНОКПП (LC12), необов'язково. */
-    code: z.string().optional(),
-  }),
-  captchaToken: z.string().optional(),
-})
-export type SignUpRequest = z.infer<typeof signUpRequestSchema>
-
-const expiresSchema = z.object({ expiresAt: z.string() })
-const reauthSchema = z.object({ grantedUntil: z.string() })
-const passkeyOptionsSchema = z.object({
-  publicKey: z.custom<PublicKeyCredentialRequestOptionsJSON>(
-    (value) => typeof value === "object" && value !== null,
-  ),
-})
+/** Запис кроку входу: відповідь — результат входу, далі профіль або виклик підтвердження. */
+type SignInStep = Endpoint & { readonly response: typeof loginResultSchema }
 
 /* ---------------------------------- Права ---------------------------------- */
 
@@ -472,7 +386,7 @@ export function createAuthProvider(
   /** Сесії вже немає (401 чи вихід): наступний вихід не надсилає `POST /auth/logout`. */
   let sessionEnded = false
 
-  const fetchMe = () => client.get("/me", { schema: meSchema })
+  const fetchMe = () => callEndpoint(client, AUTH_ENDPOINTS.me)
 
   const loadMe = (): Promise<Me> => {
     if (me) return me
@@ -528,8 +442,9 @@ export function createAuthProvider(
     broadcastAuthEvent({ type: "login" })
   }
 
-  const post = (path: string, body?: unknown) =>
-    client.post(path, body, { schema: loginResultSchema }).then(finish)
+  // Тип тіла звіряє підпис `step`; сам виклик іде записом загального типу, бо крок приходить параметром.
+  const step = <E extends SignInStep>(endpoint: E, body?: EndpointBody<E>) =>
+    callEndpoint<SignInStep>(client, endpoint, { body }).then(finish)
 
   /** Сесія перемкнулася на іншого користувача: профіль заново, інші вкладки — теж. */
   const switched = async () => {
@@ -539,13 +454,12 @@ export function createAuthProvider(
   }
 
   const loginWithPasskey = async (trustDevice?: boolean) => {
-    const { publicKey } = await client.post(
-      "/auth/passkey/options",
-      undefined,
-      { schema: passkeyOptionsSchema },
+    const { publicKey } = await callEndpoint(
+      client,
+      AUTH_ENDPOINTS.passkeyOptions,
     )
     const credential = await getPasskeyAssertion(publicKey)
-    await post("/auth/passkey/verify", { credential, trustDevice })
+    await step(AUTH_ENDPOINTS.passkeyVerify, { credential, trustDevice })
   }
 
   return {
@@ -556,84 +470,87 @@ export function createAuthProvider(
       return loadMe()
     },
 
-    getMethods: () =>
-      client.get("/auth/methods", { schema: authMethodsSchema }),
+    getMethods: () => callEndpoint(client, AUTH_ENDPOINTS.methods),
 
     login(params: LoginParams) {
-      if ("link" in params) return post("/auth/link", { token: params.link })
-      if ("password" in params) return post("/auth/login", params)
+      if ("link" in params)
+        return step(AUTH_ENDPOINTS.link, { token: params.link })
+      if ("password" in params) return step(AUTH_ENDPOINTS.login, params)
       if (params.method === "passkey")
         return loginWithPasskey(params.trustDevice)
-      if ("code" in params) return post("/auth/challenge/verify", params)
-      return post("/auth/start", params)
+      if ("code" in params) return step(AUTH_ENDPOINTS.challengeVerify, params)
+      return step(AUTH_ENDPOINTS.start, params)
     },
 
     sendCode: (method) =>
-      client.post(
-        "/auth/challenge/send",
-        { method },
-        { schema: challengeSchema },
-      ),
+      callEndpoint(client, AUTH_ENDPOINTS.challengeSend, { body: { method } }),
 
     ssoUrl:
       ssoUrl ??
       ((providerId, returnTo) =>
-        `${baseUrl}/auth/sso/${encodeURIComponent(providerId)}/start?returnTo=${encodeURIComponent(returnTo)}`),
+        `${baseUrl}${endpointPath(AUTH_ENDPOINTS.ssoStart, { provider: providerId })}?returnTo=${encodeURIComponent(returnTo)}`),
 
     async forgotPassword(email, captchaToken) {
-      await client.post("/auth/password/forgot", { email, captchaToken })
+      await callEndpoint(client, AUTH_ENDPOINTS.passwordForgot, {
+        body: { email, captchaToken },
+      })
     },
 
     resetPassword: (token, password) =>
-      post("/auth/password/reset", { token, password }),
+      step(AUTH_ENDPOINTS.passwordReset, { token, password }),
 
     getInvite: inviteChecker(client, inviteSchema),
 
     acceptInvite: (token, data) =>
-      post("/auth/invite/accept", { token, ...data }),
+      step(AUTH_ENDPOINTS.inviteAccept, { token, ...data }),
 
-    joinInvite: (token) => post("/auth/invite/accept", { token }),
+    joinInvite: (token) => step(AUTH_ENDPOINTS.inviteAccept, { token }),
 
-    signUp: (data) => post("/auth/signup", data),
+    signUp: (data) => step(AUTH_ENDPOINTS.signUp, data),
 
     async changePassword(currentPassword, newPassword) {
-      await client.post("/me/password", { currentPassword, newPassword })
+      await callEndpoint(client, AUTH_ENDPOINTS.changePassword, {
+        body: { currentPassword, newPassword },
+      })
     },
 
     async extendSession() {
-      const { expiresAt } = await client.post(
-        "/auth/session/extend",
-        undefined,
-        { schema: expiresSchema },
+      const { expiresAt } = await callEndpoint(
+        client,
+        AUTH_ENDPOINTS.sessionExtend,
       )
       setSessionExpiresAt(expiresAt)
     },
 
     setNewPassword: (password) =>
-      post("/auth/password/change-required", { password }),
+      step(AUTH_ENDPOINTS.passwordChangeRequired, { password }),
 
     async reauthenticate(params) {
-      const { grantedUntil } = await client.post("/auth/reauth", params, {
-        schema: reauthSchema,
-      })
+      const { grantedUntil } = await callEndpoint(
+        client,
+        AUTH_ENDPOINTS.reauth,
+        { body: params },
+      )
       return grantedUntil
     },
 
     changeEmail: (email) =>
-      client.post("/me/email", { email }, { schema: challengeSchema }),
+      callEndpoint(client, AUTH_ENDPOINTS.changeEmail, { body: { email } }),
 
     async confirmEmail(code) {
-      await client.post("/me/email/verify", { code })
+      await callEndpoint(client, AUTH_ENDPOINTS.confirmEmail, {
+        body: { code },
+      })
       me = null
       await loadMe()
     },
 
     async exportData() {
-      await client.post("/me/export")
+      await callEndpoint(client, AUTH_ENDPOINTS.exportData)
     },
 
     async deleteAccount() {
-      await client.delete("/me")
+      await callEndpoint(client, AUTH_ENDPOINTS.deleteAccount)
       me = null
       onMe?.(null)
       setSessionExpiresAt(null)
@@ -641,12 +558,14 @@ export function createAuthProvider(
     },
 
     async impersonate(userId, reason) {
-      await client.post("/auth/impersonation", { userId, reason })
+      await callEndpoint(client, AUTH_ENDPOINTS.impersonate, {
+        body: { userId, reason },
+      })
       await switched()
     },
 
     async stopImpersonation() {
-      await client.delete("/auth/impersonation")
+      await callEndpoint(client, AUTH_ENDPOINTS.stopImpersonation)
       await switched()
     },
 
@@ -659,10 +578,12 @@ export function createAuthProvider(
       },
     }),
 
-    completeFactorSetup: () => post("/auth/factor-setup/complete"),
+    completeFactorSetup: () => step(AUTH_ENDPOINTS.factorSetupComplete),
 
     async requestRecovery(comment) {
-      await client.post("/auth/recovery-request", { comment })
+      await callEndpoint(client, AUTH_ENDPOINTS.recoveryRequest, {
+        body: { comment },
+      })
     },
 
     /**
@@ -676,7 +597,7 @@ export function createAuthProvider(
       if (!params?.remote && !sessionEnded) {
         try {
           // Мережа, що зависла, теж має закінчитись помилкою: автовихід тоді ховає дані сам.
-          await client.post("/auth/logout", undefined, {
+          await callEndpoint(client, AUTH_ENDPOINTS.logout, {
             signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
           })
         } catch (error) {

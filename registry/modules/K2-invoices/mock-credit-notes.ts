@@ -14,19 +14,14 @@
  *   (`credited`). Чернетку не виставляють, коли рахунок уже скасовано чи сторновано, чи кількості вже
  *   повернули інші (`exceeds_invoice`).
  */
-import { z } from "zod"
-
 import type { CalendarDate } from "@/lib/dates"
-import {
-  itemLinesOf,
-  quantitySchema,
-  type SavedDocumentLine,
-} from "@/lib/document-lines"
+import { itemLinesOf, type SavedDocumentLine } from "@/lib/document-lines"
 import type { MockResourceDb } from "@/lib/mocks"
 import { RECORD_DENIAL_REASONS } from "@/lib/record-access"
 
 import {
   CREDIT_NOTE_ISSUES,
+  creditNoteRequestLineSchema,
   DEFAULT_INVOICE_STATUS,
   REVERSAL_STATUS,
   type CreditNote,
@@ -125,12 +120,6 @@ export function remainingLines(
     .filter(({ available }) => available > 0n)
 }
 
-/** Рядок запиту кредит-ноти: `id` рядка рахунку й кількість, решту сервер не бере. */
-const requestLineSchema = z.object({
-  id: z.string().min(1),
-  quantity: quantitySchema,
-})
-
 export type Issue = {
   readonly path: (string | number)[]
   readonly message: string
@@ -179,7 +168,7 @@ export function creditNoteBody(
   const seen = new Set<string>()
   const lines: SavedDocumentLine[] = []
   for (const [index, raw] of requested.entries()) {
-    const parsed = requestLineSchema.safeParse(raw)
+    const parsed = creditNoteRequestLineSchema.safeParse(raw)
     if (!parsed.success) {
       for (const issue of parsed.error.issues)
         issues.push({

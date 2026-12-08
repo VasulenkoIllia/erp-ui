@@ -32,6 +32,7 @@ import { z } from "zod"
 
 import { accountSessionSchema, SETUP_FACTORS } from "@/registry/lib/account"
 import { listResultSchema, type ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 /**
  * Межа часу вилучення з компанії: поки запит летить, діалог не закривається (ADR-0041), тож сервер,
@@ -157,6 +158,83 @@ export const userAccessSchema = z.object({
 })
 export type UserAccess = z.infer<typeof userAccessSchema>
 
+/** Політика, запити на відновлення й скидання другого кроку. */
+const POLICY_NORM = "ADR-0012"
+/** Доступ користувача: стан, сесії, блокування. */
+const USER_ACCESS_NORM = "ADR-0013"
+
+/** Адреси політики безпеки й доступу користувачів (перелік — ADR-0109). */
+export const SECURITY_ENDPOINTS = {
+  policy: {
+    method: "GET",
+    path: "/security-policy",
+    response: securityPolicyResponseSchema,
+    norm: POLICY_NORM,
+  },
+  updatePolicy: {
+    method: "PUT",
+    path: "/security-policy",
+    request: securityPolicySchema,
+    response: securityPolicySchema,
+    norm: POLICY_NORM,
+  },
+  recoveryRequests: {
+    method: "GET",
+    path: "/recovery-requests",
+    response: z.array(recoveryRequestSchema),
+    norm: POLICY_NORM,
+  },
+  declineRecoveryRequest: {
+    method: "DELETE",
+    path: "/recovery-requests/:id",
+    norm: POLICY_NORM,
+  },
+  resetFactors: {
+    method: "POST",
+    path: "/users/:id/reset-factors",
+    request: z.object({ reason: z.string() }),
+    norm: POLICY_NORM,
+  },
+  userAccess: {
+    method: "GET",
+    path: "/users/:id/access",
+    response: userAccessSchema,
+    norm: USER_ACCESS_NORM,
+  },
+  sessions: {
+    method: "GET",
+    path: "/sessions",
+    response: adminSessionsPageSchema,
+    norm: USER_ACCESS_NORM,
+  },
+  endSession: {
+    method: "DELETE",
+    path: "/sessions/:id",
+    norm: USER_ACCESS_NORM,
+  },
+  signOutUser: {
+    method: "POST",
+    path: "/users/:id/sign-out",
+    norm: USER_ACCESS_NORM,
+  },
+  blockUser: {
+    method: "POST",
+    path: "/users/:id/block",
+    request: z.object({ reason: z.string() }),
+    norm: USER_ACCESS_NORM,
+  },
+  unblockUser: {
+    method: "POST",
+    path: "/users/:id/unblock",
+    norm: USER_ACCESS_NORM,
+  },
+  removeFromCompany: {
+    method: "POST",
+    path: "/users/:id/remove-from-company",
+    norm: "ADR-0041",
+  },
+} as const satisfies EndpointMap
+
 /* -------------------------------- Клієнт API -------------------------------- */
 
 export interface AdminApi {
@@ -184,55 +262,60 @@ export interface AdminApi {
 
 export function createAdminApi(client: ApiClient): AdminApi {
   return {
-    getSecurityPolicy: () =>
-      client.get("/security-policy", { schema: securityPolicyResponseSchema }),
+    getSecurityPolicy: () => callEndpoint(client, SECURITY_ENDPOINTS.policy),
     updateSecurityPolicy: (policy) =>
-      client.put("/security-policy", policy, { schema: securityPolicySchema }),
+      callEndpoint(client, SECURITY_ENDPOINTS.updatePolicy, { body: policy }),
     getRecoveryRequests: () =>
-      client.get("/recovery-requests", {
-        schema: z.array(recoveryRequestSchema),
-      }),
+      callEndpoint(client, SECURITY_ENDPOINTS.recoveryRequests),
     async declineRecoveryRequest(id) {
-      await client.delete(`/recovery-requests/${encodeURIComponent(id)}`)
+      await callEndpoint(client, SECURITY_ENDPOINTS.declineRecoveryRequest, {
+        params: { id },
+      })
     },
     async resetFactors(userId, reason) {
-      await client.post(`/users/${encodeURIComponent(userId)}/reset-factors`, {
-        reason,
+      await callEndpoint(client, SECURITY_ENDPOINTS.resetFactors, {
+        params: { id: userId },
+        body: { reason },
       })
     },
     getUserAccess: (userId) =>
-      client.get(`/users/${encodeURIComponent(userId)}/access`, {
-        schema: userAccessSchema,
+      callEndpoint(client, SECURITY_ENDPOINTS.userAccess, {
+        params: { id: userId },
       }),
     getSessions: (q, page, perPage) =>
-      client.get("/sessions", {
+      callEndpoint(client, SECURITY_ENDPOINTS.sessions, {
         query: {
           q: q.trim() || undefined,
           page: String(page),
           perPage: String(perPage),
         },
-        schema: adminSessionsPageSchema,
       }),
     async endSession(sessionId) {
-      await client.delete(`/sessions/${encodeURIComponent(sessionId)}`)
+      await callEndpoint(client, SECURITY_ENDPOINTS.endSession, {
+        params: { id: sessionId },
+      })
     },
     async signOutUser(userId) {
-      await client.post(`/users/${encodeURIComponent(userId)}/sign-out`)
+      await callEndpoint(client, SECURITY_ENDPOINTS.signOutUser, {
+        params: { id: userId },
+      })
     },
     async blockUser(userId, reason) {
-      await client.post(`/users/${encodeURIComponent(userId)}/block`, {
-        reason,
+      await callEndpoint(client, SECURITY_ENDPOINTS.blockUser, {
+        params: { id: userId },
+        body: { reason },
       })
     },
     async unblockUser(userId) {
-      await client.post(`/users/${encodeURIComponent(userId)}/unblock`)
+      await callEndpoint(client, SECURITY_ENDPOINTS.unblockUser, {
+        params: { id: userId },
+      })
     },
     async removeFromCompany(userId) {
-      await client.post(
-        `/users/${encodeURIComponent(userId)}/remove-from-company`,
-        undefined,
-        { timeoutMs: REMOVE_MEMBER_TIMEOUT_MS },
-      )
+      await callEndpoint(client, SECURITY_ENDPOINTS.removeFromCompany, {
+        params: { id: userId },
+        timeoutMs: REMOVE_MEMBER_TIMEOUT_MS,
+      })
     },
   }
 }

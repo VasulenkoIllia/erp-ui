@@ -31,12 +31,13 @@
  */
 import { z } from "zod"
 
-import { recordBaseSchema } from "@/registry/lib/api"
+import { listResultSchema, recordBaseSchema } from "@/registry/lib/api"
 import {
   addDays,
   isCalendarDate,
   type CalendarDate,
 } from "@/registry/lib/dates"
+import type { EndpointMap } from "@/registry/lib/endpoints"
 import { RECORD_DENIAL_REASONS } from "@/registry/lib/record-access"
 
 /** Ресурс закритого періоду компанії: один запис з адресою `current`. */
@@ -108,6 +109,10 @@ export const periodLockUpdateSchema = z.object({
     .optional(),
 })
 export type PeriodLockUpdate = z.infer<typeof periodLockUpdateSchema>
+/** Усе тіло `PATCH /period-lock/current`: зміни й версія запису, яку бачила людина (ADR-0002). */
+export const periodLockChangesSchema = periodLockUpdateSchema.extend({
+  version: z.number().int().min(1),
+})
 
 /** Тіло `POST /period-lock-exceptions`. */
 export const periodLockExceptionInputSchema = z.object({
@@ -118,6 +123,48 @@ export const periodLockExceptionInputSchema = z.object({
 export type PeriodLockExceptionInput = z.infer<
   typeof periodLockExceptionInputSchema
 >
+
+const LOCK = `/${PERIOD_LOCK}/${PERIOD_LOCK_ID}`
+const EXCEPTIONS = `/${PERIOD_LOCK_EXCEPTIONS}`
+
+/**
+ * Адреси закритого періоду (перелік — ADR-0109). Клієнт ходить сюди загальними адресами ресурсу
+ * (`createDataProvider`, ресурси `period-lock` і `period-lock-exceptions`); записи називають схеми тіла
+ * й відповіді цих ресурсів.
+ */
+export const PERIOD_LOCK_ENDPOINTS = {
+  one: {
+    method: "GET",
+    path: LOCK,
+    response: periodLockSchema,
+    norm: "ADR-0069",
+  },
+  update: {
+    method: "PATCH",
+    path: LOCK,
+    request: periodLockChangesSchema,
+    response: periodLockSchema,
+    norm: "ADR-0069",
+  },
+  exceptions: {
+    method: "GET",
+    path: EXCEPTIONS,
+    response: listResultSchema(periodLockExceptionSchema),
+    norm: "ADR-0069",
+  },
+  addException: {
+    method: "POST",
+    path: EXCEPTIONS,
+    request: periodLockExceptionInputSchema,
+    response: periodLockExceptionSchema,
+    norm: "ADR-0069",
+  },
+  removeException: {
+    method: "DELETE",
+    path: `${EXCEPTIONS}/:id`,
+    norm: "ADR-0069",
+  },
+} as const satisfies EndpointMap
 
 /** Чи лежить дата в закритому періоді: по `lockedThrough` включно. */
 export function isPeriodLocked(

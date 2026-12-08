@@ -11,7 +11,7 @@
  *   подія йде підпискам компанії, якої вона стосується (`inMockScope`). Підписка без компанії —
  *   як запис без компанії: спільна.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
@@ -19,6 +19,7 @@ import {
   type LocalizedText,
 } from "@/registry/lib/localized-text"
 import { recordAudit } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
@@ -43,6 +44,7 @@ import {
   withoutMockScope,
 } from "@/registry/lib/mock-scope"
 import {
+  WEBHOOK_ENDPOINTS,
   webhookUrlIssue,
   type Webhook,
   type WebhookDelivery,
@@ -370,7 +372,7 @@ export function createWebhookHandlers({
   ) => state.webhooks.filter(ownedBy(access)).find((w) => w.id === id)
 
   return [
-    http.get(`${baseUrl}/webhooks`, async ({ request }) => {
+    mockEndpoint(baseUrl, WEBHOOK_ENDPOINTS.list, async ({ request }) => {
       const access = await allowed(request, "read")
       if (access instanceof Response) return access
       const language = languageOf(request)
@@ -388,7 +390,7 @@ export function createWebhookHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/webhooks`, async ({ request }) => {
+    mockEndpoint(baseUrl, WEBHOOK_ENDPOINTS.create, async ({ request }) => {
       const access = await allowed(request, "update")
       if (access instanceof Response) return access
       const reauth = reauthRequired()
@@ -433,80 +435,91 @@ export function createWebhookHandlers({
       return json({ webhook: publicWebhook(webhook), secret }, { status: 201 })
     }),
 
-    http.patch(`${baseUrl}/webhooks/:id`, async ({ params, request }) => {
-      const access = await allowed(request, "update")
-      if (access instanceof Response) return access
-      const body = (await request.json()) as Partial<{
-        url: string
-        description: string
-        events: string[]
-        active: boolean
-      }>
-      const state = readState()
-      const current = find(state, params.id, access)
-      if (!current) return notFound()
-      if (body.url !== undefined && body.url.trim() !== current.url) {
-        // Нова адреса — туди підуть дані компанії: як і створення, після підтвердження.
-        const reauth = reauthRequired()
-        if (reauth) return reauth
-      }
-      const fields = check(body)
-      if (Object.keys(fields).length) return validation(fields)
-      const next: MockWebhook = {
-        ...current,
-        ...(body.url !== undefined ? { url: body.url.trim() } : {}),
-        ...(body.description !== undefined
-          ? { description: body.description.trim() || undefined }
-          : {}),
-        ...(body.events !== undefined ? { events: body.events } : {}),
-        ...(body.active !== undefined
-          ? { active: body.active, ...(body.active ? { failures: 0 } : {}) }
-          : {}),
-      }
-      state.webhooks = state.webhooks.map((w) => (w.id === next.id ? next : w))
-      writeState(state)
-      recordAudit({
-        action: "integrations.webhook_updated",
-        category: "integrations",
-        ...scopeOf(next),
-        target: { type: "webhooks", id: next.id, name: next.url },
-        changes: (["url", "description", "events", "active"] as const)
-          .filter(
-            (key) =>
-              JSON.stringify(current[key] ?? null) !==
-              JSON.stringify(next[key] ?? null),
-          )
-          .map((key) => ({
-            field: key,
-            from: current[key] ?? null,
-            to: next[key] ?? null,
-          })),
-      })
-      return json(publicWebhook(next))
-    }),
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.update,
+      async ({ params, request }) => {
+        const access = await allowed(request, "update")
+        if (access instanceof Response) return access
+        const body = (await request.json()) as Partial<{
+          url: string
+          description: string
+          events: string[]
+          active: boolean
+        }>
+        const state = readState()
+        const current = find(state, params.id, access)
+        if (!current) return notFound()
+        if (body.url !== undefined && body.url.trim() !== current.url) {
+          // Нова адреса — туди підуть дані компанії: як і створення, після підтвердження.
+          const reauth = reauthRequired()
+          if (reauth) return reauth
+        }
+        const fields = check(body)
+        if (Object.keys(fields).length) return validation(fields)
+        const next: MockWebhook = {
+          ...current,
+          ...(body.url !== undefined ? { url: body.url.trim() } : {}),
+          ...(body.description !== undefined
+            ? { description: body.description.trim() || undefined }
+            : {}),
+          ...(body.events !== undefined ? { events: body.events } : {}),
+          ...(body.active !== undefined
+            ? { active: body.active, ...(body.active ? { failures: 0 } : {}) }
+            : {}),
+        }
+        state.webhooks = state.webhooks.map((w) =>
+          w.id === next.id ? next : w,
+        )
+        writeState(state)
+        recordAudit({
+          action: "integrations.webhook_updated",
+          category: "integrations",
+          ...scopeOf(next),
+          target: { type: "webhooks", id: next.id, name: next.url },
+          changes: (["url", "description", "events", "active"] as const)
+            .filter(
+              (key) =>
+                JSON.stringify(current[key] ?? null) !==
+                JSON.stringify(next[key] ?? null),
+            )
+            .map((key) => ({
+              field: key,
+              from: current[key] ?? null,
+              to: next[key] ?? null,
+            })),
+        })
+        return json(publicWebhook(next))
+      },
+    ),
 
-    http.delete(`${baseUrl}/webhooks/:id`, async ({ params, request }) => {
-      const access = await allowed(request, "update")
-      if (access instanceof Response) return access
-      const state = readState()
-      const current = find(state, params.id, access)
-      if (!current) return notFound()
-      state.webhooks = state.webhooks.filter((w) => w.id !== current.id)
-      state.deliveries = state.deliveries.filter(
-        (d) => d.webhookId !== current.id,
-      )
-      writeState(state)
-      recordAudit({
-        action: "integrations.webhook_deleted",
-        category: "integrations",
-        ...scopeOf(current),
-        target: { type: "webhooks", id: current.id, name: current.url },
-      })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.remove,
+      async ({ params, request }) => {
+        const access = await allowed(request, "update")
+        if (access instanceof Response) return access
+        const state = readState()
+        const current = find(state, params.id, access)
+        if (!current) return notFound()
+        state.webhooks = state.webhooks.filter((w) => w.id !== current.id)
+        state.deliveries = state.deliveries.filter(
+          (d) => d.webhookId !== current.id,
+        )
+        writeState(state)
+        recordAudit({
+          action: "integrations.webhook_deleted",
+          category: "integrations",
+          ...scopeOf(current),
+          target: { type: "webhooks", id: current.id, name: current.url },
+        })
+        return noContent()
+      },
+    ),
 
-    http.post(
-      `${baseUrl}/webhooks/:id/rotate-secret`,
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.rotateSecret,
       async ({ params, request }) => {
         const access = await allowed(request, "update")
         if (access instanceof Response) return access
@@ -532,23 +545,28 @@ export function createWebhookHandlers({
       },
     ),
 
-    http.post(`${baseUrl}/webhooks/:id/test`, async ({ params, request }) => {
-      const access = await allowed(request, "update")
-      if (access instanceof Response) return access
-      const state = readState()
-      const current = find(state, params.id, access)
-      if (!current) return notFound()
-      const delivery = deliver(current, "ping", {
-        message: "Test event from erp-ui",
-        sentBy: access.user.name,
-      })
-      saveDelivery(state, delivery)
-      writeState(state)
-      return json(delivery)
-    }),
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.test,
+      async ({ params, request }) => {
+        const access = await allowed(request, "update")
+        if (access instanceof Response) return access
+        const state = readState()
+        const current = find(state, params.id, access)
+        if (!current) return notFound()
+        const delivery = deliver(current, "ping", {
+          message: "Test event from erp-ui",
+          sentBy: access.user.name,
+        })
+        saveDelivery(state, delivery)
+        writeState(state)
+        return json(delivery)
+      },
+    ),
 
-    http.get(
-      `${baseUrl}/webhooks/:id/deliveries`,
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.deliveries,
       async ({ params, request }) => {
         const access = await allowed(request, "read")
         if (access instanceof Response) return access
@@ -569,8 +587,9 @@ export function createWebhookHandlers({
       },
     ),
 
-    http.post(
-      `${baseUrl}/webhook-deliveries/:id/redeliver`,
+    mockEndpoint(
+      baseUrl,
+      WEBHOOK_ENDPOINTS.redeliver,
       async ({ params, request }) => {
         const access = await allowed(request, "update")
         if (access instanceof Response) return access

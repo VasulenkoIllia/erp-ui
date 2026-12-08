@@ -37,53 +37,49 @@ import type {
 
 import {
   listSumsSchema,
+  RESERVED_LIST_PARAMS,
   toSearchParams,
   type ApiClient,
   type FilterValue,
   type ListSums,
   type SortField,
 } from "@/registry/lib/api"
+import { devWarnOnce, isDevBuild } from "@/registry/lib/dev-build"
 import {
-  LIST_SETTINGS_TIMEOUT_MS,
-  listSettingsPath,
-  listSettingsSchema,
-  type ListSettings,
-  type ListSettingsPatch,
-} from "@/registry/lib/list-settings"
+  TRANSITION_TIMEOUT_MS,
+  type TransitionBody,
+} from "@/registry/lib/document-lifecycle"
 import {
-  BULK_PATH,
+  DOCUMENT_FLOW_TIMEOUT_MS,
+  type DocumentFlow,
+} from "@/registry/lib/document-links"
+import {
+  EDIT_LOCK_TIMEOUT_MS,
+  type EditLockState,
+} from "@/registry/lib/edit-lock"
+import { callEndpoint, rawSegment } from "@/registry/lib/endpoints"
+import {
+  IMPORT_REQUEST_TIMEOUT_MS,
+  type ImportCheck,
+  type ImportRequest,
+} from "@/registry/lib/imports"
+import {
   JOB_POLL_TIMEOUT_MS,
-  JOBS_PATH,
-  jobSchema,
-  jobStartedSchema,
   type BulkOptions,
   type BulkSelection,
   type Job,
   type JobStarted,
 } from "@/registry/lib/jobs"
 import {
-  IMPORT_REQUEST_TIMEOUT_MS,
-  importCheckSchema,
-  type ImportCheck,
-  type ImportRequest,
-} from "@/registry/lib/imports"
-import { PIN_PATH } from "@/registry/lib/pins"
+  LIST_SETTINGS_TIMEOUT_MS,
+  type ListSettings,
+  type ListSettingsPatch,
+} from "@/registry/lib/list-settings"
 import {
-  EDIT_LOCK_PATH,
-  EDIT_LOCK_TIMEOUT_MS,
-  editLockSchema,
-  type EditLockState,
-} from "@/registry/lib/edit-lock"
-import {
-  TRANSITION_TIMEOUT_MS,
-  type TransitionBody,
-} from "@/registry/lib/document-lifecycle"
-import {
-  DOCUMENT_FLOW_PATH,
-  DOCUMENT_FLOW_TIMEOUT_MS,
-  documentFlowSchema,
-  type DocumentFlow,
-} from "@/registry/lib/document-links"
+  JOB_ENDPOINTS,
+  LIST_SETTINGS_ENDPOINTS,
+  RESOURCE_ENDPOINTS,
+} from "@/registry/lib/resource-endpoints"
 
 /** Методи масових дій поверх dataProvider ra-core (lib/jobs). */
 export interface BulkDataProvider {
@@ -222,30 +218,53 @@ export function createDataProvider(
   client: ApiClient,
   { resourcePath = (resource) => resource }: DataProviderOptions = {},
 ): ErpDataProvider {
-  const path = (resource: string, id?: Identifier) =>
-    `/${resourcePath(resource)}${id === undefined ? "" : `/${encodeURIComponent(String(id))}`}`
-  const jobPath = (id: string) => `/${JOBS_PATH}/${encodeURIComponent(id)}`
+  /** Шлях ресурсу — як є: `resourcePath` проекту може дати кілька сегментів. */
+  const of = (resource: string) => rawSegment(resourcePath(resource))
+  const record = (resource: string, id: Identifier) => ({
+    resource: of(resource),
+    id,
+  })
 
   const list = async (
     resource: string,
     params: GetListParams,
     extraFilter: Record<string, FilterValue> = {},
   ) => {
+    const filter = {
+      ...(params.filter as Record<string, FilterValue>),
+      ...extraFilter,
+    }
+    if (isDevBuild)
+      for (const key of Object.keys(filter))
+        if (RESERVED_LIST_PARAMS.has(key))
+          devWarnOnce(
+            `list-filter/${resource}/${key}`,
+            `фільтр списку «${resource}» має поле «${key}»: це службовий параметр списку (ADR-0002), сервер прочитає його як сторінку, сортування чи суми. Назвіть поле фільтра інакше.`,
+          )
     const query = toSearchParams({
       page: params.pagination?.page,
       perPage: params.pagination?.perPage,
       sort: sortOf(params),
       sumOf: sumFieldsOf(params.meta),
-      filter: {
-        ...(params.filter as Record<string, FilterValue>),
-        ...extraFilter,
-      },
+      filter,
     })
-    return client.get<ListResponse>(path(resource), {
+    return (await callEndpoint(client, RESOURCE_ENDPOINTS.list, {
+      params: { resource: of(resource) },
       query,
       signal: params.signal,
-    })
+    })) as ListResponse
   }
+
+  const patch = async (resource: string, id: Identifier, body: unknown) =>
+    (await callEndpoint(client, RESOURCE_ENDPOINTS.update, {
+      params: record(resource, id),
+      body,
+    })) as RaRecord
+
+  const remove = (resource: string, id: Identifier) =>
+    callEndpoint(client, RESOURCE_ENDPOINTS.remove, {
+      params: record(resource, id),
+    })
 
   const provider: ErpDataProvider = {
     supportAbortSignal: true,
@@ -258,7 +277,10 @@ export function createDataProvider(
     },
 
     getOne: async (resource, { id, signal }) => {
-      const data = await client.get<RaRecord>(path(resource, id), { signal })
+      const data = await callEndpoint(client, RESOURCE_ENDPOINTS.one, {
+        params: record(resource, id),
+        signal,
+      })
       return { data } as never
     },
 
@@ -279,127 +301,127 @@ export function createDataProvider(
     },
 
     create: async (resource, { data }) => {
-      const created = await client.post<RaRecord>(path(resource), data)
+      const created = await callEndpoint(client, RESOURCE_ENDPOINTS.create, {
+        params: { resource: of(resource) },
+        body: data,
+      })
       return { data: created } as never
     },
 
     update: async (resource, { id, data, previousData }) => {
       const previous = previousData as Record<string, unknown> | undefined
-      const updated = await client.patch<RaRecord>(
-        path(resource, id as Identifier),
-        {
-          ...changedFields(data as Record<string, unknown>, previous),
-          version: (data as { version?: number }).version ?? previous?.version,
-        },
-      )
+      const updated = await patch(resource, id as Identifier, {
+        ...changedFields(data as Record<string, unknown>, previous),
+        version: (data as { version?: number }).version ?? previous?.version,
+      })
       return { data: updated } as never
     },
 
     updateMany: async (resource, { ids, data }) => {
       const updated = await Promise.all(
-        ids.map((id) =>
-          client.patch<RaRecord>(
-            path(resource, id),
-            data as Record<string, unknown>,
-          ),
-        ),
+        ids.map((id) => patch(resource, id, data)),
       )
-      return { data: updated.map((record) => record.id) }
+      return { data: updated.map((item) => item.id) }
     },
 
     delete: async (resource, { id, previousData }) => {
-      await client.delete(path(resource, id))
+      await remove(resource, id)
       return { data: previousData ?? { id } } as never
     },
 
     deleteMany: async (resource, { ids }) => {
-      await Promise.all(ids.map((id) => client.delete(path(resource, id))))
+      await Promise.all(ids.map((id) => remove(resource, id)))
       return { data: ids }
     },
 
     startBulk: (resource, action, selection, options = {}) =>
-      client.post(
-        `${path(resource)}/${BULK_PATH}/${encodeURIComponent(action)}`,
-        options.reason === undefined
-          ? selection
-          : { ...selection, reason: options.reason },
-        { schema: jobStartedSchema },
-      ),
+      callEndpoint(client, RESOURCE_ENDPOINTS.bulk, {
+        params: { resource: of(resource), action },
+        body:
+          options.reason === undefined
+            ? selection
+            : { ...selection, reason: options.reason },
+      }),
 
     getJob: (id, { signal } = {}) =>
-      client.get(jobPath(id), {
-        schema: jobSchema,
+      callEndpoint(client, JOB_ENDPOINTS.one, {
+        params: { id },
         signal,
         background: true,
         timeoutMs: JOB_POLL_TIMEOUT_MS,
       }),
 
     retryJob: (id) =>
-      client.post(`${jobPath(id)}/retry`, undefined, {
-        schema: jobStartedSchema,
-      }),
+      callEndpoint(client, JOB_ENDPOINTS.retry, { params: { id } }),
 
     checkImport: (resource, request) =>
-      client.post(`${path(resource)}/import/check`, request, {
-        schema: importCheckSchema,
+      callEndpoint(client, RESOURCE_ENDPOINTS.importCheck, {
+        params: { resource: of(resource) },
+        body: request,
         timeoutMs: IMPORT_REQUEST_TIMEOUT_MS,
       }),
 
     startImport: (resource, request) =>
-      client.post(`${path(resource)}/import`, request, {
-        schema: jobStartedSchema,
+      callEndpoint(client, RESOURCE_ENDPOINTS.importStart, {
+        params: { resource: of(resource) },
+        body: request,
         timeoutMs: IMPORT_REQUEST_TIMEOUT_MS,
       }),
 
     setPinned: async (resource, id, pinned) => {
-      const pin = `${path(resource, id)}/${PIN_PATH}`
-      await (pinned ? client.put(pin) : client.delete(pin))
+      await callEndpoint(
+        client,
+        pinned ? RESOURCE_ENDPOINTS.pin : RESOURCE_ENDPOINTS.unpin,
+        { params: record(resource, id) },
+      )
     },
 
     getListSettings: (resource, { signal } = {}) =>
-      client.get(listSettingsPath(resource), {
-        schema: listSettingsSchema,
+      callEndpoint(client, LIST_SETTINGS_ENDPOINTS.one, {
+        params: { resource },
         signal,
         // Список чекає на налаштування: сервер, що мовчить, не тримає його в скелетоні.
         timeoutMs: LIST_SETTINGS_TIMEOUT_MS,
       }),
 
     saveListSettings: (resource, settings) =>
-      client.patch(listSettingsPath(resource), settings, {
-        schema: listSettingsSchema,
+      callEndpoint(client, LIST_SETTINGS_ENDPOINTS.save, {
+        params: { resource },
+        body: settings,
       }),
 
     getEditLock: (resource, id, { signal } = {}) =>
-      client.get(`${path(resource, id)}/${EDIT_LOCK_PATH}`, {
-        schema: editLockSchema,
+      callEndpoint(client, RESOURCE_ENDPOINTS.editLock, {
+        params: record(resource, id),
         signal,
         background: true,
         timeoutMs: EDIT_LOCK_TIMEOUT_MS,
       }),
 
     takeEditLock: (resource, id, { background } = {}) =>
-      client.put(`${path(resource, id)}/${EDIT_LOCK_PATH}`, undefined, {
-        schema: editLockSchema,
+      callEndpoint(client, RESOURCE_ENDPOINTS.takeEditLock, {
+        params: record(resource, id),
         background,
         timeoutMs: EDIT_LOCK_TIMEOUT_MS,
       }),
 
     releaseEditLock: async (resource, id) => {
-      await client.delete(`${path(resource, id)}/${EDIT_LOCK_PATH}`, {
+      await callEndpoint(client, RESOURCE_ENDPOINTS.releaseEditLock, {
+        params: record(resource, id),
         timeoutMs: EDIT_LOCK_TIMEOUT_MS,
       })
     },
 
-    runTransition: (resource, id, action, body) =>
-      client.post<RaRecord>(
-        `${path(resource, id)}/${encodeURIComponent(action)}`,
+    runTransition: async (resource, id, action, body) =>
+      (await callEndpoint(client, RESOURCE_ENDPOINTS.transition, {
+        params: { ...record(resource, id), action },
         body,
-        { timeoutMs: TRANSITION_TIMEOUT_MS },
-      ),
+        timeoutMs: TRANSITION_TIMEOUT_MS,
+      })) as RaRecord,
 
     getDocumentFlow: (resource, id, { signal } = {}) =>
-      client.get(`${path(resource, id)}/${DOCUMENT_FLOW_PATH}`, {
-        schema: documentFlowSchema,
+      callEndpoint(client, RESOURCE_ENDPOINTS.documentFlow, {
+        params: record(resource, id),
         signal,
         timeoutMs: DOCUMENT_FLOW_TIMEOUT_MS,
       }),

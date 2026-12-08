@@ -52,6 +52,24 @@ const CONTRACT_LAYER_IMPORTS = {
   message:
     "Чистий шар контрактів (ADR-0093): лише zod і файли шару; чиста частина змішаного файла — <ім'я>-core",
 }
+/**
+ * Перелік адрес (ADR-0109): клієнт і мок беруть метод і шлях із запису переліку, тож адреса, якої немає в
+ * довіднику, у кіт не потрапляє.
+ */
+const ENDPOINT_LIST_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.object.name='client'][callee.property.name=/^(get|post|put|patch|delete)$/]",
+    message:
+      "Запит — callEndpoint із записом переліку адрес (lib/endpoints, ADR-0109), а не шлях рядком",
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='http'][callee.property.name=/^(get|post|put|patch|delete|head|options|all)$/]",
+    message:
+      "Обробник мока — mockEndpoint із записом переліку адрес (lib/mock-endpoint, ADR-0109)",
+  },
+]
 const CONTRACT_LAYER_LIB = CONTRACT_LAYER.lib.map(
   (name) => `registry/lib/${name}.ts`,
 )
@@ -113,6 +131,12 @@ export default defineConfig(
     files: ["apps/*/src/**/*.tsx"],
     extends: [reactRefresh.configs.vite],
   },
+  {
+    files: ["registry/**/*.{ts,tsx}"],
+    // Самі помічники переліку: вони й викликають клієнт та MSW.
+    ignores: ["registry/lib/endpoints.ts", "registry/lib/mock-endpoint.ts"],
+    rules: { "no-restricted-syntax": ["error", ...ENDPOINT_LIST_SYNTAX] },
+  },
   // Файли модуля копіюються в проект як є (ADR-0025): кіт — шляхами проекту, свої — відносно.
   // Сторож каркаса (ADR-0085, ADR-0086): контекст сторінок, прогрів чанків і переклад модуль бере з
   // lib/module і createModuleT, а не збирає сам.
@@ -125,6 +149,7 @@ export default defineConfig(
       ],
       "no-restricted-syntax": [
         "error",
+        ...ENDPOINT_LIST_SYNTAX,
         {
           selector:
             ":matches(ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='createContext'], CallExpression[callee.property.name='createContext'])",

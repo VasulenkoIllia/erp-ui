@@ -144,7 +144,8 @@ const initialLanguage = new WeakMap<i18n, Promise<unknown>>()
 /**
  * Режим розробки збирача: Vite підставляє `import.meta.env.DEV`, і в продакшн-збірці гілка випадає разом із тим, що
  * вона вантажить. Без Vite (`import.meta.env` немає) — не розробка. Тип свій, а не `ImportMeta`: у проекті з типами
- * Vite і без них умова та сама.
+ * Vite і без них умова та сама. Умова своя, а не `isDevBuild` з `lib/dev-build`: імпортовану сталу збирач не згортає,
+ * і чанк `lib/i18n-uk` лишився б у збірці (його ловить `pnpm check:bundle`).
  */
 const isDevBuild =
   (import.meta as unknown as { readonly env?: { readonly DEV?: unknown } }).env

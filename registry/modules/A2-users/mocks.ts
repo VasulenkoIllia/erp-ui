@@ -24,12 +24,13 @@
  * - Поля розширення проекту (`UsersMockExtension`) — у схемі й записах (`mockValues` за порядком
  *   користувачів мок-сервера).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX, fromSearchParams } from "@/lib/api"
 import { localizedText } from "@/lib/localized-text"
 import { withMockValues } from "@/lib/extension-fields"
 import { mockAccessSummary, mockBlocked, mockProfile } from "@/lib/mock-account"
+import { mockEndpoint } from "@/lib/mock-endpoint"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import {
   applyScenario,
@@ -54,6 +55,7 @@ import {
   registerMockRecords,
   sortMockRecords,
 } from "@/lib/mocks"
+import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 
 import {
   USERS,
@@ -210,61 +212,71 @@ export function createUsersMocks({
   }
 
   const handlers: HttpHandler[] = [
-    http.get(`${baseUrl}/${USERS}`, async ({ request }) => {
-      const access = await guard(request)
-      if (access instanceof Response) return access
-      if (scenarioFor(USERS) === "empty") return json({ data: [], total: 0 })
-      const { page, perPage, sort, filter } = fromSearchParams(
-        new URL(request.url).searchParams,
-      )
-      const isDirectoryQuery =
-        Object.keys(filter).every((key) => DIRECTORY_FILTERS.has(key)) &&
-        sort.every(({ field }) => DIRECTORY_SORT.has(field))
-      if (!access.canRead && !isDirectoryQuery)
-        return forbidden("Missing permission users:read")
-      // Лише підпис: за входом чи статусом вилученої людини шукати не можна й із `users:read`.
-      const former =
-        "id" in filter && isDirectoryQuery && access.companyId !== null
-          ? mockFormerMembers(access.companyId)
-          : []
-      const people = recordsOf(
-        [...access.members, ...former],
-        languageOf(request),
-        access.companyId,
-      )
-      // Без `users:read` за `id` — будь-хто (підпис уже вибраного), пошук і сторінки — лише активні.
-      const visible =
-        access.canRead || "id" in filter
-          ? people
-          : people.filter((person) => person.status === "active")
-      const found = sortMockRecords(
-        filterMockRecords(visible.map(forFilter), filter, [...SEARCH_FIELDS]),
-        sort,
-      ).map(fromFilter)
-      const start = (page - 1) * perPage
-      const pageRows = found.slice(start, start + perPage)
-      const isFormer = (id: string) => former.some((user) => user.id === id)
-      return json({
-        data: pageRows.map((row) =>
-          access.canRead && !isFormer(row.id) ? row : directoryEntry(row),
-        ),
-        total: found.length,
-      })
-    }),
-
-    http.get(`${baseUrl}/${USERS}/:id`, async ({ params, request }) => {
-      const access = await guard(request)
-      if (access instanceof Response) return access
-      const user = access.members.find((member) => member.id === params.id)
-      const person =
-        user && recordsOf([user], languageOf(request), access.companyId)[0]
-      if (!person)
-        return errorResponse(404, {
-          code: "not_found",
-          message: `${USERS}: not found`,
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.list,
+      async ({ request }) => {
+        const access = await guard(request)
+        if (access instanceof Response) return access
+        if (scenarioFor(USERS) === "empty") return json({ data: [], total: 0 })
+        const { page, perPage, sort, filter } = fromSearchParams(
+          new URL(request.url).searchParams,
+        )
+        const isDirectoryQuery =
+          Object.keys(filter).every((key) => DIRECTORY_FILTERS.has(key)) &&
+          sort.every(({ field }) => DIRECTORY_SORT.has(field))
+        if (!access.canRead && !isDirectoryQuery)
+          return forbidden("Missing permission users:read")
+        // Лише підпис: за входом чи статусом вилученої людини шукати не можна й із `users:read`.
+        const former =
+          "id" in filter && isDirectoryQuery && access.companyId !== null
+            ? mockFormerMembers(access.companyId)
+            : []
+        const people = recordsOf(
+          [...access.members, ...former],
+          languageOf(request),
+          access.companyId,
+        )
+        // Без `users:read` за `id` — будь-хто (підпис уже вибраного), пошук і сторінки — лише активні.
+        const visible =
+          access.canRead || "id" in filter
+            ? people
+            : people.filter((person) => person.status === "active")
+        const found = sortMockRecords(
+          filterMockRecords(visible.map(forFilter), filter, [...SEARCH_FIELDS]),
+          sort,
+        ).map(fromFilter)
+        const start = (page - 1) * perPage
+        const pageRows = found.slice(start, start + perPage)
+        const isFormer = (id: string) => former.some((user) => user.id === id)
+        return json({
+          data: pageRows.map((row) =>
+            access.canRead && !isFormer(row.id) ? row : directoryEntry(row),
+          ),
+          total: found.length,
         })
-      return json(access.canRead ? person : directoryEntry(person))
-    }),
+      },
+      { resource: USERS },
+    ),
+
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.one,
+      async ({ params, request }) => {
+        const access = await guard(request)
+        if (access instanceof Response) return access
+        const user = access.members.find((member) => member.id === params.id)
+        const person =
+          user && recordsOf([user], languageOf(request), access.companyId)[0]
+        if (!person)
+          return errorResponse(404, {
+            code: "not_found",
+            message: `${USERS}: not found`,
+          })
+        return json(access.canRead ? person : directoryEntry(person))
+      },
+      { resource: USERS },
+    ),
   ]
 
   return { handlers }

@@ -1,0 +1,109 @@
+/**
+ * Обробник MSW за записом переліку адрес (ADR-0109): метод і шлях — із запису, тож мок і клієнт не
+ * розходяться в адресі.
+ *
+ * Тіло, яке мок прийняв (відповідь 2xx), звіряється зі схемою `request` запису в обидва боки: тіло має
+ * пройти схему, а об'єктна схема має називати кожне поле верхнього рівня, яке прийшло (`z.object` зайве
+ * мовчки відкидає, і довідник про таке поле не знав би). Власні перевірки мока й його коди помилок
+ * лишаються як є. Розбіжність у тестах дає 500 з назвою адреси й полів, і тест, що пройшов цей шлях,
+ * падає; у розробці це помилка в консолі, а відповідь мока не міняється. Перевірка йде після обробника:
+ * стан мока на той час уже змінено.
+ */
+import { http, type HttpHandler, type HttpResponseResolver } from "msw/http"
+import { z } from "zod"
+
+import { isDevBuild, isTestRun } from "@/registry/lib/dev-build"
+import {
+  endpointRoute,
+  type Endpoint,
+  type EndpointMethod,
+} from "@/registry/lib/endpoints"
+import { errorResponse } from "@/registry/lib/mock-server"
+
+const HANDLERS = {
+  GET: http.get,
+  POST: http.post,
+  PUT: http.put,
+  PATCH: http.patch,
+  DELETE: http.delete,
+} as const satisfies Record<EndpointMethod, unknown>
+
+const unchecked = new WeakSet<Response>()
+
+/**
+ * Відповідь, яку мок дав, не читаючи тіла (повтор за ключем ідемпотентності повертає перший документ):
+ * тіло такого запиту зі схемою не звіряється.
+ */
+export function withoutBodyCheck<R extends Response>(response: R): R {
+  unchecked.add(response)
+  return response
+}
+
+const NOT_JSON = Symbol("not JSON")
+
+/** Тіло запиту: `undefined`, коли його немає; текст, що не розбирається, — окрема розбіжність. */
+async function sentBody(request: Request): Promise<unknown> {
+  const text = await request.text()
+  if (!text) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return NOT_JSON
+  }
+}
+
+/** Що не так із прийнятим тілом, або `null`: воно за схемою й без полів, яких схема не називає. */
+function bodyMismatch(schema: z.ZodType, body: unknown): string | null {
+  if (body === NOT_JSON) return "accepted a body that is not JSON"
+  const parsed = schema.safeParse(body)
+  if (!parsed.success)
+    return `accepted a body outside the endpoint schema (${parsed.error.issues
+      .map((issue) => issue.path.join(".") || "body")
+      .join(", ")})`
+  // Відкрита схема (`looseObject`: поля розширення) і об'єднання полів не перелічують.
+  if (!(schema instanceof z.ZodObject) || schema.def.catchall) return null
+  if (typeof body !== "object" || body === null) return null
+  const unlisted = Object.keys(body).filter(
+    (key) => !Object.hasOwn(schema.shape, key),
+  )
+  return unlisted.length
+    ? `accepted body fields the endpoint schema does not list (${unlisted.join(", ")})`
+    : null
+}
+
+/** Прийняте тіло звіряється зі схемою запису; відмови мока й адреси без схеми проходять як є. */
+function withRequestCheck(
+  endpoint: Endpoint,
+  resolver: HttpResponseResolver,
+): HttpResponseResolver {
+  const { request: schema } = endpoint
+  if (typeof schema !== "object" || !(isTestRun || isDevBuild)) return resolver
+  return async (info) => {
+    const sent = info.request.clone()
+    const response = await resolver(info)
+    if (!(response instanceof Response) || !response.ok) return response
+    if (unchecked.has(response)) return response
+    const mismatch = bodyMismatch(schema, await sentBody(sent))
+    if (!mismatch) return response
+    const message = `Mock: ${endpoint.method} ${endpoint.path} ${mismatch}`
+    if (isTestRun) return errorResponse(500, { code: "server", message })
+    console.error(message)
+    return response
+  }
+}
+
+/**
+ * `fixed` — параметри шляху, відомі наперед: `mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.pin, resolver,
+ * { resource: "invoices" })` → `PUT <baseUrl>/invoices/:id/pin`.
+ */
+export function mockEndpoint(
+  baseUrl: string,
+  endpoint: Endpoint,
+  resolver: HttpResponseResolver,
+  fixed?: Readonly<Record<string, string>>,
+): HttpHandler {
+  return HANDLERS[endpoint.method](
+    `${baseUrl}${endpointRoute(endpoint, fixed)}`,
+    withRequestCheck(endpoint, resolver),
+  )
+}

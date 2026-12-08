@@ -109,6 +109,28 @@ export interface BulkOptions {
   reason?: string
 }
 
+const bulkFilterValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.array(z.union([z.string(), z.number(), z.boolean()])),
+])
+const bulkIdsSchema = z.object({ ids: z.array(z.string()).min(1) })
+const bulkFilterSchema = z.object({
+  // `undefined` у фільтрі в JSON не потрапляє: схема лише дозволяє тип `FilterValue` клієнта.
+  filter: z.record(z.string(), bulkFilterValueSchema.optional()),
+  exclude: z.array(z.string()).optional(),
+})
+/** Вибір масової дії в тілі запиту: записи за `ids` або всі за фільтром, крім `exclude`. */
+export const bulkSelectionSchema = z.union([bulkIdsSchema, bulkFilterSchema])
+const bulkReasonShape = { reason: z.string().optional() }
+/** Тіло `POST /<ресурс>/bulk/<дія>`: вибір і причина дії, якщо дія її питає (ADR-0066). */
+export const bulkRequestSchema = z.union([
+  bulkIdsSchema.extend(bulkReasonShape),
+  bulkFilterSchema.extend(bulkReasonShape),
+])
+
 /** Задача ще йде: клієнт питає далі. */
 export function isJobActive(job: Pick<Job, "status">): boolean {
   return job.status === "queued" || job.status === "running"

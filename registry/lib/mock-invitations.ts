@@ -12,9 +12,13 @@
  * - Обробники бере `createTeamHandlers` (`lib/mock-team`) зі своєю перевіркою права в компанії
  *   запиту (`allowedIn`: `*` не керує запрошеннями чужої компанії).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
-import { INVITATION_DAYS, type Invitation } from "@/registry/lib/invitations"
+import {
+  INVITATION_DAYS,
+  INVITATION_ENDPOINTS,
+  type Invitation,
+} from "@/registry/lib/invitations"
 import {
   beyondCeiling,
   notFound,
@@ -25,6 +29,7 @@ import {
   mockCompanyRoles,
   mockRoleGrants,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   readMockInvitations,
   writeMockInvitations,
@@ -167,17 +172,21 @@ function readInvitationInput(body: unknown, companyId: string | null) {
 }
 
 function listHandler({ baseUrl, access }: HandlerContext) {
-  return http.get(`${baseUrl}/invitations`, async ({ request }) => {
-    const allowed = await access(request, "read")
-    if (allowed instanceof Response) return allowed
-    if (scenarioFor(INVITATIONS_RESOURCE) === "empty") return json([])
-    return json(
-      readMockInvitations()
-        .filter((invite) => invite.companyId === allowed.companyId)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map(invitationOf),
-    )
-  })
+  return mockEndpoint(
+    baseUrl,
+    INVITATION_ENDPOINTS.list,
+    async ({ request }) => {
+      const allowed = await access(request, "read")
+      if (allowed instanceof Response) return allowed
+      if (scenarioFor(INVITATIONS_RESOURCE) === "empty") return json([])
+      return json(
+        readMockInvitations()
+          .filter((invite) => invite.companyId === allowed.companyId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map(invitationOf),
+      )
+    },
+  )
 }
 
 function createHandler({
@@ -186,64 +195,68 @@ function createHandler({
   access,
   reauthRequired,
 }: HandlerContext) {
-  return http.post(`${baseUrl}/invitations`, async ({ request }) => {
-    const allowed = await access(request, "change")
-    if (allowed instanceof Response) return allowed
-    const { user, companyId, permissions } = allowed
-    // Зіпсований JSON — як порожнє тіло (422 біля полів), а не 500.
-    const body: unknown = await request.json().catch(() => null)
-    const input = readInvitationInput(body, companyId)
-    if (Object.keys(input.fields).length) return validation(input.fields)
-    const { email, roles } = input
-    if (!canChangeRoles(permissions, [], roles, mockRoleGrants(companyId)))
-      return beyondCeiling({
+  return mockEndpoint(
+    baseUrl,
+    INVITATION_ENDPOINTS.create,
+    async ({ request }) => {
+      const allowed = await access(request, "change")
+      if (allowed instanceof Response) return allowed
+      const { user, companyId, permissions } = allowed
+      // Зіпсований JSON — як порожнє тіло (422 біля полів), а не 500.
+      const body: unknown = await request.json().catch(() => null)
+      const input = readInvitationInput(body, companyId)
+      if (Object.keys(input.fields).length) return validation(input.fields)
+      const { email, roles } = input
+      if (!canChangeRoles(permissions, [], roles, mockRoleGrants(companyId)))
+        return beyondCeiling({
+          action: "users.invited",
+          category: "users",
+          companyId,
+          target: { type: "invitations", id: email, name: email },
+        })
+      const reauth = reauthRequired()
+      if (reauth) return reauth
+      const company = user.companies.find((c) => c.id === companyId)
+      const now = new Date().toISOString()
+      const invite: StoredMockInvitation = {
+        id: `inv-${randomToken().slice(0, 10)}`,
+        token: randomToken(INVITE_TOKEN_BYTES),
+        email,
+        ...(input.name ? { name: input.name } : {}),
+        roles,
+        ...(input.message ? { message: input.message } : {}),
+        invitedBy: user.name,
+        invitedById: user.id,
+        companyName: company?.name ?? "",
+        companies: company ? [company] : [],
+        companyId: company?.id ?? null,
+        createdAt: now,
+        lastSentAt: now,
+        expiresAt: expiry(now),
+      }
+      // Нове замінює старе (прострочене) запрошення на ту саму адресу лише в цій компанії.
+      writeMockInvitations([
+        invite,
+        ...readMockInvitations().filter(
+          (i) => i.email !== email || i.companyId !== invite.companyId,
+        ),
+      ])
+      sendMockMessage({
+        channel: "email",
+        to: email,
+        kind: "invite",
+        link: inviteLink(invite.token),
+      })
+      recordAudit({
         action: "users.invited",
         category: "users",
-        companyId,
-        target: { type: "invitations", id: email, name: email },
+        companyId: invite.companyId,
+        target: { type: "invitations", id: invite.id, name: email },
+        details: { roles: roles.join(", ") },
       })
-    const reauth = reauthRequired()
-    if (reauth) return reauth
-    const company = user.companies.find((c) => c.id === companyId)
-    const now = new Date().toISOString()
-    const invite: StoredMockInvitation = {
-      id: `inv-${randomToken().slice(0, 10)}`,
-      token: randomToken(INVITE_TOKEN_BYTES),
-      email,
-      ...(input.name ? { name: input.name } : {}),
-      roles,
-      ...(input.message ? { message: input.message } : {}),
-      invitedBy: user.name,
-      invitedById: user.id,
-      companyName: company?.name ?? "",
-      companies: company ? [company] : [],
-      companyId: company?.id ?? null,
-      createdAt: now,
-      lastSentAt: now,
-      expiresAt: expiry(now),
-    }
-    // Нове замінює старе (прострочене) запрошення на ту саму адресу лише в цій компанії.
-    writeMockInvitations([
-      invite,
-      ...readMockInvitations().filter(
-        (i) => i.email !== email || i.companyId !== invite.companyId,
-      ),
-    ])
-    sendMockMessage({
-      channel: "email",
-      to: email,
-      kind: "invite",
-      link: inviteLink(invite.token),
-    })
-    recordAudit({
-      action: "users.invited",
-      category: "users",
-      companyId: invite.companyId,
-      target: { type: "invitations", id: invite.id, name: email },
-      details: { roles: roles.join(", ") },
-    })
-    return json(invitationOf(invite), { status: 201 })
-  })
+      return json(invitationOf(invite), { status: 201 })
+    },
+  )
 }
 
 function resendHandler({
@@ -253,8 +266,9 @@ function resendHandler({
   conflictFor,
   reauthRequired,
 }: HandlerContext) {
-  return http.post(
-    `${baseUrl}/invitations/:id/resend`,
+  return mockEndpoint(
+    baseUrl,
+    INVITATION_ENDPOINTS.resend,
     async ({ params, request }) => {
       const allowed = await access(request, "change")
       if (allowed instanceof Response) return allowed
@@ -315,8 +329,9 @@ function resendHandler({
 }
 
 function revokeHandler({ baseUrl, access, conflictFor }: HandlerContext) {
-  return http.delete(
-    `${baseUrl}/invitations/:id`,
+  return mockEndpoint(
+    baseUrl,
+    INVITATION_ENDPOINTS.revoke,
     async ({ params, request }) => {
       const allowed = await access(request, "change")
       if (allowed instanceof Response) return allowed

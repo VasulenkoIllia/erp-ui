@@ -56,7 +56,13 @@ export const MAX_PER_PAGE = 500
 export const FILTER_OPERATORS = ["gte", "lte", "gt", "lt", "ne"] as const
 export type FilterOperator = (typeof FILTER_OPERATORS)[number] | "eq"
 
-const RESERVED = new Set(["page", "perPage", "sort", LIST_SUM_PARAM])
+/** Службові параметри списку: поле фільтра з такою назвою сервер прочитає як сторінку, сортування чи суми. */
+export const RESERVED_LIST_PARAMS: ReadonlySet<string> = new Set([
+  "page",
+  "perPage",
+  "sort",
+  LIST_SUM_PARAM,
+])
 
 /** Ключ фільтра → поле й оператор: "amount_gte" → { field: "amount", op: "gte" }. */
 export function parseFilterKey(key: string): {
@@ -111,7 +117,7 @@ export function toSearchParams(params: Partial<ListParams>): URLSearchParams {
 export function fromSearchParams(sp: URLSearchParams): ListParams {
   const filter: Record<string, FilterValue> = {}
   for (const key of new Set(sp.keys())) {
-    if (RESERVED.has(key)) continue
+    if (RESERVED_LIST_PARAMS.has(key)) continue
     const values = sp.getAll(key)
     filter[key] = values.length > 1 ? values : values[0]
   }

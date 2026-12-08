@@ -5,9 +5,13 @@
  *
  * Код застосунку, SMS і email під час налаштування — `sentCode`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
-import type { Factor, SetupFactor } from "@/registry/lib/account"
+import {
+  ACCOUNT_ENDPOINTS,
+  type Factor,
+  type SetupFactor,
+} from "@/registry/lib/account"
 import {
   accountChangeGuard,
   actorOf,
@@ -20,6 +24,7 @@ import {
   validation,
 } from "@/registry/lib/mock-account-state"
 import { recordAudit } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   currentMockUser,
   errorResponse,
@@ -143,7 +148,7 @@ export function createFactorHandlers({
   }
 
   return [
-    http.get(`${baseUrl}/me/security`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.security, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const state = loadState(user)
@@ -160,21 +165,25 @@ export function createFactorHandlers({
       })
     }),
 
-    http.patch(`${baseUrl}/me/security`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const forbidden = impersonationForbidden()
-      if (forbidden) return forbidden
-      const body = (await request.json()) as { newSignInAlerts?: unknown }
-      if (typeof body.newSignInAlerts !== "boolean")
-        return validation({ newSignInAlerts: "invalid" })
-      update(user, (s) => {
-        s.newSignInAlerts = body.newSignInAlerts as boolean
-      })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.setSignInAlerts,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const forbidden = impersonationForbidden()
+        if (forbidden) return forbidden
+        const body = (await request.json()) as { newSignInAlerts?: unknown }
+        if (typeof body.newSignInAlerts !== "boolean")
+          return validation({ newSignInAlerts: "invalid" })
+        update(user, (s) => {
+          s.newSignInAlerts = body.newSignInAlerts as boolean
+        })
+        return noContent()
+      },
+    ),
 
-    http.post(`${baseUrl}/me/factors/totp`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.startTotp, () => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("totp")
@@ -191,13 +200,13 @@ export function createFactorHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/factors/totp/verify`, async ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.verifyTotp, async ({ request }) => {
       const result = await verifySetup(request, "totp")
       if (result instanceof Response) return result
       return enroll(result.user, newFactor("totp"), true)
     }),
 
-    http.post(`${baseUrl}/me/factors/sms`, async ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.startSms, async ({ request }) => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("sms")
@@ -227,7 +236,7 @@ export function createFactorHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/factors/sms/verify`, async ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.verifySms, async ({ request }) => {
       const result = await verifySetup(request, "sms")
       if (result instanceof Response) return result
       const phone = result.setup.phone ?? ""
@@ -240,7 +249,7 @@ export function createFactorHandlers({
       )
     }),
 
-    http.post(`${baseUrl}/me/factors/email`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.enableEmail, () => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("email")
@@ -256,7 +265,7 @@ export function createFactorHandlers({
       )
     }),
 
-    http.post(`${baseUrl}/me/factors/passkey/options`, ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.passkeyOptions, ({ request }) => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("passkey")
@@ -286,7 +295,7 @@ export function createFactorHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/factors/passkey`, async ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.addPasskey, async ({ request }) => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const body = (await request.json()) as {
@@ -300,25 +309,29 @@ export function createFactorHandlers({
       return enroll(guard, newFactor("passkey", { name }))
     }),
 
-    http.patch(`${baseUrl}/me/factors/:id`, async ({ params, request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const forbidden = impersonationForbidden()
-      if (forbidden) return forbidden
-      const { name: raw } = (await request.json()) as { name?: string }
-      const name = raw?.trim() ?? ""
-      if (!name) return validation({ name: "required" })
-      if (name.length > NAME_MAX) return validation({ name: "tooLong" })
-      const factor = loadState(user).factors.find((f) => f.id === params.id)
-      if (!factor) return notFound()
-      const renamed = { ...factor, name }
-      update(user, (s) => {
-        s.factors = s.factors.map((f) => (f.id === renamed.id ? renamed : f))
-      })
-      return json(renamed)
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.renameFactor,
+      async ({ params, request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const forbidden = impersonationForbidden()
+        if (forbidden) return forbidden
+        const { name: raw } = (await request.json()) as { name?: string }
+        const name = raw?.trim() ?? ""
+        if (!name) return validation({ name: "required" })
+        if (name.length > NAME_MAX) return validation({ name: "tooLong" })
+        const factor = loadState(user).factors.find((f) => f.id === params.id)
+        if (!factor) return notFound()
+        const renamed = { ...factor, name }
+        update(user, (s) => {
+          s.factors = s.factors.map((f) => (f.id === renamed.id ? renamed : f))
+        })
+        return json(renamed)
+      },
+    ),
 
-    http.delete(`${baseUrl}/me/factors/:id`, ({ params }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.removeFactor, ({ params }) => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       const state = loadState(guard)
@@ -344,7 +357,7 @@ export function createFactorHandlers({
       return noContent()
     }),
 
-    http.post(`${baseUrl}/me/backup-codes`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.regenerateBackupCodes, () => {
       const guard = guardChange()
       if (guard instanceof Response) return guard
       if (!loadState(guard).factors.length)

@@ -36,8 +36,7 @@ import {
 } from "@/lib/statuses"
 
 import {
-  OPEN_INVOICES_PATH,
-  OVERPAID_INVOICES_PATH,
+  PAYMENT_ENDPOINTS,
   PAYMENT_TRANSITIONS,
   paymentSchemaFor,
   PAYMENTS,
@@ -152,7 +151,10 @@ export function createPaymentsMocks({
         extension?.transitions,
       ),
       createdStatus: RECEIVED_STATUS,
-      targetsPath: OPEN_INVOICES_PATH,
+      endpoints: {
+        register: PAYMENT_ENDPOINTS.register,
+        targets: PAYMENT_ENDPOINTS.openInvoices,
+      },
       rule: PAYMENT_RULE,
       targetRows: openInvoicesOf,
       data: () => seeded(fixtures().payments, extension),
@@ -171,7 +173,10 @@ export function createPaymentsMocks({
         refundsExtension?.transitions,
       ),
       createdStatus: REFUNDED_STATUS,
-      targetsPath: OVERPAID_INVOICES_PATH,
+      endpoints: {
+        register: PAYMENT_ENDPOINTS.refund,
+        targets: PAYMENT_ENDPOINTS.overpaidInvoices,
+      },
       rule: REFUND_RULE,
       targetRows: overpaidInvoicesOf,
       data: () => seeded(fixtures().refunds, refundsExtension),

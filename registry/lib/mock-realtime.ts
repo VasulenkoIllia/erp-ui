@@ -7,7 +7,7 @@
  *   змінює запис чи тримає його, показує `setMockEditLock` і звичайна зміна в `db` ресурсу.
  * - Сценарії — ресурс `realtime` (`REALTIME_SCENARIO_RESOURCE`).
  */
-import { http, HttpResponse, type HttpHandler } from "msw/http"
+import { HttpResponse, type HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
@@ -15,7 +15,9 @@ import {
   type EditLockHolder,
   type EditLockState,
 } from "@/registry/lib/edit-lock"
-import { REALTIME_PATH, type RealtimeEvent } from "@/registry/lib/realtime"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { REALTIME_ENDPOINTS, type RealtimeEvent } from "@/registry/lib/realtime"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import { inMockScope } from "@/registry/lib/mock-scope"
 import {
@@ -163,8 +165,6 @@ export function clearMockEditLocks(): void {
 
 /* --------------------------------- Обробники --------------------------------- */
 
-const lockPath = "/:resource/:id/lock"
-
 export function createRealtimeHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
@@ -180,51 +180,63 @@ export function createRealtimeHandlers({
   }
 
   return [
-    http.get(`${baseUrl}${REALTIME_PATH}`, async ({ request }) => {
+    mockEndpoint(baseUrl, REALTIME_ENDPOINTS.events, async ({ request }) => {
       const access = await actor(request)
       if (access instanceof Response) return access
       return openStream(access.user.id, access.companyId)
     }),
-    http.get(`${baseUrl}${lockPath}`, async ({ request, params }) => {
-      const access = await actor(request)
-      if (access instanceof Response) return access
-      const key = lockKey(
-        access.companyId,
-        String(params.resource),
-        String(params.id),
-      )
-      return json(lockState(currentLock(key)))
-    }),
-    http.put(`${baseUrl}${lockPath}`, async ({ request, params }) => {
-      const access = await actor(request)
-      if (access instanceof Response) return access
-      const { user, companyId } = access
-      const resource = String(params.resource)
-      const id = String(params.id)
-      const key = lockKey(companyId, resource, id)
-      const held = currentLock(key)
-      if (held && held.holder.id !== user.id) return json(lockState(held))
-      const lock: MockLock = {
-        holder: { id: user.id, name: user.name },
-        expiresAt: Date.now() + LOCK_TTL_MS,
-      }
-      locks.set(key, lock)
-      if (!held)
-        emitMockEvent(editLockEventType(resource), { id }, { companyId })
-      return json(lockState(lock))
-    }),
-    http.delete(`${baseUrl}${lockPath}`, async ({ request, params }) => {
-      const access = await actor(request)
-      if (access instanceof Response) return access
-      const { user, companyId } = access
-      const resource = String(params.resource)
-      const id = String(params.id)
-      const key = lockKey(companyId, resource, id)
-      if (currentLock(key)?.holder.id === user.id) {
-        locks.delete(key)
-        emitMockEvent(editLockEventType(resource), { id }, { companyId })
-      }
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.editLock,
+      async ({ request, params }) => {
+        const access = await actor(request)
+        if (access instanceof Response) return access
+        const key = lockKey(
+          access.companyId,
+          String(params.resource),
+          String(params.id),
+        )
+        return json(lockState(currentLock(key)))
+      },
+    ),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.takeEditLock,
+      async ({ request, params }) => {
+        const access = await actor(request)
+        if (access instanceof Response) return access
+        const { user, companyId } = access
+        const resource = String(params.resource)
+        const id = String(params.id)
+        const key = lockKey(companyId, resource, id)
+        const held = currentLock(key)
+        if (held && held.holder.id !== user.id) return json(lockState(held))
+        const lock: MockLock = {
+          holder: { id: user.id, name: user.name },
+          expiresAt: Date.now() + LOCK_TTL_MS,
+        }
+        locks.set(key, lock)
+        if (!held)
+          emitMockEvent(editLockEventType(resource), { id }, { companyId })
+        return json(lockState(lock))
+      },
+    ),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.releaseEditLock,
+      async ({ request, params }) => {
+        const access = await actor(request)
+        if (access instanceof Response) return access
+        const { user, companyId } = access
+        const resource = String(params.resource)
+        const id = String(params.id)
+        const key = lockKey(companyId, resource, id)
+        if (currentLock(key)?.holder.id === user.id) {
+          locks.delete(key)
+          emitMockEvent(editLockEventType(resource), { id }, { companyId })
+        }
+        return noContent()
+      },
+    ),
   ]
 }

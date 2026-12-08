@@ -1,0 +1,408 @@
+# Довідник API
+
+> Файл кіта erp-ui: згенеровано з переліку адрес (`API_ENDPOINTS` у `lib/api-endpoints` і `contract.ts` модулів)
+> і оновлюється разом із кітом. Руками його не правимо. Рішення про перелік — ADR-0109 кіта.
+
+Шляхи — від початку адрес API (`API_PREFIX`, типово `/api/v1`). Запит несе компанію в `X-Company-Id` і мову в
+`Accept-Language`, відповідь — кінець сесії в `X-Session-Expires-At`. Формат списку, помилок і версії запису —
+`SPEC.md`, §17, і ADR зі стовпця «Норма». Точні правила полів (довжини, формати, залежності) — у zod-схемах
+поруч із картою адрес: стовпці «Тіло запиту» й «Відповідь» показують лише поля верхнього рівня, `?` позначає
+необов'язкове поле, `…` — поля розширення проекту.
+
+## Вхід і сесія
+
+Карта: `AUTH_ENDPOINTS`, `lib/auth-core`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me` | — | `id: string, name: string, email: string, phone?: string, avatarUrl?: string, roles: string[], permissions: string[], companies: { id, name, description? }[], companyId: string \| null, factors: ("totp" \| "backup_code" \| "sms" \| "email" \| "passkey")[], sessionExpiresAt?: string, impersonator?: { id, name }, position?: string, timezone?: string, signature?: string` | ADR-0003 |
+| `GET /auth/methods` | — | `password: boolean, passwordless: ("email" \| "sms" \| "passkey")[], providers: { id, type, name }[], passwordReset: boolean, signUp: boolean, trustedDeviceDays: integer, idleTimeoutMinutes: integer \| null, captchaSiteKey?: string, branding?: { name, logoUrl?, logoDarkUrl?, palette?, panel?, supportEmail?, termsUrl?, privacyUrl? }, passwordPolicy?: { minLength }` | ADR-0010 |
+| `POST /auth/login` | `email: string, password: string, captchaToken?: string` | `{ status: "authenticated", companyId?: string \| null } або { status: "challenge", challenge: { methods, method, destination?, resendIn?, codeLength?, secondFactor } } або { status: "password_change_required", reason?: "temporary" \| "expired" \| "policy" } або { status: "factor_setup_required", factors: ("totp" \| "sms" \| "email" \| "passkey")[] }` | ADR-0003 |
+| `POST /auth/start` | `method: "email" \| "sms", identifier: string, captchaToken?: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/challenge/send` | `method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey"` | `methods: ("totp" \| "backup_code" \| "sms" \| "email" \| "passkey")[], method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey", destination?: string, resendIn?: integer, codeLength?: integer, secondFactor: boolean` | ADR-0010 |
+| `POST /auth/challenge/verify` | `method: "totp" \| "backup_code" \| "sms" \| "email", code: string, trustDevice?: boolean` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/link` | `token: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/passkey/options` | — | `publicKey: any` | ADR-0010 |
+| `POST /auth/passkey/verify` | `credential: any, trustDevice?: boolean` | як відповідь `POST /auth/login` | ADR-0010 |
+| `GET /auth/sso/:provider/start` | — | — | ADR-0010 |
+| `POST /auth/password/forgot` | `email: string, captchaToken?: string` | — | ADR-0010 |
+| `POST /auth/password/reset` | `token: string, password: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/invite/accept` | `token: string, name?: string, password?: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/signup` | `name: string, email: string (email), password: string, company: { name, code? }, captchaToken?: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/password/change-required` | `password: string` | як відповідь `POST /auth/login` | ADR-0010 |
+| `POST /auth/reauth` | `{ password: string } або { method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey", code: string }` | `grantedUntil: string` | ADR-0010 |
+| `POST /auth/session/extend` | — | `expiresAt: string` | ADR-0010 |
+| `POST /auth/logout` | — | — | ADR-0003 |
+| `POST /me/password` | `currentPassword: string, newPassword: string` | — | ADR-0010 |
+| `POST /me/email` | `email: string` | як відповідь `POST /auth/challenge/send` | ADR-0010 |
+| `POST /me/email/verify` | `code: string` | — | ADR-0010 |
+| `POST /me/export` | — | — | ADR-0010 |
+| `DELETE /me` | — | — | ADR-0010 |
+| `POST /auth/impersonation` | `userId: string, reason: string` | — | ADR-0011 |
+| `DELETE /auth/impersonation` | — | — | ADR-0011 |
+| `POST /auth/factor-setup/complete` | — | як відповідь `POST /auth/login` | ADR-0012 |
+| `POST /auth/recovery-request` | `comment: string` | — | ADR-0012 |
+
+## Перевірка запрошення
+
+Карта: `INVITE_CHECK_ENDPOINTS`, `lib/invite-check`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `POST /auth/invite/check` | `token: string` | `email: string, name?: string, companyName: string, invitedBy?: string, account?: "new" \| "existing" \| "current" \| "other"` | ADR-0032 |
+| `GET /auth/invite` | — | як відповідь `POST /auth/invite/check` | ADR-0032 |
+
+## Кабінет користувача
+
+Карта: `ACCOUNT_ENDPOINTS`, `lib/account`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me/security` | — | `factors: { id, type, name?, destination?, createdAt, lastUsedAt? }[], available: ("totp" \| "sms" \| "email" \| "passkey")[], backupCodes: { remaining, total } \| null, twoFactorRequired: boolean, newSignInAlerts: boolean, passwordChangedAt?: string \| null` | ADR-0011 |
+| `PATCH /me/security` | `newSignInAlerts: boolean` | — | ADR-0011 |
+| `POST /me/factors/totp` | — | `setupId: string, secret: string, uri: string` | ADR-0011 |
+| `POST /me/factors/totp/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | ADR-0011 |
+| `POST /me/factors/sms` | `phone: string` | `setupId: string, destination: string, resendIn?: integer, codeLength?: integer` | ADR-0011 |
+| `POST /me/factors/sms/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | ADR-0011 |
+| `POST /me/factors/email` | — | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | ADR-0011 |
+| `POST /me/factors/passkey/options` | — | `publicKey: any` | ADR-0011 |
+| `POST /me/factors/passkey` | `name: string, credential: any` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | ADR-0011 |
+| `PATCH /me/factors/:id` | `name: string` | `id: string, type: "totp" \| "sms" \| "email" \| "passkey", name?: string, destination?: string, createdAt: string, lastUsedAt?: string \| null` | ADR-0011 |
+| `DELETE /me/factors/:id` | — | — | ADR-0011 |
+| `POST /me/backup-codes` | — | `codes: string[]` | ADR-0011 |
+| `GET /me/sessions` | — | `{ id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy? }[]` | ADR-0011 |
+| `DELETE /me/sessions/:id` | — | — | ADR-0011 |
+| `DELETE /me/sessions` | — | — | ADR-0011 |
+| `GET /me/trusted-devices` | — | `{ id, current, device, location?, createdAt, expiresAt }[]` | ADR-0011 |
+| `DELETE /me/trusted-devices/:id` | — | — | ADR-0011 |
+| `DELETE /me/trusted-devices` | — | — | ADR-0011 |
+| `GET /me/sign-ins` | — | `data: { id, at, result, method, provider?, device, ip?, location?, newDevice?, impersonatedBy? }[], total: integer` | ADR-0011 |
+| `PATCH /me` | `name?: string, position?: string, phone?: string, timezone?: string, signature?: string` | — | ADR-0012 |
+| `PUT /me/avatar` | форма `multipart/form-data`: `file` | `avatarUrl: string` | ADR-0012 |
+| `DELETE /me/avatar` | — | — | ADR-0012 |
+| `GET /me/api-tokens` | — | `tokens: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }[], scopes: { id, label, group }[]` | ADR-0012 |
+| `POST /me/api-tokens` | `name: string, scopes: string[], expiresInDays: number \| null` | `token: string, item: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }` | ADR-0012 |
+| `DELETE /me/api-tokens/:id` | — | — | ADR-0012 |
+| `GET /me/notification-settings` | — | `channels: { id, label? }[], events: { id, group, label, description?, channels, required?, defaults }[], settings: Record<string, string[]>, quietHours: { enabled, from, to }` | ADR-0013 |
+| `PUT /me/notification-settings` | `settings: Record<string, string[]>, quietHours: { enabled, from, to }` | як відповідь `GET /me/notification-settings` | ADR-0013 |
+
+## Вподобання
+
+Карта: `PREFERENCES_ENDPOINTS`, `lib/preferences-core`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me/preferences` | — | `palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme?: "light" \| "dark" \| "system", density?: "comfortable" \| "compact", sidebar?: "light" \| "dark", language?: "uk" \| "en"` | ADR-0003 |
+| `PUT /me/preferences` | `palette: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme: "light" \| "dark" \| "system", density: "comfortable" \| "compact", sidebar: "light" \| "dark", language: "uk" \| "en"` | ті самі поля, що в тілі запиту | ADR-0003 |
+
+## Компанія й філії
+
+Карта: `COMPANY_ENDPOINTS`, `lib/company`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /company` | — | `id: string, name: string, legalName: string, kind: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, logoUrl: string \| null, stampUrl: string \| null, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null, branches: { id, name, code?, address?, phone? }[]` | ADR-0014 |
+| `PATCH /company` | `name?: string, legalName?: string, kind?: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer?: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null` | як відповідь `GET /company` | ADR-0014 |
+| `PUT /company/:kind` | форма `multipart/form-data`: `file` | `url: string` | ADR-0014 |
+| `DELETE /company/:kind` | — | — | ADR-0014 |
+| `POST /company/branches` | `name: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | ADR-0014 |
+| `PATCH /company/branches/:id` | `name?: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | ADR-0014 |
+| `DELETE /company/branches/:id` | — | — | ADR-0014 |
+
+## Ролі
+
+Карта: `ROLE_ENDPOINTS`, `lib/roles`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /roles` | — | `roles: { id, name, description?, system, permissions, usersCount }[], resources: { id, label, group?, actions }[]` | ADR-0014 |
+| `POST /roles` | `name: string, description?: string, permissions: string[]` | `id: string, name: string, description?: string, system: boolean, permissions: string[], usersCount: integer` | ADR-0014 |
+| `PATCH /roles/:id` | `name?: string, description?: string, permissions?: string[]` | як відповідь `POST /roles` | ADR-0014 |
+| `DELETE /roles/:id` | — | — | ADR-0014 |
+| `PUT /users/:id/roles` | `roles: string[]` | — | ADR-0014 |
+
+## Запрошення
+
+Карта: `INVITATION_ENDPOINTS`, `lib/invitations`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /invitations` | — | `{ id, email, name?, roles, invitedBy, createdAt, lastSentAt, expiresAt, status }[]` | ADR-0014 |
+| `POST /invitations` | `email: string, name?: string, roles: string[], message?: string` | `id: string, email: string, name?: string, roles: string[], invitedBy: string, createdAt: string, lastSentAt: string, expiresAt: string, status: "pending" \| "expired"` | ADR-0014 |
+| `POST /invitations/:id/resend` | — | як відповідь `POST /invitations` | ADR-0014 |
+| `DELETE /invitations/:id` | — | — | ADR-0014 |
+
+## Безпека компанії й доступ користувачів
+
+Карта: `SECURITY_ENDPOINTS`, `lib/security-policy`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /security-policy` | — | `policy: { twoFactor, twoFactorRoles, allowedFactors, passwordless, ssoProviders, password, sessionMinutes, idleTimeoutMinutes, trustedDeviceDays, ipAllowlist }, options: { roles, providers, currentIp? }, canUpdate?: boolean` | ADR-0012 |
+| `PUT /security-policy` | `twoFactor: "off" \| "roles" \| "all", twoFactorRoles: string[], allowedFactors: ("totp" \| "sms" \| "email" \| "passkey")[], passwordless: ("email" \| "sms" \| "passkey")[], ssoProviders: string[], password: { minLength, expiryDays, preventReuse }, sessionMinutes: integer, idleTimeoutMinutes: integer \| null, trustedDeviceDays: integer, ipAllowlist: string[]` | ті самі поля, що в тілі запиту | ADR-0012 |
+| `GET /recovery-requests` | — | `{ id, userId, userName, email, requestedAt, comment? }[]` | ADR-0012 |
+| `DELETE /recovery-requests/:id` | — | — | ADR-0012 |
+| `POST /users/:id/reset-factors` | `reason: string` | — | ADR-0012 |
+| `GET /users/:id/access` | — | `userId: string, status: "active" \| "blocked", blocked: { at, by, reason } \| null, roles: string[], canManage?: boolean, canRemove?: boolean, factors: ("totp" \| "sms" \| "email" \| "passkey")[], lastSignInAt: string \| null, sessions: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[]` | ADR-0013 |
+| `GET /sessions` | — | `data: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[], total: integer` | ADR-0013 |
+| `DELETE /sessions/:id` | — | — | ADR-0013 |
+| `POST /users/:id/sign-out` | — | — | ADR-0013 |
+| `POST /users/:id/block` | `reason: string` | — | ADR-0013 |
+| `POST /users/:id/unblock` | — | — | ADR-0013 |
+| `POST /users/:id/remove-from-company` | — | — | ADR-0041 |
+
+## Журнал аудиту
+
+Карта: `AUDIT_ENDPOINTS`, `lib/audit`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /audit-events` | — | `data: { id, at, action, category, actionLabel?, result?, actor, impersonatedBy?, target?, ip?, device?, location?, reason?, changes?, details? }[], total: integer` | ADR-0013 |
+| `GET /audit-events/export` | — | файл | ADR-0013 |
+
+## Сповіщення
+
+Карта: `NOTIFICATION_ENDPOINTS`, `lib/notifications`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /notifications` | — | `data: { id, type, title, body?, createdAt, readAt, severity?, actor?, link? }[], total: integer, unread: integer` | ADR-0014 |
+| `GET /notifications/unread-count` | — | `count: integer` | ADR-0014 |
+| `PATCH /notifications/:id` | `read: boolean` | `id: string, type: string, title: string, body?: string, createdAt: string, readAt: string \| null, severity?: "info" \| "success" \| "warning" \| "error", actor?: { name }, link?: string` | ADR-0014 |
+| `POST /notifications/read-all` | — | — | ADR-0014 |
+
+## Push-сповіщення
+
+Карта: `PUSH_ENDPOINTS`, `lib/web-push`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me/push/public-key` | — | `publicKey: string` | ADR-0046 |
+| `POST /me/push/subscriptions` | `endpoint: string, expirationTime: number \| null, keys: { p256dh, auth }` | — | ADR-0046 |
+| `POST /me/push/subscriptions/remove` | `endpoint: string` | — | ADR-0046 |
+| `POST /me/push/test` | `endpoint: string` | — | ADR-0046 |
+
+## Вебхуки
+
+Карта: `WEBHOOK_ENDPOINTS`, `lib/webhooks`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /webhooks` | — | `webhooks: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }[], events: { id, label, group?, description? }[]` | ADR-0013 |
+| `POST /webhooks` | `url: string, description?: string, events: string[], active: boolean` | `webhook: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }, secret: string` | ADR-0013 |
+| `PATCH /webhooks/:id` | `url?: string, description?: string, events?: string[], active?: boolean` | `id: string, url: string, description?: string, events: string[], active: boolean, secretPrefix: string, createdAt: string, lastDelivery: { at, status, statusCode? } \| null, failures: integer` | ADR-0013 |
+| `DELETE /webhooks/:id` | — | — | ADR-0013 |
+| `POST /webhooks/:id/rotate-secret` | — | `secret: string` | ADR-0013 |
+| `POST /webhooks/:id/test` | — | `id: string, webhookId: string, event: string, at: string, status: "success" \| "failed" \| "pending", statusCode?: integer, durationMs?: integer, attempt: integer, error?: string, request: { headers, body }, response?: { body? }` | ADR-0013 |
+| `GET /webhooks/:id/deliveries` | — | `data: { id, webhookId, event, at, status, statusCode?, durationMs?, attempt, error?, request, response? }[], total: integer` | ADR-0013 |
+| `POST /webhook-deliveries/:id/redeliver` | — | як відповідь `POST /webhooks/:id/test` | ADR-0013 |
+
+## Події в реальному часі
+
+Карта: `REALTIME_ENDPOINTS`, `lib/realtime`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /events` | — | — | ADR-0051 |
+
+## Записи ресурсу
+
+Карта: `RESOURCE_ENDPOINTS`, `lib/resource-endpoints`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /:resource` | — | список `{ data, total }` | ADR-0002 |
+| `GET /:resource/:id` | — | запис ресурсу за схемою контракту модуля | ADR-0002 |
+| `POST /:resource` | запис ресурсу за схемою контракту модуля | запис ресурсу за схемою контракту модуля | ADR-0002 |
+| `PATCH /:resource/:id` | змінені поля запису й `version` | запис ресурсу за схемою контракту модуля | ADR-0002 |
+| `DELETE /:resource/:id` | — | — | ADR-0002 |
+| `POST /:resource/bulk/:action` | `{ ids: string[], reason?: string } або { filter: Record<string, string \| number \| boolean \| null \| (string \| number \| boolean)[]>, exclude?: string[], reason?: string }` | `jobId: string` | ADR-0018 |
+| `POST /:resource/import/check` | `requestId: string, fileName?: string, matchField?: string, onDuplicate?: "skip" \| "update", rows: { row, values }[]` | `rows: { row, action, errors? }[]` | ADR-0049 |
+| `POST /:resource/import` | як тіло `POST /:resource/import/check` | `jobId: string` | ADR-0049 |
+| `PUT /:resource/:id/pin` | — | — | ADR-0024 |
+| `DELETE /:resource/:id/pin` | — | — | ADR-0024 |
+| `GET /:resource/:id/lock` | — | `holder: { id, name } \| null, expiresAt: string \| null` | ADR-0051 |
+| `PUT /:resource/:id/lock` | — | `holder: { id, name } \| null, expiresAt: string \| null` | ADR-0051 |
+| `DELETE /:resource/:id/lock` | — | — | ADR-0051 |
+| `POST /:resource/:id/:action` | `version: integer, reason?: string` | запис ресурсу за схемою контракту модуля | ADR-0057 |
+| `GET /:resource/:id/flow` | — | `documents: ({ resource, id, links?, access, number, date?, status?, docStatus?, total? } \| { resource, id, links?, access, number? })[], truncated?: boolean` | ADR-0061 |
+
+## Фонові задачі
+
+Карта: `JOB_ENDPOINTS`, `lib/resource-endpoints`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /jobs/:id` | — | `id: string, resource: string, action: string, status: "queued" \| "running" \| "done" \| "failed", total: integer, processed: integer, succeeded: integer, failed: integer, failures: { code, message?, count, retryable, items }[], outcomes?: { created, updated, skipped }, error?: { code, message }` | ADR-0018 |
+| `POST /jobs/:id/retry` | — | `jobId: string` | ADR-0018 |
+
+## Налаштування списку
+
+Карта: `LIST_SETTINGS_ENDPOINTS`, `lib/resource-endpoints`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me/list-settings/:resource` | — | `perPage: integer \| null, collapsedColumns?: string[] \| null` | ADR-0024 |
+| `PATCH /me/list-settings/:resource` | `perPage?: integer \| null, collapsedColumns?: string[] \| null` | `perPage: integer \| null, collapsedColumns?: string[] \| null` | ADR-0024 |
+
+## Види списку
+
+Карта: `SAVED_VIEW_ENDPOINTS`, `lib/saved-views`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /me/views` | — | `data: { id, version, resource, name, params, isDefault }[], total: integer` | ADR-0017 |
+| `POST /me/views` | `resource: string, name: string, params: string, isDefault: boolean` | `id: string, version: integer, resource: string, name: string, params: string, isDefault: boolean` | ADR-0017 |
+| `PATCH /me/views/:id` | `name?: string, params?: string, isDefault?: boolean, version: integer` | `id: string, version: integer, resource: string, name: string, params: string, isDefault: boolean` | ADR-0017 |
+| `DELETE /me/views/:id` | — | — | ADR-0017 |
+
+## Стрічка запису
+
+Карта: `TIMELINE_ENDPOINTS`, `lib/timeline`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /:resource/:id/timeline` | — | `data: ({ id, at, author, kind, body, version, editedAt?, deniedActions? } \| { id, at, author, kind, body, direction, status?, party? } \| { id, at, author, kind, changes } \| { id, at, author, kind, file, deniedActions? } \| { id, at, author, kind, activity } \| { id, at, author, text? })[], total: integer` | ADR-0053 |
+| `POST /:resource/:id/timeline` | `requestId: string, kind: "note" \| "message", body: { type, content }` | `{ id, at, author, kind, body, version, editedAt?, deniedActions? } \| { id, at, author, kind, body, direction, status?, party? } \| { id, at, author, kind, changes } \| { id, at, author, kind, file, deniedActions? } \| { id, at, author, kind, activity } \| { id, at, author, text? }` | ADR-0053 |
+| `PATCH /:resource/:id/timeline/:entryId` | `version: integer, body: { type, content }` | як відповідь `POST /:resource/:id/timeline` | ADR-0053 |
+| `DELETE /:resource/:id/timeline/:entryId` | — | — | ADR-0053 |
+| `POST /:resource/:id/files` | форма `multipart/form-data`: `requestId`, `file` | як відповідь `POST /:resource/:id/timeline` | ADR-0053 |
+| `GET /:resource/:id/followers` | — | `data: { id, name }[]` | ADR-0053 |
+| `PUT /:resource/:id/followers/:userId` | — | — | ADR-0053 |
+| `DELETE /:resource/:id/followers/:userId` | — | — | ADR-0053 |
+| `GET /:resource/:id/activities` | — | `data: { id, version, type, title, dueDate, assignee, deniedActions? }[]` | ADR-0053 |
+| `POST /:resource/:id/activities` | `type: string, title: string, dueDate: string, assigneeId: string, requestId: string` | `id: string, version: integer, type: string, title: string, dueDate: string, assignee: { id, name }, deniedActions?: Record<string, string>` | ADR-0053 |
+| `PATCH /:resource/:id/activities/:activityId` | `type?: string, title?: string, dueDate?: string, assigneeId?: string, version: integer, status?: "done" \| "cancelled"` | як відповідь `POST /:resource/:id/activities` | ADR-0053 |
+| `GET /me/activities` | — | `data: { id, version, type, title, dueDate, assignee, deniedActions?, record }[], total: integer` | ADR-0054 |
+
+## Кошик
+
+Карта: `TRASH_ENDPOINTS`, `lib/trash`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /trash/settings` | — | `retentionDays: integer, resources: string[]` | ADR-0095 |
+| `GET /trash` | — | `data: { resource, id, deletedAt, purgeAt, deletedBy, record }[], total: integer` | ADR-0095 |
+| `POST /trash/:resource/:id/restore` | — | `id: string, version: integer, …` | ADR-0095 |
+
+## Закриття періоду
+
+Карта: `PERIOD_LOCK_ENDPOINTS`, `lib/period-lock`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /period-lock/current` | — | `id: string, version: integer, lockedThrough: string \| null, exception?: { until, reason } \| null` | ADR-0069 |
+| `PATCH /period-lock/current` | `lockedThrough?: string \| null, reason?: string, version: integer` | як відповідь `GET /period-lock/current` | ADR-0069 |
+| `GET /period-lock-exceptions` | — | `data: { id, userId, userName, until, reason, grantedBy, grantedAt }[], total: integer` | ADR-0069 |
+| `POST /period-lock-exceptions` | `userId: string, until: string (date-time), reason: string` | `id: string, userId: string, userName: string, until: string (date-time), reason: string, grantedBy: { id, name }, grantedAt: string (date-time)` | ADR-0069 |
+| `DELETE /period-lock-exceptions/:id` | — | — | ADR-0069 |
+
+## Нумерація документів
+
+Карта: `NUMBERING_ENDPOINTS`, `lib/numbering`.
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /numbering-series` | — | `data: { id, version, companyId?, resource, template, resetYearly, perBranch }[], total: integer` | ADR-0058 |
+| `GET /numbering-series/:id` | — | `id: string, version: integer, companyId?: string \| null, resource: string, template: string, resetYearly: boolean, perBranch: boolean` | ADR-0058 |
+| `PATCH /numbering-series/:id` | `template?: string, resetYearly?: boolean, perBranch?: boolean, version: integer` | як відповідь `GET /numbering-series/:id` | ADR-0058 |
+| `GET /numbering-counters` | — | `data: { id, series, branchId, year, value }[], total: integer` | ADR-0058 |
+
+## Ресурси модулів
+
+Кожен ресурс відповідає на загальні адреси ресурсу (розділ «Записи ресурсу»): замість `:resource` —
+назва ресурсу, запис — за схемою з `contract.ts` модуля. Право — `<ресурс>:<дія>`.
+
+### A1-company
+
+| Ресурс | Дії права |
+| --- | --- |
+| `company` | `update` |
+| `currencies` | `read`, `create`, `update` |
+| `exchange-rates` | `read`, `create`, `update`, `delete` |
+
+### A2-users
+
+| Ресурс | Дії права |
+| --- | --- |
+| `users` | `read`, `create`, `update`, `impersonate` |
+| `roles` | `read`, `update` |
+
+### A4-import-export
+
+| Ресурс | Дії права |
+| --- | --- |
+| `import-runs` | `read` |
+
+### A5-audit
+
+| Ресурс | Дії права |
+| --- | --- |
+| `audit` | `read` |
+
+### A6-dictionaries
+
+| Ресурс | Дії права |
+| --- | --- |
+| `taxes` | `read`, `create`, `update` |
+| `units` | `read`, `create`, `update` |
+| `payment-terms` | `read`, `create`, `update` |
+| `tags` | `read`, `create`, `update` |
+| `reasons` | `read`, `create`, `update` |
+| `dictionary-defaults` | `read`, `update` |
+
+### B1-contacts
+
+| Ресурс | Дії права |
+| --- | --- |
+| `contacts` | `read`, `create`, `update`, `delete` |
+| `organizations` | `read`, `create`, `update`, `delete` |
+| `segments` | `read`, `create`, `update`, `delete` |
+
+### B3-sales
+
+| Ресурс | Дії права |
+| --- | --- |
+| `quotes` | `read`, `create`, `update`, `delete`, `submit`, `accept`, `decline`, `order`, `cancel`, `amend` |
+| `orders` | `read`, `create`, `update`, `delete`, `submit`, `complete`, `invoice`, `cancel`, `amend` |
+
+### K2-invoices
+
+| Ресурс | Дії права |
+| --- | --- |
+| `sales-invoices` | `read`, `create`, `update`, `delete`, `submit`, `cancel`, `reverse`, `amend`, `creditNote` |
+| `sales-credit-notes` | `read`, `create`, `update`, `delete`, `submit`, `cancel`, `reverse`, `amend` |
+
+Свої адреси модуля:
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `GET /sales-invoices/aging` | — | `data: { id, clientId, clientName, currency, buckets, total, baseCurrency, baseTotal }[], total: integer` | ADR-0084 |
+
+### K4-payments
+
+| Ресурс | Дії права |
+| --- | --- |
+| `sales-payments` | `read`, `create`, `cancel`, `reverse` |
+| `sales-refunds` | `read`, `create`, `cancel`, `reverse` |
+
+Свої адреси модуля:
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `POST /sales-payments` | `requestId: string, date: string, clientId: string, currency: string, method: string, reference?: string \| null, amount: integer, allocations: { invoiceId, amount }[], …` | запис ресурсу за схемою контракту модуля | ADR-0073 |
+| `GET /sales-payments/open-invoices` | — | список `{ data, total }` | ADR-0073 |
+| `POST /sales-refunds` | як тіло `POST /sales-payments` | запис ресурсу за схемою контракту модуля | ADR-0083 |
+| `GET /sales-refunds/overpaid-invoices` | — | список `{ data, total }` | ADR-0083 |
+
+### N1-timeline
+
+| Ресурс | Дії права |
+| --- | --- |
+| `timeline` | без прав: кожен бачить лише своє |
+
+### N5-notifications
+
+| Ресурс | Дії права |
+| --- | --- |
+| `notifications` | без прав: кожен бачить лише своє |

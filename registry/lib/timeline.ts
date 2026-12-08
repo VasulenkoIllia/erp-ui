@@ -50,7 +50,12 @@ import { z } from "zod"
 import type { ApiClient } from "@/registry/lib/api"
 import { auditEventSchema } from "@/registry/lib/audit"
 import { isCalendarDate } from "@/registry/lib/dates"
-import { richTextSchema, type RichTextDoc } from "@/registry/lib/rich-text"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
+import {
+  richTextSchema,
+  toRichText,
+  type RichTextDoc,
+} from "@/registry/lib/rich-text"
 
 /** Ресурс сценаріїв моків. */
 export const TIMELINE_SCENARIO_RESOURCE = "timeline"
@@ -118,17 +123,20 @@ const timestampSchema = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)))
 
-/** Зіпсований рядок випадає, а не забирає решту списку; якщо не вижив жоден, це помилка, а не «порожньо». */
+/**
+ * Зіпсований рядок випадає, а не забирає решту списку; якщо не вижив жоден, це помилка, а не «порожньо».
+ * Відсів стоїть перед масивом зі схемою рядка, тож опис відповіді (довідник API) називає поля рядка.
+ */
 const rowsOf = <T extends z.ZodType>(schema: T) =>
-  z.array(z.unknown()).transform((rows, context) => {
-    const valid = rows.flatMap((row) => {
-      const parsed = schema.safeParse(row)
-      return parsed.success ? [parsed.data] : []
-    })
+  z.preprocess((rows, context) => {
+    if (!Array.isArray(rows)) return rows
+    const valid = (rows as unknown[]).filter(
+      (row) => schema.safeParse(row).success,
+    )
     if (rows.length && !valid.length)
       context.addIssue({ code: "custom", message: "No valid rows" })
     return valid
-  })
+  }, z.array(schema))
 
 export const timelinePersonSchema = z.object({
   id: z.string(),
@@ -273,6 +281,120 @@ export type TimelineActivityPatch = Partial<TimelineActivityInput> & {
 const followersSchema = z.object({ data: rowsOf(timelinePersonSchema) })
 const activitiesSchema = z.object({ data: rowsOf(timelineActivitySchema) })
 
+const versionSchema = z.number().int().min(1)
+const requestIdSchema = z.string().min(1)
+// Клієнт надсилає документ; рядок старих записів і чужий документ `richTextSchema` приймає лише на
+// читанні. Вміст на виході чистить `toRichText`, тож сервер, що розбирає тіло цією схемою, отримує
+// безпечний документ. Приведення стосується лише типу входу: інтерфейс `RichTextDoc` із `readonly` не
+// збігається з типом входу відкритого об'єкта.
+const richTextBodySchema = z
+  .looseObject({ type: z.literal("doc"), content: z.array(z.unknown()) })
+  .transform(toRichText) as unknown as z.ZodType<RichTextDoc, RichTextDoc>
+
+/** Тіло `POST …/timeline`: нотатка чи повідомлення; `requestId` — ключ повтору. */
+export const timelinePostSchema = z.object({
+  requestId: requestIdSchema,
+  kind: z.enum(TIMELINE_POST_KINDS),
+  body: richTextBodySchema,
+})
+/** Тіло `PATCH …/timeline/:entryId`: новий текст нотатки й версія, яку бачила людина. */
+export const timelineNoteChangesSchema = z.object({
+  version: versionSchema,
+  body: richTextBodySchema,
+})
+/** Тіло `POST …/activities`. */
+export const timelineActivityCreateSchema = timelineActivityInputSchema.extend({
+  requestId: requestIdSchema,
+})
+/** Тіло `PATCH …/activities/:activityId`: поля форми чи закриття. */
+export const timelineActivityPatchSchema = timelineActivityInputSchema
+  .partial()
+  .extend({
+    version: versionSchema,
+    status: z.enum(["done", "cancelled"]).optional(),
+  })
+
+const TIMELINE_RECORD = "/:resource/:id"
+const TIMELINE_NORM = "ADR-0053"
+
+/** Адреси стрічки запису (перелік — ADR-0109); `:resource` і `:id` — запис, чию стрічку читають. */
+export const TIMELINE_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: `${TIMELINE_RECORD}/timeline`,
+    response: timelinePageSchema,
+    norm: TIMELINE_NORM,
+  },
+  post: {
+    method: "POST",
+    path: `${TIMELINE_RECORD}/timeline`,
+    request: timelinePostSchema,
+    response: timelineEntrySchema,
+    norm: TIMELINE_NORM,
+  },
+  updateNote: {
+    method: "PATCH",
+    path: `${TIMELINE_RECORD}/timeline/:entryId`,
+    request: timelineNoteChangesSchema,
+    response: timelineEntrySchema,
+    norm: TIMELINE_NORM,
+  },
+  remove: {
+    method: "DELETE",
+    path: `${TIMELINE_RECORD}/timeline/:entryId`,
+    norm: TIMELINE_NORM,
+  },
+  uploadFile: {
+    method: "POST",
+    path: `${TIMELINE_RECORD}/files`,
+    form: ["requestId", "file"],
+    response: timelineEntrySchema,
+    norm: TIMELINE_NORM,
+  },
+  followers: {
+    method: "GET",
+    path: `${TIMELINE_RECORD}/followers`,
+    response: followersSchema,
+    norm: TIMELINE_NORM,
+  },
+  follow: {
+    method: "PUT",
+    path: `${TIMELINE_RECORD}/followers/:userId`,
+    norm: TIMELINE_NORM,
+  },
+  unfollow: {
+    method: "DELETE",
+    path: `${TIMELINE_RECORD}/followers/:userId`,
+    norm: TIMELINE_NORM,
+  },
+  activities: {
+    method: "GET",
+    path: `${TIMELINE_RECORD}/activities`,
+    response: activitiesSchema,
+    norm: TIMELINE_NORM,
+  },
+  addActivity: {
+    method: "POST",
+    path: `${TIMELINE_RECORD}/activities`,
+    request: timelineActivityCreateSchema,
+    response: timelineActivitySchema,
+    norm: TIMELINE_NORM,
+  },
+  updateActivity: {
+    method: "PATCH",
+    path: `${TIMELINE_RECORD}/activities/:activityId`,
+    request: timelineActivityPatchSchema,
+    response: timelineActivitySchema,
+    norm: TIMELINE_NORM,
+  },
+  myActivities: {
+    method: "GET",
+    path: "/me/activities",
+    response: myActivitiesPageSchema,
+    norm: "ADR-0054",
+  },
+} as const satisfies EndpointMap
+
 /* --------------------------------- Чисті функції --------------------------------- */
 
 export const timelineEntryKey = ({ kind, id }: TimelineEntry) => `${kind}/${id}`
@@ -347,8 +469,8 @@ export interface TimelineApi {
   ) => Promise<TimelineMyActivitiesPage>
 }
 
-const recordPath = ({ resource, id }: TimelineTarget, tail: string) =>
-  `/${encodeURIComponent(resource)}/${encodeURIComponent(id)}/${tail}`
+/** Параметри шляху запису, чию стрічку читають. */
+const recordOf = ({ resource, id }: TimelineTarget) => ({ resource, id })
 
 const READ = { timeoutMs: TIMELINE_READ_TIMEOUT_MS, background: true } as const
 const WRITE = { timeoutMs: TIMELINE_WRITE_TIMEOUT_MS } as const
@@ -360,89 +482,98 @@ const WRITE = { timeoutMs: TIMELINE_WRITE_TIMEOUT_MS } as const
 export function createTimelineApi(client: ApiClient): TimelineApi {
   return {
     list: (target, filter, page, perPage, signal) =>
-      client.get(recordPath(target, "timeline"), {
+      callEndpoint(client, TIMELINE_ENDPOINTS.list, {
         ...READ,
+        params: recordOf(target),
         signal,
         query: {
           ...(filter === "all" ? {} : { kind: filter }),
           page: String(page),
           perPage: String(perPage),
         },
-        schema: timelinePageSchema,
       }),
     post: (target, input) =>
-      client.post(recordPath(target, "timeline"), input, {
+      callEndpoint(client, TIMELINE_ENDPOINTS.post, {
         ...WRITE,
-        schema: timelineEntrySchema,
+        params: recordOf(target),
+        body: input,
       }),
     updateNote: (target, entryId, input) =>
-      client.patch(
-        recordPath(target, `timeline/${encodeURIComponent(entryId)}`),
-        input,
-        { ...WRITE, schema: timelineEntrySchema },
-      ),
+      callEndpoint(client, TIMELINE_ENDPOINTS.updateNote, {
+        ...WRITE,
+        params: { ...recordOf(target), entryId },
+        body: input,
+      }),
     async remove(target, entryId) {
-      await client.delete(
-        recordPath(target, `timeline/${encodeURIComponent(entryId)}`),
-        WRITE,
-      )
+      await callEndpoint(client, TIMELINE_ENDPOINTS.remove, {
+        ...WRITE,
+        params: { ...recordOf(target), entryId },
+      })
     },
     uploadFile(target, file, requestId) {
       const body = new FormData()
       // Ключ перед файлом: сервер, що читає форму потоком, відхилить дубль до тіла файла.
       body.set("requestId", requestId)
       body.set("file", file)
-      return client.post(recordPath(target, "files"), body, {
+      return callEndpoint(client, TIMELINE_ENDPOINTS.uploadFile, {
+        params: recordOf(target),
+        body,
         timeoutMs: timelineUploadTimeoutMs(file.size),
-        schema: timelineEntrySchema,
       })
     },
     async followers(target, signal) {
-      const { data } = await client.get(recordPath(target, "followers"), {
-        ...READ,
-        signal,
-        schema: followersSchema,
-      })
+      const { data } = await callEndpoint(
+        client,
+        TIMELINE_ENDPOINTS.followers,
+        {
+          ...READ,
+          params: recordOf(target),
+          signal,
+        },
+      )
       return data
     },
     async follow(target, userId) {
-      await client.put(
-        recordPath(target, `followers/${encodeURIComponent(userId)}`),
-        undefined,
-        WRITE,
-      )
+      await callEndpoint(client, TIMELINE_ENDPOINTS.follow, {
+        ...WRITE,
+        params: { ...recordOf(target), userId },
+      })
     },
     async unfollow(target, userId) {
-      await client.delete(
-        recordPath(target, `followers/${encodeURIComponent(userId)}`),
-        WRITE,
-      )
+      await callEndpoint(client, TIMELINE_ENDPOINTS.unfollow, {
+        ...WRITE,
+        params: { ...recordOf(target), userId },
+      })
     },
     async activities(target, signal) {
-      const { data } = await client.get(recordPath(target, "activities"), {
-        ...READ,
-        signal,
-        schema: activitiesSchema,
-      })
+      const { data } = await callEndpoint(
+        client,
+        TIMELINE_ENDPOINTS.activities,
+        {
+          ...READ,
+          params: recordOf(target),
+          signal,
+        },
+      )
       return data
     },
     addActivity: (target, input) =>
-      client.post(recordPath(target, "activities"), input, {
+      callEndpoint(client, TIMELINE_ENDPOINTS.addActivity, {
         ...WRITE,
-        schema: timelineActivitySchema,
+        params: recordOf(target),
+        body: input,
       }),
     updateActivity: (target, activityId, patch) =>
-      client.patch(
-        recordPath(target, `activities/${encodeURIComponent(activityId)}`),
-        patch,
-        { ...WRITE, schema: timelineActivitySchema },
-      ),
+      callEndpoint(client, TIMELINE_ENDPOINTS.updateActivity, {
+        ...WRITE,
+        params: { ...recordOf(target), activityId },
+        body: patch,
+      }),
     myActivities: (range, page, perPage, signal) =>
-      client.get("/me/activities", {
+      callEndpoint(client, TIMELINE_ENDPOINTS.myActivities, {
         ...READ,
         signal,
         query: { ...range, page: String(page), perPage: String(perPage) },
-        schema: myActivitiesPageSchema,
       }),
   }
 }

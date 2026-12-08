@@ -7,13 +7,14 @@
  * - Заголовки й тексти — мовами; мок віддає їх мовою `Accept-Language`.
  * - Сценарії — ресурс `notifications`: `empty` дає порожній список і нуль непрочитаних.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
   localizedText,
   type LocalizedText,
 } from "@/registry/lib/localized-text"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   languageOf,
   mockChannelEnabled,
@@ -30,7 +31,10 @@ import {
   randomToken,
   unauthenticated,
 } from "@/registry/lib/mock-server"
-import type { AppNotification } from "@/registry/lib/notifications"
+import {
+  NOTIFICATION_ENDPOINTS,
+  type AppNotification,
+} from "@/registry/lib/notifications"
 
 export type MockInboxItem = Omit<AppNotification, "title" | "body"> & {
   title: LocalizedText
@@ -107,20 +111,24 @@ export function createInboxHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
   return [
-    http.get(`${baseUrl}/notifications/unread-count`, async ({ request }) => {
-      const early = await notificationsScenario()
-      if (early) return early
-      // Опитування дзвіника — фоновий запит: сесію не продовжує.
-      const user = currentMockUser(request)
-      if (!user) return unauthenticated()
-      return json({
-        count: isEmpty()
-          ? 0
-          : read(user.id).filter((item) => !item.readAt).length,
-      })
-    }),
+    mockEndpoint(
+      baseUrl,
+      NOTIFICATION_ENDPOINTS.unreadCount,
+      async ({ request }) => {
+        const early = await notificationsScenario()
+        if (early) return early
+        // Опитування дзвіника — фоновий запит: сесію не продовжує.
+        const user = currentMockUser(request)
+        if (!user) return unauthenticated()
+        return json({
+          count: isEmpty()
+            ? 0
+            : read(user.id).filter((item) => !item.readAt).length,
+        })
+      },
+    ),
 
-    http.get(`${baseUrl}/notifications`, async ({ request }) => {
+    mockEndpoint(baseUrl, NOTIFICATION_ENDPOINTS.list, async ({ request }) => {
       const early = await notificationsScenario()
       if (early) return early
       const user = currentMockUser()
@@ -148,22 +156,26 @@ export function createInboxHandlers({
       })
     }),
 
-    http.patch(`${baseUrl}/notifications/:id`, async ({ params, request }) => {
-      const early = await notificationsScenario({ write: true })
-      if (early) return early
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const { read: isRead } = (await request.json()) as { read?: boolean }
-      const items = read(user.id)
-      const item = items.find((i) => i.id === params.id)
-      if (!item)
-        return errorResponse(404, { code: "not_found", message: "Not found" })
-      item.readAt = isRead ? new Date().toISOString() : null
-      write(user.id, items)
-      return json(localize(item, languageOf(request)))
-    }),
+    mockEndpoint(
+      baseUrl,
+      NOTIFICATION_ENDPOINTS.markRead,
+      async ({ params, request }) => {
+        const early = await notificationsScenario({ write: true })
+        if (early) return early
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const { read: isRead } = (await request.json()) as { read?: boolean }
+        const items = read(user.id)
+        const item = items.find((i) => i.id === params.id)
+        if (!item)
+          return errorResponse(404, { code: "not_found", message: "Not found" })
+        item.readAt = isRead ? new Date().toISOString() : null
+        write(user.id, items)
+        return json(localize(item, languageOf(request)))
+      },
+    ),
 
-    http.post(`${baseUrl}/notifications/read-all`, async () => {
+    mockEndpoint(baseUrl, NOTIFICATION_ENDPOINTS.markAllRead, async () => {
       const early = await notificationsScenario({ write: true })
       if (early) return early
       const user = currentMockUser()
