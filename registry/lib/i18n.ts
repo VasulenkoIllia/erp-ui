@@ -20,7 +20,6 @@ import i18next, { type BackendModule, type i18n } from "i18next"
 import { useMemo } from "react"
 import { initReactI18next, useTranslation } from "react-i18next"
 
-import { isDevBuild } from "@/registry/lib/dev-build"
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
@@ -141,6 +140,16 @@ function lazyLanguages(resources: AppResources): BackendModule {
 
 /** Перемикання на початкову мову, якщо вона не українська: його чекає `whenI18nReady`. */
 const initialLanguage = new WeakMap<i18n, Promise<unknown>>()
+
+/**
+ * Режим розробки збирача: Vite підставляє `import.meta.env.DEV`, і в продакшн-збірці гілка випадає разом із тим, що
+ * вона вантажить. Без Vite (`import.meta.env` немає) — не розробка. Тип свій, а не `ImportMeta`: у проекті з типами
+ * Vite і без них умова та сама. Умова своя, а не `isDevBuild` з `lib/dev-build`: імпортовану сталу збирач не згортає,
+ * і чанк `lib/i18n-uk` лишився б у збірці (його ловить `pnpm check:bundle`).
+ */
+const isDevBuild =
+  (import.meta as unknown as { readonly env?: { readonly DEV?: unknown } }).env
+    ?.DEV === true
 
 /**
  * Розробка (ADR-0094): попередження про рядок простору `erp-ui`, якого немає в пам'яті. Найчастіше це рядок функції
