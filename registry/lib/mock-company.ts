@@ -9,11 +9,12 @@
  *   кожен запит; `conflict` — по черзі: збереження дає 409, наступне проходить, потім знову 409.
  *   `empty` не стосується: профіль є в кожної компанії.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import { PALETTES } from "@/registry/lib/appearance"
 import {
+  COMPANY_ENDPOINTS,
   COMPANY_IMAGE_MAX_BYTES,
   COMPANY_IMAGE_TYPES,
   COMPANY_KINDS,
@@ -22,6 +23,7 @@ import {
   type CompanyProfile,
 } from "@/registry/lib/company"
 import { auditChanges, recordAudit } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { isTimeZone } from "@/registry/lib/user-timezone"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
@@ -174,41 +176,51 @@ export function createCompanyHandlers({
     typeof value === "string" && value ? validateUaId(kind, value) : null
 
   const imageHandlers = (kind: CompanyImage) => [
-    http.put(`${baseUrl}/company/${kind}`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const file = (await request.formData()).get("file")
-      if (!file || typeof file === "string")
-        return validation({ file: "required" })
-      if (!(COMPANY_IMAGE_TYPES as readonly string[]).includes(file.type))
-        return validation({ file: "type" })
-      if (file.size > COMPANY_IMAGE_MAX_BYTES)
-        return validation({ file: "tooLarge" })
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      let binary = ""
-      for (const byte of bytes) binary += String.fromCharCode(byte)
-      const url = `data:${file.type};base64,${btoa(binary)}`
-      const profile = load(ctx.id)
-      save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: url })
-      return json({ url })
-    }),
-    http.delete(`${baseUrl}/company/${kind}`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const profile = load(ctx.id)
-      save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: null })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.uploadImage,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const file = (await request.formData()).get("file")
+        if (!file || typeof file === "string")
+          return validation({ file: "required" })
+        if (!(COMPANY_IMAGE_TYPES as readonly string[]).includes(file.type))
+          return validation({ file: "type" })
+        if (file.size > COMPANY_IMAGE_MAX_BYTES)
+          return validation({ file: "tooLarge" })
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let binary = ""
+        for (const byte of bytes) binary += String.fromCharCode(byte)
+        const url = `data:${file.type};base64,${btoa(binary)}`
+        const profile = load(ctx.id)
+        save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: url })
+        return json({ url })
+      },
+      { kind },
+    ),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.removeImage,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const profile = load(ctx.id)
+        save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: null })
+        return noContent()
+      },
+      { kind },
+    ),
   ]
 
   return [
-    http.get(`${baseUrl}/company`, async ({ request }) => {
+    mockEndpoint(baseUrl, COMPANY_ENDPOINTS.get, async ({ request }) => {
       const ctx = await access(request)
       if (ctx instanceof Response) return ctx
       return json(load(ctx.id))
     }),
 
-    http.patch(`${baseUrl}/company`, async ({ request }) => {
+    mockEndpoint(baseUrl, COMPANY_ENDPOINTS.update, async ({ request }) => {
       const ctx = await access(request, true)
       if (ctx instanceof Response) return ctx
       if (scenarioFor(COMPANY) === "conflict" && !bumped.delete(ctx.id)) {
@@ -299,25 +311,30 @@ export function createCompanyHandlers({
     ...imageHandlers("logo"),
     ...imageHandlers("stamp"),
 
-    http.post(`${baseUrl}/company/branches`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const body = (await request.json()) as Partial<Branch>
-      if (!body.name?.trim()) return validation({ name: "required" })
-      const branch: Branch = {
-        id: `br-${randomToken().slice(0, 8)}`,
-        name: body.name.trim(),
-        ...(body.code?.trim() ? { code: body.code.trim() } : {}),
-        ...(body.address?.trim() ? { address: body.address.trim() } : {}),
-        ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
-      }
-      const profile = load(ctx.id)
-      save({ ...profile, branches: [...profile.branches, branch] })
-      return json(branch, { status: 201 })
-    }),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.createBranch,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const body = (await request.json()) as Partial<Branch>
+        if (!body.name?.trim()) return validation({ name: "required" })
+        const branch: Branch = {
+          id: `br-${randomToken().slice(0, 8)}`,
+          name: body.name.trim(),
+          ...(body.code?.trim() ? { code: body.code.trim() } : {}),
+          ...(body.address?.trim() ? { address: body.address.trim() } : {}),
+          ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
+        }
+        const profile = load(ctx.id)
+        save({ ...profile, branches: [...profile.branches, branch] })
+        return json(branch, { status: 201 })
+      },
+    ),
 
-    http.patch(
-      `${baseUrl}/company/branches/:id`,
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.updateBranch,
       async ({ params, request }) => {
         const ctx = await access(request, true)
         if (ctx instanceof Response) return ctx
@@ -343,8 +360,9 @@ export function createCompanyHandlers({
       },
     ),
 
-    http.delete(
-      `${baseUrl}/company/branches/:id`,
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.removeBranch,
       async ({ params, request }) => {
         const ctx = await access(request, true)
         if (ctx instanceof Response) return ctx

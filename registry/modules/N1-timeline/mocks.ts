@@ -12,10 +12,11 @@
  * (`lib/mock-scenarios`, панель розробника) на всіх цих адресах. `empty` дає порожні списки, `conflict` —
  * чуже збереження один раз на запис, тож «Зберегти мої зміни» далі проходить.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/lib/api"
 import { mockRequestPermissions } from "@/lib/mock-company-roles"
+import { mockEndpoint } from "@/lib/mock-endpoint"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import {
   applyScenario,
@@ -30,7 +31,11 @@ import {
   type MockTimelineSeeds,
   type MockTimelineTarget,
 } from "@/lib/mock-timeline-store"
-import { TIMELINE_MAX_PER_PAGE, TIMELINE_PER_PAGE } from "@/lib/timeline"
+import {
+  TIMELINE_ENDPOINTS,
+  TIMELINE_MAX_PER_PAGE,
+  TIMELINE_PER_PAGE,
+} from "@/lib/timeline"
 
 import { TIMELINE, type TimelineMyActivity } from "./contract"
 
@@ -59,36 +64,43 @@ function myActivitiesHandler(
   targets: readonly MockTimelineTarget[],
   baseUrl: string,
 ): HttpHandler {
-  return http.get(`${baseUrl}/me/activities`, async ({ request }) => {
-    const scenario = scenarioFor(TIMELINE)
-    const early = await applyScenario(scenario)
-    if (early) return early
-    const user = currentMockUser(request)
-    if (!user) return unauthenticated()
-    const access = mockRequestPermissions(request, user)
-    if (access instanceof Response) return access
-    if (scenario === "empty") return json({ data: [], total: 0 })
-    const params = new URL(request.url).searchParams
-    const dueFrom = params.get("dueFrom")
-    const dueTo = params.get("dueTo")
-    const all = targets
-      .flatMap((target) => activitiesOf(target, user, access))
-      .filter(
-        ({ dueDate }) =>
-          (!dueFrom || dueDate >= dueFrom) && (!dueTo || dueDate <= dueTo),
+  return mockEndpoint(
+    baseUrl,
+    TIMELINE_ENDPOINTS.myActivities,
+    async ({ request }) => {
+      const scenario = scenarioFor(TIMELINE)
+      const early = await applyScenario(scenario)
+      if (early) return early
+      const user = currentMockUser(request)
+      if (!user) return unauthenticated()
+      const access = mockRequestPermissions(request, user)
+      if (access instanceof Response) return access
+      if (scenario === "empty") return json({ data: [], total: 0 })
+      const params = new URL(request.url).searchParams
+      const dueFrom = params.get("dueFrom")
+      const dueTo = params.get("dueTo")
+      const all = targets
+        .flatMap((target) => activitiesOf(target, user, access))
+        .filter(
+          ({ dueDate }) =>
+            (!dueFrom || dueDate >= dueFrom) && (!dueTo || dueDate <= dueTo),
+        )
+        .sort(
+          (a, b) =>
+            a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
+        )
+      const page = Math.max(1, Number(params.get("page")) || 1)
+      const perPage = Math.min(
+        TIMELINE_MAX_PER_PAGE,
+        Math.max(1, Number(params.get("perPage")) || TIMELINE_PER_PAGE),
       )
-      .sort(
-        (a, b) =>
-          a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
-      )
-    const page = Math.max(1, Number(params.get("page")) || 1)
-    const perPage = Math.min(
-      TIMELINE_MAX_PER_PAGE,
-      Math.max(1, Number(params.get("perPage")) || TIMELINE_PER_PAGE),
-    )
-    const start = (page - 1) * perPage
-    return json({ data: all.slice(start, start + perPage), total: all.length })
-  })
+      const start = (page - 1) * perPage
+      return json({
+        data: all.slice(start, start + perPage),
+        total: all.length,
+      })
+    },
+  )
 }
 
 export interface TimelineMocksOptions {

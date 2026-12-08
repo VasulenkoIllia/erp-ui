@@ -11,17 +11,19 @@
  *   не бачить (`read:own`), не знаходиться: рядок стає новим записом. Запис, який вона не може
  *   змінити, — помилка рядка `forbidden`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import { importRequestSchema, type ImportRequest } from "@/registry/lib/imports"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   MOCK_JOB_RATE,
   registerMockJob,
   type MockJobSpec,
 } from "@/registry/lib/mock-jobs"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 import {
   mockDeniedAction,
   mockGrantsRecords,
@@ -285,35 +287,47 @@ export function createImportHandlers<T extends MockRecord>({
     }
   }
 
-  const url = `${baseUrl}/${resource}/import`
+  const fixed = { resource }
   return [
-    http.post(`${url}/check`, async ({ request }) => {
-      const opened = await open(request)
-      if (opened instanceof Response) return opened
-      return json({ rows: checkRows(db, opened.scope, opened.body, defaults) })
-    }),
-    http.post(url, async ({ request }) => {
-      const opened = await open(request)
-      if (opened instanceof Response) return opened
-      const { body, scope } = opened
-      const key = `${scope.user.id}:${scope.companyId}:${body.requestId}`
-      const repeated = started.get(key)
-      if (repeated) return json({ jobId: repeated }, { status: 202 })
-      const jobId = startImportJob(
-        { resource, db, defaults, perSecond, now },
-        body,
-        scope,
-      )
-      started.set(key, jobId)
-      onStarted?.({
-        jobId,
-        resource,
-        request: body,
-        user: scope.user,
-        companyId: scope.companyId,
-        at: now(),
-      })
-      return json({ jobId }, { status: 202 })
-    }),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.importCheck,
+      async ({ request }) => {
+        const opened = await open(request)
+        if (opened instanceof Response) return opened
+        return json({
+          rows: checkRows(db, opened.scope, opened.body, defaults),
+        })
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.importStart,
+      async ({ request }) => {
+        const opened = await open(request)
+        if (opened instanceof Response) return opened
+        const { body, scope } = opened
+        const key = `${scope.user.id}:${scope.companyId}:${body.requestId}`
+        const repeated = started.get(key)
+        if (repeated) return json({ jobId: repeated }, { status: 202 })
+        const jobId = startImportJob(
+          { resource, db, defaults, perSecond, now },
+          body,
+          scope,
+        )
+        started.set(key, jobId)
+        onStarted?.({
+          jobId,
+          resource,
+          request: body,
+          user: scope.user,
+          companyId: scope.companyId,
+          at: now(),
+        })
+        return json({ jobId }, { status: 202 })
+      },
+      fixed,
+    ),
   ]
 }

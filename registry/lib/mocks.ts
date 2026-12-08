@@ -18,7 +18,7 @@
  * - Кожен обробник ресурсу поважає сценарій із lib/mock-scenarios.
  * - Мок сам перевіряє права, як справжній сервер (SPEC: приховування в UI — лише косметика).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler, HttpResponseResolver } from "msw/http"
 import type { z } from "zod"
 
 import {
@@ -28,6 +28,7 @@ import {
   type SortField,
 } from "@/registry/lib/api"
 import type { AuditValue } from "@/registry/lib/audit"
+import type { Endpoint } from "@/registry/lib/endpoints"
 import type { LocalizedText } from "@/registry/lib/localized-text"
 import type { MockAccountSeed } from "@/registry/lib/mock-account"
 import {
@@ -35,6 +36,7 @@ import {
   recordAudit,
   type MockAuditEvent,
 } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createPinHandlers, mockPinStore } from "@/registry/lib/mock-lists"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import {
@@ -84,6 +86,7 @@ import {
   type MockRecordAccess,
 } from "@/registry/lib/mock-scope"
 import { pinnedFirst } from "@/registry/lib/pins"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 
 // erp-ui: окремі import + export, бо shadcn CLI хибно переписує шляхи в `export … from`.
 export {
@@ -360,7 +363,6 @@ export function createResourceHandlers<T extends MockRecord>({
   }
   /** Записи, для яких сценарій conflict уже імітував чуже збереження. */
   const bumped = new Set<string>()
-  const url = `${baseUrl}/${resource}`
   /** Запис, яким його бачить картка. */
   // Поля самого запису (id, version) — головніші: деталі лише додають вкладене.
   const full = (record: T) =>
@@ -584,8 +586,12 @@ export function createResourceHandlers<T extends MockRecord>({
       },
     })
 
+  /** Обробник загальної адреси цього ресурсу. */
+  const on = (endpoint: Endpoint, resolver: HttpResponseResolver) =>
+    mockEndpoint(baseUrl, endpoint, resolver, { resource })
+
   const handlers: HttpHandler[] = [
-    http.get(url, async ({ request }) => {
+    on(RESOURCE_ENDPOINTS.list, async ({ request }) => {
       const access = await guard(request, "read")
       if (access instanceof Response) return access
       if (scenarioFor(resource) === "empty") return json({ data: [], total: 0 })
@@ -613,7 +619,7 @@ export function createResourceHandlers<T extends MockRecord>({
       })
     }),
 
-    http.get(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.one, async ({ params, request }) => {
       const access = await guard(request, "read")
       if (access instanceof Response) return access
       const record = findIn(access.companyId, access.rules, params.id)
@@ -627,7 +633,7 @@ export function createResourceHandlers<T extends MockRecord>({
         : notFound()
     }),
 
-    http.post(url, async ({ request }) => {
+    on(RESOURCE_ENDPOINTS.create, async ({ request }) => {
       const access = await guard(request, "create")
       if (access instanceof Response) return access
       const prepared = prepare(
@@ -649,7 +655,7 @@ export function createResourceHandlers<T extends MockRecord>({
       })
     }),
 
-    http.patch(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.update, async ({ params, request }) => {
       const access = await guard(request, "update")
       if (access instanceof Response) return access
       const current = findIn(access.companyId, access.rules, params.id)
@@ -686,7 +692,7 @@ export function createResourceHandlers<T extends MockRecord>({
       return json(withMockDeniedActions(access.rules, full(result.record)))
     }),
 
-    http.delete(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.remove, async ({ params, request }) => {
       const access = await guard(request, "delete")
       if (access instanceof Response) return access
       const removed = findIn(access.companyId, access.rules, params.id)
@@ -703,7 +709,8 @@ export function createResourceHandlers<T extends MockRecord>({
     }),
     ...(pinStore
       ? createPinHandlers({
-          url,
+          baseUrl,
+          resource,
           store: pinStore,
           guard: async (request) => {
             const access = await guard(request, "read")

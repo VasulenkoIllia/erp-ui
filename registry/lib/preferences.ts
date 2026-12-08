@@ -6,30 +6,24 @@
  * - `syncPreferences` після входу застосовує серверні вподобання й далі надсилає кожну зміну
  *   (з паузою, щоб серія перемикань стала одним запитом).
  */
-import { z } from "zod"
-
 import type { ApiClient } from "@/registry/lib/api"
 import {
-  DENSITIES,
   getAppearance,
-  PALETTES,
   pickAppearance,
   setAppearance,
-  SIDEBARS,
   subscribeAppearance,
-  THEME_MODES,
   type Appearance,
 } from "@/registry/lib/appearance"
-import { LANGUAGES } from "@/registry/lib/i18n"
+import { callEndpoint } from "@/registry/lib/endpoints"
+import {
+  PREFERENCES_ENDPOINTS,
+  preferencesSchema,
+  type Preferences,
+} from "@/registry/lib/preferences-core"
 
-export const preferencesSchema = z.object({
-  palette: z.enum(PALETTES),
-  theme: z.enum(THEME_MODES),
-  density: z.enum(DENSITIES),
-  sidebar: z.enum(SIDEBARS),
-  language: z.enum(LANGUAGES),
-})
-export type Preferences = z.infer<typeof preferencesSchema>
+// Схема й адреси без i18next — у `lib/preferences-core` (ADR-0093, ADR-0109); проект бере їх і звідси, як раніше.
+export { PREFERENCES_ENDPOINTS, preferencesSchema }
+export type { Preferences }
 
 const same = (a: Appearance, b: Appearance) =>
   (Object.keys(a) as (keyof Appearance)[]).every((key) => a[key] === b[key])
@@ -44,9 +38,7 @@ export async function syncPreferences(
 ): Promise<() => void> {
   let saved: Appearance = getAppearance()
   try {
-    const remote = await client.get("/me/preferences", {
-      schema: preferencesSchema.partial(),
-    })
+    const remote = await callEndpoint(client, PREFERENCES_ENDPOINTS.get)
     // Лише те, що сервер знає: решта лишається типовою (компанії, бренду).
     const patch = pickAppearance(remote)
     saved = { ...getAppearance(), ...patch }
@@ -62,11 +54,11 @@ export async function syncPreferences(
       const next = getAppearance()
       if (same(next, saved)) return
       saved = next
-      client
-        .put("/me/preferences", next, { schema: preferencesSchema })
-        .catch(() => {
+      callEndpoint(client, PREFERENCES_ENDPOINTS.save, { body: next }).catch(
+        () => {
           // Не вдалося — спробуємо з наступною зміною; кеш уже оновлено.
-        })
+        },
+      )
     }, debounceMs)
   })
   return () => {

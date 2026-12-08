@@ -6,10 +6,11 @@
  * - Сценарій — ресурсу `views` (панель розробника): помилка, офлайн, повільно, без доступу,
  *   порожньо; конфлікт — вид один раз «змінили в іншій вкладці» перед збереженням (409).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 import { z } from "zod"
 
 import { API_PREFIX } from "@/registry/lib/api"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -23,7 +24,9 @@ import {
 import {
   DUPLICATE_VIEW_NAME,
   sameViewName,
+  SAVED_VIEW_ENDPOINTS,
   SAVED_VIEWS_PER_PAGE,
+  savedViewInputSchema,
   savedViewSchema,
   upsertView,
   type SavedView,
@@ -33,12 +36,6 @@ import {
 export const MOCK_VIEWS_RESOURCE = "views"
 
 const KEY = (userId: string) => `erp-ui:mock-views:${userId}`
-const inputSchema = savedViewSchema.pick({
-  resource: true,
-  name: true,
-  params: true,
-  isDefault: true,
-})
 
 function read(userId: string): SavedView[] {
   try {
@@ -99,7 +96,6 @@ const bump = (view: SavedView): SavedView => ({
 export function createSavedViewHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
-  const url = `${baseUrl}/me/views`
   /** Види, для яких сценарій conflict уже імітував зміну в іншій вкладці. */
   const changedElsewhere = new Set<string>()
 
@@ -111,7 +107,7 @@ export function createSavedViewHandlers({
   }
 
   return [
-    http.get(url, async ({ request }) => {
+    mockEndpoint(baseUrl, SAVED_VIEW_ENDPOINTS.list, async ({ request }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
       if (scenarioFor(MOCK_VIEWS_RESOURCE) === "empty")
@@ -133,10 +129,10 @@ export function createSavedViewHandlers({
       })
     }),
 
-    http.post(url, async ({ request }) => {
+    mockEndpoint(baseUrl, SAVED_VIEW_ENDPOINTS.create, async ({ request }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
-      const parsed = inputSchema.safeParse(await request.json())
+      const parsed = savedViewInputSchema.safeParse(await request.json())
       if (!parsed.success) return issuesByField(parsed.error)
       const views = read(userId)
       const view: SavedView = {
@@ -149,48 +145,52 @@ export function createSavedViewHandlers({
       return json(view, { status: 201 })
     }),
 
-    http.patch(`${url}/:id`, async ({ params, request }) => {
-      const userId = await guard()
-      if (typeof userId !== "string") return userId
-      let views = read(userId)
-      const stored = views.find((view) => view.id === params.id)
-      if (!stored) return notFound()
-      const { version, ...changes } = (await request.json()) as Record<
-        string,
-        unknown
-      >
-      // Один раз на вид, тож повторне збереження з новою версією проходить.
-      if (
-        scenarioFor(MOCK_VIEWS_RESOURCE) === "conflict" &&
-        !changedElsewhere.delete(stored.id)
-      ) {
-        changedElsewhere.add(stored.id)
-        views = upsertView(views, bump(stored))
-        write(userId, views)
-      }
-      const current = views.find((view) => view.id === stored.id) ?? stored
-      if (version !== current.version) {
-        return errorResponse(409, {
-          code: "conflict",
-          message: "View was changed elsewhere",
-          current,
+    mockEndpoint(
+      baseUrl,
+      SAVED_VIEW_ENDPOINTS.update,
+      async ({ params, request }) => {
+        const userId = await guard()
+        if (typeof userId !== "string") return userId
+        let views = read(userId)
+        const stored = views.find((view) => view.id === params.id)
+        if (!stored) return notFound()
+        const { version, ...changes } = (await request.json()) as Record<
+          string,
+          unknown
+        >
+        // Один раз на вид, тож повторне збереження з новою версією проходить.
+        if (
+          scenarioFor(MOCK_VIEWS_RESOURCE) === "conflict" &&
+          !changedElsewhere.delete(stored.id)
+        ) {
+          changedElsewhere.add(stored.id)
+          views = upsertView(views, bump(stored))
+          write(userId, views)
+        }
+        const current = views.find((view) => view.id === stored.id) ?? stored
+        if (version !== current.version) {
+          return errorResponse(409, {
+            code: "conflict",
+            message: "View was changed elsewhere",
+            current,
+          })
+        }
+        const parsed = savedViewSchema.safeParse({
+          ...current,
+          ...changes,
+          id: current.id,
+          resource: current.resource,
+          version: current.version + 1,
         })
-      }
-      const parsed = savedViewSchema.safeParse({
-        ...current,
-        ...changes,
-        id: current.id,
-        resource: current.resource,
-        version: current.version + 1,
-      })
-      if (!parsed.success) return issuesByField(parsed.error)
-      if (taken(views, parsed.data))
-        return validation({ name: DUPLICATE_VIEW_NAME })
-      write(userId, upsertView(views, parsed.data, bump))
-      return json(parsed.data)
-    }),
+        if (!parsed.success) return issuesByField(parsed.error)
+        if (taken(views, parsed.data))
+          return validation({ name: DUPLICATE_VIEW_NAME })
+        write(userId, upsertView(views, parsed.data, bump))
+        return json(parsed.data)
+      },
+    ),
 
-    http.delete(`${url}/:id`, async ({ params }) => {
+    mockEndpoint(baseUrl, SAVED_VIEW_ENDPOINTS.remove, async ({ params }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
       const views = read(userId)

@@ -10,15 +10,15 @@
  *   переживає перезавантаження сторінки. Видалений запис відкріплюється в усіх користувачів цього
  *   браузера.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 import type { z } from "zod"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
-  LIST_SETTINGS_PATH,
   listSettingsSchema,
   type ListSettings,
 } from "@/registry/lib/list-settings"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -28,7 +28,11 @@ import {
   noContent,
   unauthenticated,
 } from "@/registry/lib/mock-server"
-import { PIN_LIMIT, PIN_LIMIT_CODE, PIN_PATH } from "@/registry/lib/pins"
+import { PIN_LIMIT, PIN_LIMIT_CODE } from "@/registry/lib/pins"
+import {
+  LIST_SETTINGS_ENDPOINTS,
+  RESOURCE_ENDPOINTS,
+} from "@/registry/lib/resource-endpoints"
 
 /** Ресурс налаштувань списків для сценаріїв панелі розробника. */
 export const MOCK_LIST_SETTINGS_RESOURCE = "list-settings"
@@ -123,16 +127,19 @@ export function mockPinStore(resource: string) {
 export type MockPinStore = ReturnType<typeof mockPinStore>
 
 /**
- * `PUT`/`DELETE <url>/:id/pin`. `guard` — сценарій, сесія й право на читання в компанії запиту (як
+ * `PUT`/`DELETE /<ресурс>/:id/pin`. `guard` — сценарій, сесія й право на читання в компанії запиту (як
  * для списку); `exists` — чи бачить користувач запис у компанії запиту (інакше 404).
  */
 export function createPinHandlers({
-  url,
+  baseUrl,
+  resource,
   store,
   guard,
   exists,
 }: {
-  url: string
+  baseUrl: string
+  /** Сегмент шляху ресурсу: `invoices`. */
+  resource: string
   store: MockPinStore
   guard: (request: Request) => Promise<Response | null>
   exists: (id: string, request: Request) => boolean
@@ -153,11 +160,17 @@ export function createPinHandlers({
     return noContent()
   }
   return [
-    http.put(`${url}/:id/${PIN_PATH}`, ({ params, request }) =>
-      toggle(String(params.id), request, true),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.pin,
+      ({ params, request }) => toggle(String(params.id), request, true),
+      { resource },
     ),
-    http.delete(`${url}/:id/${PIN_PATH}`, ({ params, request }) =>
-      toggle(String(params.id), request, false),
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.unpin,
+      ({ params, request }) => toggle(String(params.id), request, false),
+      { resource },
     ),
   ]
 }
@@ -177,8 +190,6 @@ const fieldErrorsOf = (error: z.ZodError) =>
 export function createListSettingsHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
-  const url = `${baseUrl}/${LIST_SETTINGS_PATH}/:resource`
-
   /** Сценарій і сесія: відмова або id користувача. */
   async function guard(): Promise<Response | string> {
     const early = await applyScenario(scenarioFor(MOCK_LIST_SETTINGS_RESOURCE))
@@ -187,7 +198,7 @@ export function createListSettingsHandlers({
   }
 
   return [
-    http.get(url, async ({ params }) => {
+    mockEndpoint(baseUrl, LIST_SETTINGS_ENDPOINTS.one, async ({ params }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
       return json(
@@ -195,21 +206,25 @@ export function createListSettingsHandlers({
       )
     }),
 
-    http.patch(url, async ({ params, request }) => {
-      const userId = await guard()
-      if (typeof userId !== "string") return userId
-      const parsed = patchSchema.safeParse(await request.json())
-      if (!parsed.success)
-        return errorResponse(422, {
-          code: "validation",
-          message: "Validation failed",
-          fieldErrors: fieldErrorsOf(parsed.error),
-        })
-      const all = settingsStore.read(userId)
-      const resource = String(params.resource)
-      const next = { ...NO_SETTINGS, ...own(all, resource), ...parsed.data }
-      settingsStore.write(userId, { ...all, [resource]: next })
-      return json(next)
-    }),
+    mockEndpoint(
+      baseUrl,
+      LIST_SETTINGS_ENDPOINTS.save,
+      async ({ params, request }) => {
+        const userId = await guard()
+        if (typeof userId !== "string") return userId
+        const parsed = patchSchema.safeParse(await request.json())
+        if (!parsed.success)
+          return errorResponse(422, {
+            code: "validation",
+            message: "Validation failed",
+            fieldErrors: fieldErrorsOf(parsed.error),
+          })
+        const all = settingsStore.read(userId)
+        const resource = String(params.resource)
+        const next = { ...NO_SETTINGS, ...own(all, resource), ...parsed.data }
+        settingsStore.write(userId, { ...all, [resource]: next })
+        return json(next)
+      },
+    ),
   ]
 }

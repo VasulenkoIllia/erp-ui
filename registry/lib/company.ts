@@ -21,6 +21,7 @@ import { z } from "zod"
 
 import type { ApiClient } from "@/registry/lib/api"
 import { PALETTES } from "@/registry/lib/appearance-core"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 export const COMPANY_KINDS = ["legal", "fop"] as const
 export type CompanyKind = (typeof COMPANY_KINDS)[number]
@@ -39,6 +40,9 @@ export const branchSchema = z.object({
   phone: z.string().optional(),
 })
 export type Branch = z.infer<typeof branchSchema>
+
+/** Тіло `POST /company/branches`; `PATCH /company/branches/:id` бере будь-яку частину цих полів. */
+export const branchInputSchema = branchSchema.omit({ id: true })
 
 export const companyProfileSchema = z.object({
   id: z.string(),
@@ -75,14 +79,65 @@ export const companyProfileSchema = z.object({
 })
 export type CompanyProfile = z.infer<typeof companyProfileSchema>
 
-/** Що змінюється у формі (без id, зображень і філій). */
-export type CompanyUpdate = Partial<
-  Omit<CompanyProfile, "id" | "logoUrl" | "stampUrl" | "branches">
->
+/** Що змінюється у формі (без id, зображень і філій): тіло `PATCH /company`. */
+export const companyUpdateSchema = companyProfileSchema
+  .omit({ id: true, logoUrl: true, stampUrl: true, branches: true })
+  .partial()
+export type CompanyUpdate = z.infer<typeof companyUpdateSchema>
 
 export type CompanyImage = "logo" | "stamp"
 
 const imageSchema = z.object({ url: z.string() })
+
+const COMPANY_NORM = "ADR-0014"
+
+/** Адреси налаштувань компанії (перелік — ADR-0109). `:kind` — `logo` чи `stamp`. */
+export const COMPANY_ENDPOINTS = {
+  get: {
+    method: "GET",
+    path: "/company",
+    response: companyProfileSchema,
+    norm: COMPANY_NORM,
+  },
+  update: {
+    method: "PATCH",
+    path: "/company",
+    request: companyUpdateSchema,
+    response: companyProfileSchema,
+    norm: COMPANY_NORM,
+  },
+  uploadImage: {
+    method: "PUT",
+    path: "/company/:kind",
+    form: ["file"],
+    response: imageSchema,
+    norm: COMPANY_NORM,
+  },
+  removeImage: {
+    method: "DELETE",
+    path: "/company/:kind",
+    norm: COMPANY_NORM,
+  },
+  createBranch: {
+    method: "POST",
+    path: "/company/branches",
+    request: branchInputSchema,
+    response: branchSchema,
+    norm: COMPANY_NORM,
+  },
+  updateBranch: {
+    method: "PATCH",
+    path: "/company/branches/:id",
+    request: branchInputSchema.partial(),
+    response: branchSchema,
+    norm: COMPANY_NORM,
+  },
+  removeBranch: {
+    method: "DELETE",
+    path: "/company/branches/:id",
+    norm: COMPANY_NORM,
+  },
+} as const satisfies EndpointMap
 
 export interface CompanyApi {
   get: () => Promise<CompanyProfile>
@@ -99,28 +154,35 @@ export interface CompanyApi {
 
 export function createCompanyApi(client: ApiClient): CompanyApi {
   return {
-    get: () => client.get("/company", { schema: companyProfileSchema }),
+    get: () => callEndpoint(client, COMPANY_ENDPOINTS.get),
     update: (patch) =>
-      client.patch("/company", patch, { schema: companyProfileSchema }),
+      callEndpoint(client, COMPANY_ENDPOINTS.update, { body: patch }),
     async uploadImage(kind, image) {
       const form = new FormData()
       form.append("file", image, kind)
-      const { url } = await client.put(`/company/${kind}`, form, {
-        schema: imageSchema,
-      })
+      const { url } = await callEndpoint(
+        client,
+        COMPANY_ENDPOINTS.uploadImage,
+        { params: { kind }, body: form },
+      )
       return url
     },
     async removeImage(kind) {
-      await client.delete(`/company/${kind}`)
+      await callEndpoint(client, COMPANY_ENDPOINTS.removeImage, {
+        params: { kind },
+      })
     },
     createBranch: (input) =>
-      client.post("/company/branches", input, { schema: branchSchema }),
+      callEndpoint(client, COMPANY_ENDPOINTS.createBranch, { body: input }),
     updateBranch: (id, input) =>
-      client.patch(`/company/branches/${encodeURIComponent(id)}`, input, {
-        schema: branchSchema,
+      callEndpoint(client, COMPANY_ENDPOINTS.updateBranch, {
+        params: { id },
+        body: input,
       }),
     async removeBranch(id) {
-      await client.delete(`/company/branches/${encodeURIComponent(id)}`)
+      await callEndpoint(client, COMPANY_ENDPOINTS.removeBranch, {
+        params: { id },
+      })
     },
   }
 }

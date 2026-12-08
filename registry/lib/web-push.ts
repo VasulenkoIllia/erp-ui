@@ -31,15 +31,52 @@
 import { z } from "zod"
 
 import type { ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 const publicKeySchema = z.object({ publicKey: z.string().min(1) })
 
-/** Підписка пристрою, як її описує `PushSubscription.toJSON()`. */
-export interface DevicePushSubscription {
-  endpoint: string
-  expirationTime: number | null
-  keys: { p256dh: string; auth: string }
-}
+/** Підписка пристрою, як її описує `PushSubscription.toJSON()`: тіло `POST /me/push/subscriptions`. */
+export const devicePushSubscriptionSchema = z.object({
+  endpoint: z.string(),
+  expirationTime: z.number().nullable(),
+  keys: z.object({ p256dh: z.string(), auth: z.string() }),
+})
+export type DevicePushSubscription = z.infer<
+  typeof devicePushSubscriptionSchema
+>
+
+/** Адреса служби браузера в тілі: `remove` і `test`. */
+const pushEndpointSchema = z.object({ endpoint: z.string() })
+
+const PUSH_NORM = "ADR-0046"
+
+/** Адреси підписки пристрою на web push (перелік — ADR-0109). */
+export const PUSH_ENDPOINTS = {
+  publicKey: {
+    method: "GET",
+    path: "/me/push/public-key",
+    response: publicKeySchema,
+    norm: PUSH_NORM,
+  },
+  save: {
+    method: "POST",
+    path: "/me/push/subscriptions",
+    request: devicePushSubscriptionSchema,
+    norm: PUSH_NORM,
+  },
+  remove: {
+    method: "POST",
+    path: "/me/push/subscriptions/remove",
+    request: pushEndpointSchema,
+    norm: PUSH_NORM,
+  },
+  sendTest: {
+    method: "POST",
+    path: "/me/push/test",
+    request: pushEndpointSchema,
+    norm: PUSH_NORM,
+  },
+} as const satisfies EndpointMap
 
 export interface PushApi {
   publicKey: () => Promise<string>
@@ -51,19 +88,19 @@ export interface PushApi {
 export function createPushApi(client: ApiClient): PushApi {
   return {
     async publicKey() {
-      const { publicKey } = await client.get("/me/push/public-key", {
-        schema: publicKeySchema,
-      })
+      const { publicKey } = await callEndpoint(client, PUSH_ENDPOINTS.publicKey)
       return publicKey
     },
     async save(subscription) {
-      await client.post("/me/push/subscriptions", subscription)
+      await callEndpoint(client, PUSH_ENDPOINTS.save, { body: subscription })
     },
     async remove(endpoint) {
-      await client.post("/me/push/subscriptions/remove", { endpoint })
+      await callEndpoint(client, PUSH_ENDPOINTS.remove, { body: { endpoint } })
     },
     async sendTest(endpoint) {
-      await client.post("/me/push/test", { endpoint })
+      await callEndpoint(client, PUSH_ENDPOINTS.sendTest, {
+        body: { endpoint },
+      })
     },
   }
 }

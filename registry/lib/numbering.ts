@@ -22,8 +22,9 @@
  */
 import { z } from "zod"
 
-import { recordBaseSchema } from "@/registry/lib/api"
+import { listResultSchema, recordBaseSchema } from "@/registry/lib/api"
 import type { CalendarDate } from "@/registry/lib/dates"
+import type { EndpointMap } from "@/registry/lib/endpoints"
 
 export const NUMBERING_SERIES = "numbering-series"
 export const NUMBERING_COUNTERS = "numbering-counters"
@@ -190,15 +191,57 @@ export const validNumberingSeriesSchema = numberingSeriesSchema.superRefine(
 )
 
 /** Рядок `GET /numbering-counters`. */
-export interface NumberingCounter {
-  readonly id: string
+export const numberingCounterSchema = z.object({
+  id: z.string(),
   /** `id` серії. */
-  readonly series: string
-  readonly branchId: string | null
-  readonly year: number | null
+  series: z.string(),
+  branchId: z.string().nullable(),
+  year: z.number().int().nullable(),
   /** Останнє видане значення. */
-  readonly value: number
-}
+  value: z.number().int(),
+})
+export type NumberingCounter = Readonly<z.infer<typeof numberingCounterSchema>>
+
+/** Тіло `PATCH /numbering-series/:id`: змінені поля серії й версія запису, яку бачила людина. */
+export const numberingSeriesChangesSchema = numberingSeriesSchema
+  .pick({ template: true, resetYearly: true, perBranch: true })
+  .partial()
+  .extend({ version: z.number().int().min(1) })
+
+const SERIES = `/${NUMBERING_SERIES}`
+
+/**
+ * Адреси нумерації (перелік — ADR-0109). Екран ходить сюди загальними адресами ресурсу
+ * (`createDataProvider`, ресурси `numbering-series` і `numbering-counters`); записи називають схеми тіла й
+ * відповіді цих ресурсів. Створення й видалення серії сервер не приймає (405).
+ */
+export const NUMBERING_ENDPOINTS = {
+  series: {
+    method: "GET",
+    path: SERIES,
+    response: listResultSchema(numberingSeriesSchema),
+    norm: "ADR-0058",
+  },
+  seriesOne: {
+    method: "GET",
+    path: `${SERIES}/:id`,
+    response: numberingSeriesSchema,
+    norm: "ADR-0058",
+  },
+  updateSeries: {
+    method: "PATCH",
+    path: `${SERIES}/:id`,
+    request: numberingSeriesChangesSchema,
+    response: numberingSeriesSchema,
+    norm: "ADR-0058",
+  },
+  counters: {
+    method: "GET",
+    path: `/${NUMBERING_COUNTERS}`,
+    response: listResultSchema(numberingCounterSchema),
+    norm: "ADR-0058",
+  },
+} as const satisfies EndpointMap
 
 export interface CounterScope {
   readonly branchId: string | null

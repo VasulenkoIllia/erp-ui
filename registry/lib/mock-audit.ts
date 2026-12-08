@@ -11,10 +11,11 @@
  *   (`inMockScope`); право `audit:read` — у компанії запиту. Відмова «стелі» —
  *   `recordCeilingDenied`: невдала подія з дією, яку пробували.
  */
-import { http, HttpResponse, type HttpHandler } from "msw/http"
+import { HttpResponse, type HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
+  AUDIT_ENDPOINTS,
   auditToCsv,
   type AuditEvent,
   type AuditValue,
@@ -23,6 +24,7 @@ import {
   localizedText,
   type LocalizedText,
 } from "@/registry/lib/localized-text"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -304,7 +306,7 @@ export function createAuditHandlers({
   }
 
   return [
-    http.get(`${baseUrl}/audit-events/export`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUDIT_ENDPOINTS.export, async ({ request }) => {
       const access = await guard(request)
       if (access instanceof Response) return access
       const events =
@@ -319,7 +321,7 @@ export function createAuditHandlers({
       })
     }),
 
-    http.get(`${baseUrl}/audit-events`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUDIT_ENDPOINTS.events, async ({ request }) => {
       const access = await guard(request)
       if (access instanceof Response) return access
       if (scenarioFor("audit") === "empty") return json({ data: [], total: 0 })

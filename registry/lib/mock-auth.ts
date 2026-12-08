@@ -12,11 +12,17 @@
  * `lib/mock-sign-up`, профіль `/me` — `lib/mock-me`; тут — налаштування, маршрути входу й збирання
  * всіх обробників платформи. Старі імпорти з цього файлу працюють.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { SETUP_FACTORS, type SetupFactor } from "@/registry/lib/account"
 import { API_PREFIX } from "@/registry/lib/api"
-import type { AuthFactor, AuthMethods, Branding } from "@/registry/lib/auth"
+import {
+  AUTH_ENDPOINTS,
+  type AuthFactor,
+  type AuthMethods,
+  type Branding,
+} from "@/registry/lib/auth"
+import type { Endpoint } from "@/registry/lib/endpoints"
 import type { LocalizedText } from "@/registry/lib/localized-text"
 import {
   consumeBackupCode,
@@ -37,6 +43,7 @@ import {
   setMockInboxSeeds,
   type MockInboxItem,
 } from "@/registry/lib/mock-inbox"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createMeHandlers } from "@/registry/lib/mock-me"
 import { createRealtimeHandlers } from "@/registry/lib/mock-realtime"
 import { createSignInFlow } from "@/registry/lib/mock-sign-in-flow"
@@ -167,6 +174,13 @@ function base64UrlEncode(bytes: Uint8Array): string {
     .replace(/=+$/, "")
 }
 
+/** Заглушка провайдера SSO для демо: це не контракт, тож у переліку адрес (ADR-0109) її немає. */
+const SSO_MOCK_ENDPOINT = {
+  method: "POST",
+  path: "/auth/sso/mock",
+  norm: "ADR-0010",
+} as const satisfies Endpoint
+
 export function createPlatformHandlers({
   users,
   baseUrl = API_PREFIX,
@@ -260,13 +274,13 @@ export function createPlatformHandlers({
   } = flow
 
   return [
-    http.get(`${baseUrl}/auth/methods`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.methods, () => {
       const brand = brandingNow()
       const current = currentMethods()
       return json(brand ? { ...current, branding: brand } : current)
     }),
 
-    http.post(`${baseUrl}/auth/login`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.login, async ({ request }) => {
       const body = (await request.json()) as {
         email?: string
         password?: string
@@ -290,7 +304,7 @@ export function createPlatformHandlers({
       return afterFirstFactor(user, "password")
     }),
 
-    http.post(`${baseUrl}/auth/start`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.start, async ({ request }) => {
       const body = (await request.json()) as {
         method?: "email" | "sms"
         identifier?: string
@@ -316,7 +330,7 @@ export function createPlatformHandlers({
       )
     }),
 
-    http.post(`${baseUrl}/auth/challenge/send`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.challengeSend, async ({ request }) => {
       const { method } = (await request.json()) as { method?: AuthFactor }
       const session = getMockSession()
       const challenge = session?.challenge
@@ -353,54 +367,60 @@ export function createPlatformHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/auth/challenge/verify`, async ({ request }) => {
-      const body = (await request.json()) as {
-        method?: AuthFactor
-        code?: string
-        trustDevice?: boolean
-      }
-      const session = getMockSession()
-      const challenge = session?.challenge
-      if (session?.stage !== "challenge" || !challenge) return unauthenticated()
-      if (challenge.attempts >= MAX_ATTEMPTS) {
-        const blocked = mockUsersList().find((u) => u.id === session.userId)
-        if (blocked)
-          recordSignIn(blocked, {
-            result: "blocked",
-            method: body.method ?? challenge.method,
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.challengeVerify,
+      async ({ request }) => {
+        const body = (await request.json()) as {
+          method?: AuthFactor
+          code?: string
+          trustDevice?: boolean
+        }
+        const session = getMockSession()
+        const challenge = session?.challenge
+        if (session?.stage !== "challenge" || !challenge)
+          return unauthenticated()
+        if (challenge.attempts >= MAX_ATTEMPTS) {
+          const blocked = mockUsersList().find((u) => u.id === session.userId)
+          if (blocked)
+            recordSignIn(blocked, {
+              result: "blocked",
+              method: body.method ?? challenge.method,
+            })
+          writeMockSession(null)
+          return errorResponse(429, {
+            code: "rate_limited",
+            message: "Too many attempts",
           })
-        writeMockSession(null)
-        return errorResponse(429, {
-          code: "rate_limited",
-          message: "Too many attempts",
-        })
-      }
-      const user = mockUsersList().find((u) => u.id === session.userId)
-      const code = body.code?.replace(/\s|-/g, "") ?? ""
-      const method = body.method ?? challenge.method
-      let ok = false
-      if (user && challenge.methods.includes(method)) {
-        if (method === "totp") ok = code === user.totpCode
-        else if (method === "backup_code") ok = consumeBackupCode(user, code)
-        else if (method === "sms" || method === "email") ok = code === sentCode
-      }
-      if (!ok) {
-        writeMockSession({
-          ...session,
-          challenge: { ...challenge, attempts: challenge.attempts + 1 },
-        })
-        if (user) recordSignIn(user, { result: "failed", method })
-        return validation({ code: "invalid" })
-      }
-      return signedIn(
-        session.userId,
-        method,
-        body.trustDevice,
-        challenge.secondFactor,
-      )
-    }),
+        }
+        const user = mockUsersList().find((u) => u.id === session.userId)
+        const code = body.code?.replace(/\s|-/g, "") ?? ""
+        const method = body.method ?? challenge.method
+        let ok = false
+        if (user && challenge.methods.includes(method)) {
+          if (method === "totp") ok = code === user.totpCode
+          else if (method === "backup_code") ok = consumeBackupCode(user, code)
+          else if (method === "sms" || method === "email")
+            ok = code === sentCode
+        }
+        if (!ok) {
+          writeMockSession({
+            ...session,
+            challenge: { ...challenge, attempts: challenge.attempts + 1 },
+          })
+          if (user) recordSignIn(user, { result: "failed", method })
+          return validation({ code: "invalid" })
+        }
+        return signedIn(
+          session.userId,
+          method,
+          body.trustDevice,
+          challenge.secondFactor,
+        )
+      },
+    ),
 
-    http.post(`${baseUrl}/auth/link`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.link, async ({ request }) => {
       const { token: value } = (await request.json()) as { token?: string }
       const entry = value ? tokens.get(value) : undefined
       if (!value || entry?.kind !== "login" || entry.expires < Date.now())
@@ -412,7 +432,7 @@ export function createPlatformHandlers({
       return signedIn(entry.userId, "link")
     }),
 
-    http.post(`${baseUrl}/auth/passkey/options`, ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.passkeyOptions, ({ request }) => {
       const session = getMockSession()
       if (
         !currentMethods().passwordless.includes("passkey") &&
@@ -435,7 +455,7 @@ export function createPlatformHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/auth/passkey/verify`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.passkeyVerify, async ({ request }) => {
       const { credential, trustDevice } = (await request.json()) as {
         credential?: { response?: { userHandle?: string } }
         trustDevice?: boolean
@@ -456,7 +476,7 @@ export function createPlatformHandlers({
     }),
 
     /** Демо-провайдер SSO: справжній сервер робить це у своєму `/auth/sso/<id>/callback`. */
-    http.post(`${baseUrl}/auth/sso/mock`, async ({ request }) => {
+    mockEndpoint(baseUrl, SSO_MOCK_ENDPOINT, async ({ request }) => {
       const { userId, provider } = (await request.json()) as {
         userId?: string
         provider?: string
@@ -483,8 +503,9 @@ export function createPlatformHandlers({
 
     ...createMeHandlers({ baseUrl, flow, sentCode, defaultPreferences }),
 
-    http.post(
-      `${baseUrl}/auth/password/change-required`,
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.passwordChangeRequired,
       async ({ request }) => {
         const { password } = (await request.json()) as { password?: string }
         const session = getMockSession()
@@ -503,7 +524,7 @@ export function createPlatformHandlers({
     ),
 
     /** Обов'язковий другий крок налаштовано — завершити вхід (ADR-0012). */
-    http.post(`${baseUrl}/auth/factor-setup/complete`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.factorSetupComplete, () => {
       const session = getMockSession()
       const user = mockUsersList().find((u) => u.id === session?.userId)
       if (session?.stage !== "factor_setup" || !user) return unauthenticated()

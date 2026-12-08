@@ -27,6 +27,7 @@
     "check:copies": "node scripts/check-module-copies.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "adr-index": "node scripts/adr-index.mjs",
+    "api-docs": "pnpm --filter @erp-ui/demo exec vitest run src/kit/api-reference.test.ts -u",
     "consumer-smoke": "node scripts/consumer-smoke.mjs",
     "upgrade-smoke": "node scripts/upgrade-smoke.mjs",
     "workspace-smoke": "node scripts/workspace-smoke.mjs",

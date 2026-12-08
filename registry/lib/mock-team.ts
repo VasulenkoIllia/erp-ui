@@ -18,7 +18,7 @@
  * - Подія шини (`subscribeMockEvents`) `users.roles_changed` { id, roles } — щоб список
  *   користувачів проекту оновився; `users.joined` — у `lib/mock-invitation-store`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
@@ -46,6 +46,7 @@ import {
   withoutCompanyRole,
 } from "@/registry/lib/mock-company-roles"
 import { beyondCeiling } from "@/registry/lib/mock-account-state"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { warnOutsideMockCatalog } from "@/registry/lib/mock-catalog-check"
 import {
   acceptMockInvitation,
@@ -78,6 +79,7 @@ import {
   canGrant,
   isCatalogPermission,
   permissionsOfRoles,
+  ROLE_ENDPOINTS,
   type Role,
 } from "@/registry/lib/roles"
 
@@ -344,7 +346,7 @@ export function createTeamHandlers({
   return [
     /* -------------------------------- Ролі -------------------------------- */
 
-    http.get(`${baseUrl}/roles`, async ({ request }) => {
+    mockEndpoint(baseUrl, ROLE_ENDPOINTS.list, async ({ request }) => {
       const access = await rolesAccess(request, "read")
       if (access instanceof Response) return access
       const language = languageOf(request)
@@ -360,7 +362,7 @@ export function createTeamHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/roles`, async ({ request }) => {
+    mockEndpoint(baseUrl, ROLE_ENDPOINTS.create, async ({ request }) => {
       const access = await rolesAccess(request, "update")
       if (access instanceof Response) return access
       const { permissions, companyId } = access
@@ -404,202 +406,216 @@ export function createTeamHandlers({
       return json(publicRole(role, language, companyId), { status: 201 })
     }),
 
-    http.patch(`${baseUrl}/roles/:id`, async ({ params, request }) => {
-      const access = await rolesAccess(request, "update")
-      if (access instanceof Response) return access
-      const { permissions, companyId } = access
-      const language = languageOf(request)
-      // Роль іншої компанії — 404, як невідома (ADR-0033).
-      const current = mockCompanyRoles(companyId).find(
-        (r) => r.id === params.id,
-      )
-      if (!current) return notFound()
-      if (current.system)
-        return errorResponse(403, {
-          code: "forbidden",
-          message: "System roles are read-only",
+    mockEndpoint(
+      baseUrl,
+      ROLE_ENDPOINTS.update,
+      async ({ params, request }) => {
+        const access = await rolesAccess(request, "update")
+        if (access instanceof Response) return access
+        const { permissions, companyId } = access
+        const language = languageOf(request)
+        // Роль іншої компанії — 404, як невідома (ADR-0033).
+        const current = mockCompanyRoles(companyId).find(
+          (r) => r.id === params.id,
+        )
+        if (!current) return notFound()
+        if (current.system)
+          return errorResponse(403, {
+            code: "forbidden",
+            message: "System roles are read-only",
+          })
+        const body = (await request.json()) as {
+          name?: string
+          description?: string
+          permissions?: string[]
+        }
+        const attempted = {
+          action: "users.role_updated",
+          category: "users",
+          companyId,
+          target: {
+            type: "roles",
+            id: current.id,
+            name: localizedText(current.name, language) ?? current.id,
+          },
+        }
+        // Сильнішу роль не змінити зовсім: перейменувати її на «Переглядач» — те саме, що дати права.
+        if (!canGrant(permissions, current.permissions ?? []))
+          return beyondCeiling(attempted)
+        const fields = checkRole(body, language, companyId, current.id)
+        if (Object.keys(fields).length) return validation(fields)
+        if (
+          body.permissions &&
+          !canChangePermissions(
+            permissions,
+            current.permissions ?? [],
+            body.permissions,
+            catalog(language),
+          )
+        )
+          return beyondCeiling(attempted)
+        const conflict = conflictFor(companyId, current.id)
+        if (conflict) return conflict
+        // Нові права ролі одразу діють на всіх її людей: пароль ще раз, як під час призначення ролі
+        // (ADR-0040). Останньою перевіркою: кому відмовлять, пароль не просять.
+        if (
+          body.permissions &&
+          !sameItems(body.permissions, current.permissions)
+        ) {
+          const reauth = reauthRequired()
+          if (reauth) return reauth
+        }
+        const name = body.name?.trim()
+        const description = body.description?.trim()
+        const next: MockRole = {
+          ...current,
+          ...(name ? { name: { uk: name, en: name } } : {}),
+          ...(body.description !== undefined
+            ? description
+              ? { description: { uk: description, en: description } }
+              : { description: undefined }
+            : {}),
+          ...(body.permissions ? { permissions: body.permissions } : {}),
+        }
+        saveMockCompanyRoles(
+          withCompanyRole(readMockCompanyRoles(), companyId, next),
+        )
+        applyMockRoles()
+        recordAudit({
+          action: "users.role_updated",
+          category: "users",
+          companyId,
+          target: {
+            type: "roles",
+            id: next.id,
+            name: localizedText(next.name, language) ?? next.id,
+          },
+          changes: auditChanges(
+            {
+              name: localizedText(current.name, language),
+              permissions: current.permissions ?? [],
+            },
+            {
+              name: localizedText(next.name, language),
+              permissions: next.permissions ?? [],
+            },
+          ),
         })
-      const body = (await request.json()) as {
-        name?: string
-        description?: string
-        permissions?: string[]
-      }
-      const attempted = {
-        action: "users.role_updated",
-        category: "users",
-        companyId,
-        target: {
+        return json(publicRole(next, language, companyId))
+      },
+    ),
+
+    mockEndpoint(
+      baseUrl,
+      ROLE_ENDPOINTS.remove,
+      async ({ params, request }) => {
+        const access = await rolesAccess(request, "update")
+        if (access instanceof Response) return access
+        const { permissions, companyId } = access
+        const current = mockCompanyRoles(companyId).find(
+          (r) => r.id === params.id,
+        )
+        if (!current) return notFound()
+        if (current.system)
+          return errorResponse(403, {
+            code: "forbidden",
+            message: "System roles can't be deleted",
+          })
+        const target = {
           type: "roles",
           id: current.id,
-          name: localizedText(current.name, language) ?? current.id,
-        },
-      }
-      // Сильнішу роль не змінити зовсім: перейменувати її на «Переглядач» — те саме, що дати права.
-      if (!canGrant(permissions, current.permissions ?? []))
-        return beyondCeiling(attempted)
-      const fields = checkRole(body, language, companyId, current.id)
-      if (Object.keys(fields).length) return validation(fields)
-      if (
-        body.permissions &&
-        !canChangePermissions(
-          permissions,
-          current.permissions ?? [],
-          body.permissions,
-          catalog(language),
+          name: localizedText(current.name, languageOf(request)) ?? current.id,
+        }
+        if (!canGrant(permissions, current.permissions ?? []))
+          return beyondCeiling({
+            action: "users.role_deleted",
+            category: "users",
+            companyId,
+            target,
+          })
+        const conflict = conflictFor(companyId, current.id)
+        if (conflict) return conflict
+        if (companyRoleMembers(current.id, companyId).length)
+          return errorResponse(409, {
+            code: "conflict",
+            message: "The role is assigned to users",
+          })
+        saveMockCompanyRoles(
+          withoutCompanyRole(
+            readMockCompanyRoles(),
+            mockProjectRoles(),
+            companyId,
+            current.id,
+          ),
         )
-      )
-        return beyondCeiling(attempted)
-      const conflict = conflictFor(companyId, current.id)
-      if (conflict) return conflict
-      // Нові права ролі одразу діють на всіх її людей: пароль ще раз, як під час призначення ролі
-      // (ADR-0040). Останньою перевіркою: кому відмовлять, пароль не просять.
-      if (
-        body.permissions &&
-        !sameItems(body.permissions, current.permissions)
-      ) {
-        const reauth = reauthRequired()
-        if (reauth) return reauth
-      }
-      const name = body.name?.trim()
-      const description = body.description?.trim()
-      const next: MockRole = {
-        ...current,
-        ...(name ? { name: { uk: name, en: name } } : {}),
-        ...(body.description !== undefined
-          ? description
-            ? { description: { uk: description, en: description } }
-            : { description: undefined }
-          : {}),
-        ...(body.permissions ? { permissions: body.permissions } : {}),
-      }
-      saveMockCompanyRoles(
-        withCompanyRole(readMockCompanyRoles(), companyId, next),
-      )
-      applyMockRoles()
-      recordAudit({
-        action: "users.role_updated",
-        category: "users",
-        companyId,
-        target: {
-          type: "roles",
-          id: next.id,
-          name: localizedText(next.name, language) ?? next.id,
-        },
-        changes: auditChanges(
-          {
-            name: localizedText(current.name, language),
-            permissions: current.permissions ?? [],
-          },
-          {
-            name: localizedText(next.name, language),
-            permissions: next.permissions ?? [],
-          },
-        ),
-      })
-      return json(publicRole(next, language, companyId))
-    }),
-
-    http.delete(`${baseUrl}/roles/:id`, async ({ params, request }) => {
-      const access = await rolesAccess(request, "update")
-      if (access instanceof Response) return access
-      const { permissions, companyId } = access
-      const current = mockCompanyRoles(companyId).find(
-        (r) => r.id === params.id,
-      )
-      if (!current) return notFound()
-      if (current.system)
-        return errorResponse(403, {
-          code: "forbidden",
-          message: "System roles can't be deleted",
-        })
-      const target = {
-        type: "roles",
-        id: current.id,
-        name: localizedText(current.name, languageOf(request)) ?? current.id,
-      }
-      if (!canGrant(permissions, current.permissions ?? []))
-        return beyondCeiling({
+        recordAudit({
           action: "users.role_deleted",
           category: "users",
           companyId,
           target,
         })
-      const conflict = conflictFor(companyId, current.id)
-      if (conflict) return conflict
-      if (companyRoleMembers(current.id, companyId).length)
-        return errorResponse(409, {
-          code: "conflict",
-          message: "The role is assigned to users",
-        })
-      saveMockCompanyRoles(
-        withoutCompanyRole(
-          readMockCompanyRoles(),
-          mockProjectRoles(),
-          companyId,
-          current.id,
-        ),
-      )
-      recordAudit({
-        action: "users.role_deleted",
-        category: "users",
-        companyId,
-        target,
-      })
-      return noContent()
-    }),
+        return noContent()
+      },
+    ),
 
-    http.put(`${baseUrl}/users/:id/roles`, async ({ params, request }) => {
-      const access = allowedIn(request, "users", "update", "change")
-      if (access instanceof Response) return access
-      const { user, companyId, permissions } = access
-      const target = mockCompanyTarget(request, user, params.id)
-      if (target instanceof Response) return target
-      if (target.id === user.id) return validation({ userId: "invalid" })
-      const { roles: next } = (await request.json()) as { roles?: string[] }
-      if (!Array.isArray(next) || !next.length)
-        return validation({ roles: "required" })
-      // Лише ролі компанії запиту; роль іншої компанії — як невідома (ADR-0033).
-      const companyRoles = new Set(mockCompanyRoles(companyId).map((r) => r.id))
-      if (next.some((id) => !companyRoles.has(id)))
-        return validation({ roles: "invalid" })
-      // Ролі людини — свої в кожній її компанії: змінюються лише в компанії запиту.
-      const before = mockUserRolesIn(target, companyId).filter((id) =>
-        companyRoles.has(id),
-      )
-      // Ролі адміністратора платформи змінює лише інший адміністратор платформи (ADR-0036).
-      const isPlatformTarget =
-        target.isPlatformAdmin === true && user.isPlatformAdmin !== true
-      if (
-        isPlatformTarget ||
-        !canChangeRoles(permissions, before, next, mockRoleGrants(companyId))
-      )
-        return beyondCeiling({
+    mockEndpoint(
+      baseUrl,
+      ROLE_ENDPOINTS.setUserRoles,
+      async ({ params, request }) => {
+        const access = allowedIn(request, "users", "update", "change")
+        if (access instanceof Response) return access
+        const { user, companyId, permissions } = access
+        const target = mockCompanyTarget(request, user, params.id)
+        if (target instanceof Response) return target
+        if (target.id === user.id) return validation({ userId: "invalid" })
+        const { roles: next } = (await request.json()) as { roles?: string[] }
+        if (!Array.isArray(next) || !next.length)
+          return validation({ roles: "required" })
+        // Лише ролі компанії запиту; роль іншої компанії — як невідома (ADR-0033).
+        const companyRoles = new Set(
+          mockCompanyRoles(companyId).map((r) => r.id),
+        )
+        if (next.some((id) => !companyRoles.has(id)))
+          return validation({ roles: "invalid" })
+        // Ролі людини — свої в кожній її компанії: змінюються лише в компанії запиту.
+        const before = mockUserRolesIn(target, companyId).filter((id) =>
+          companyRoles.has(id),
+        )
+        // Ролі адміністратора платформи змінює лише інший адміністратор платформи (ADR-0036).
+        const isPlatformTarget =
+          target.isPlatformAdmin === true && user.isPlatformAdmin !== true
+        if (
+          isPlatformTarget ||
+          !canChangeRoles(permissions, before, next, mockRoleGrants(companyId))
+        )
+          return beyondCeiling({
+            action: "users.roles_changed",
+            category: "users",
+            companyId,
+            target: { type: "users", id: target.id, name: target.name },
+          })
+        const reauth = reauthRequired()
+        if (reauth) return reauth
+        const after = [...new Set(next)]
+        saveMockUserRoles(
+          withAssignedRoles(readMockUserRoles(), target, companyId, after),
+        )
+        applyMockRoles()
+        emitMockEvent(
+          "users.roles_changed",
+          { id: target.id, name: target.name, roles: after },
+          { companyId },
+        )
+        recordAudit({
           action: "users.roles_changed",
           category: "users",
           companyId,
           target: { type: "users", id: target.id, name: target.name },
+          changes: [{ field: "roles", from: before, to: after }],
         })
-      const reauth = reauthRequired()
-      if (reauth) return reauth
-      const after = [...new Set(next)]
-      saveMockUserRoles(
-        withAssignedRoles(readMockUserRoles(), target, companyId, after),
-      )
-      applyMockRoles()
-      emitMockEvent(
-        "users.roles_changed",
-        { id: target.id, name: target.name, roles: after },
-        { companyId },
-      )
-      recordAudit({
-        action: "users.roles_changed",
-        category: "users",
-        companyId,
-        target: { type: "users", id: target.id, name: target.name },
-        changes: [{ field: "roles", from: before, to: after }],
-      })
-      return noContent()
-    }),
+        return noContent()
+      },
+    ),
 
     ...createInvitationHandlers({
       baseUrl,

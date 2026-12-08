@@ -15,6 +15,7 @@
 import { z } from "zod"
 
 import type { ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 import { createPushApi, type PushApi } from "@/registry/lib/web-push"
 
 /** Ресурс сповіщень: подія каналу реального часу, сценарії моків. */
@@ -51,6 +52,36 @@ export type NotificationsPage = z.infer<typeof pageSchema>
 
 const countSchema = z.object({ count: z.number().int().min(0) })
 
+const NOTIFICATIONS_NORM = "ADR-0014"
+
+/** Адреси центру сповіщень (перелік — ADR-0109); підписка пристрою — `PUSH_ENDPOINTS`. */
+export const NOTIFICATION_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: "/notifications",
+    response: pageSchema,
+    norm: NOTIFICATIONS_NORM,
+  },
+  unreadCount: {
+    method: "GET",
+    path: "/notifications/unread-count",
+    response: countSchema,
+    norm: NOTIFICATIONS_NORM,
+  },
+  markRead: {
+    method: "PATCH",
+    path: "/notifications/:id",
+    request: z.object({ read: z.boolean() }),
+    response: notificationSchema,
+    norm: NOTIFICATIONS_NORM,
+  },
+  markAllRead: {
+    method: "POST",
+    path: "/notifications/read-all",
+    norm: NOTIFICATIONS_NORM,
+  },
+} as const satisfies EndpointMap
+
 export interface InboxApi {
   list: (
     status: "all" | "unread",
@@ -67,25 +98,24 @@ export interface InboxApi {
 export function createInboxApi(client: ApiClient): InboxApi {
   return {
     list: (status, page, perPage) =>
-      client.get("/notifications", {
+      callEndpoint(client, NOTIFICATION_ENDPOINTS.list, {
         query: { status, page: String(page), perPage: String(perPage) },
-        schema: pageSchema,
       }),
     async unreadCount() {
-      const { count } = await client.get("/notifications/unread-count", {
-        schema: countSchema,
-        background: true,
-      })
+      const { count } = await callEndpoint(
+        client,
+        NOTIFICATION_ENDPOINTS.unreadCount,
+        { background: true },
+      )
       return count
     },
     markRead: (id, read) =>
-      client.patch(
-        `/notifications/${encodeURIComponent(id)}`,
-        { read },
-        { schema: notificationSchema },
-      ),
+      callEndpoint(client, NOTIFICATION_ENDPOINTS.markRead, {
+        params: { id },
+        body: { read },
+      }),
     async markAllRead() {
-      await client.post("/notifications/read-all")
+      await callEndpoint(client, NOTIFICATION_ENDPOINTS.markAllRead)
     },
     push: createPushApi(client),
   }

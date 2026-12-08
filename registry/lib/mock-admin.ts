@@ -11,10 +11,11 @@
  * - Політика — одна на застосунок (A2c1): у застосунку з компаніями змінює лише платформний
  *   адміністратор (`*`), `GET` каже це полем `canUpdate`; без компаній — право `security:update`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { SETUP_FACTORS } from "@/registry/lib/account"
 import { API_PREFIX } from "@/registry/lib/api"
+import { AUTH_ENDPOINTS } from "@/registry/lib/auth"
 import {
   localizedText,
   type LocalizedText,
@@ -44,6 +45,7 @@ import {
   mockRolesAcross,
   mockUserRolesIn,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { pushMockNotification } from "@/registry/lib/mock-inbox"
 import {
   canRemoveMember,
@@ -73,6 +75,7 @@ import { canGrant } from "@/registry/lib/roles"
 import {
   ipAllowed,
   isValidCidr,
+  SECURITY_ENDPOINTS,
   securityPolicySchema,
   type RecoveryRequest,
   type SecurityPolicy,
@@ -345,7 +348,7 @@ export function createAdminHandlers({
   const readRequests = () => read<RecoveryRequest[]>(RECOVERY_KEY, [])
 
   return [
-    http.get(`${baseUrl}/security-policy`, ({ request }) => {
+    mockEndpoint(baseUrl, SECURITY_ENDPOINTS.policy, ({ request }) => {
       const actor = admin(request, "security", "read")
       if (actor instanceof Response) return actor
       const language = languageOf(request)
@@ -365,137 +368,154 @@ export function createAdminHandlers({
       })
     }),
 
-    http.put(`${baseUrl}/security-policy`, async ({ request }) => {
-      const actor = admin(request, "security", "update", "change")
-      if (actor instanceof Response) return actor
-      // Одна політика на застосунок: адміністратора компанії не просять пароль, щоб відмовити.
-      if (!canUpdatePolicy(actor))
-        return forbidden("Only a platform administrator changes the policy")
-      const reauth = reauthRequired()
-      if (reauth) return reauth
-      const parsed = securityPolicySchema.safeParse(await request.json())
-      if (!parsed.success)
-        return validation(
-          Object.fromEntries(
-            parsed.error.issues.map((issue) => [
-              issue.path.join("."),
-              issue.code === "too_small" &&
-              issue.path.join(".") === "allowedFactors"
-                ? "required"
-                : "invalid",
-            ]),
-          ),
-        )
-      const policy = parsed.data
-      const fields: Record<string, string> = {}
-      if (policy.twoFactor === "roles" && !policy.twoFactorRoles.length)
-        fields.twoFactorRoles = "required"
-      policy.ipAllowlist.forEach((cidr, index) => {
-        if (!isValidCidr(cidr))
-          fields[`ipAllowlist.${String(index)}`] = "invalid"
-      })
-      if (
-        !Object.keys(fields).length &&
-        !ipAllowed(CURRENT_IP, policy.ipAllowlist)
-      )
-        fields.ipAllowlist = "excludesCurrent"
-      if (Object.keys(fields).length) return validation(fields)
-      const before = getMockPolicy()
-      write(POLICY_KEY, policy)
-      setSessionMinutes(policy.sessionMinutes)
-      recordAudit({
-        action: "security.policy_updated",
-        category: "security",
-        changes: auditChanges(
-          flattenPolicy(before),
-          flattenPolicy(policy),
-          POLICY_LABELS,
-        ),
-      })
-      return json(policy)
-    }),
-
-    http.post(`${baseUrl}/auth/recovery-request`, async ({ request }) => {
-      const session = getMockSession()
-      const user = mockUsersList().find((u) => u.id === session?.userId)
-      // Лише на кроці коду після пароля: особу вже підтверджено першим фактором.
-      if (
-        session?.stage !== "challenge" ||
-        !session.challenge?.secondFactor ||
-        !user
-      )
-        return unauthenticated()
-      const { comment } = (await request.json()) as { comment?: string }
-      const entry: RecoveryRequest = {
-        id: `rec-${randomToken().slice(0, 8)}`,
-        userId: user.id,
-        userName: user.name,
-        email: user.email,
-        requestedAt: new Date().toISOString(),
-        ...(comment?.trim() ? { comment: comment.trim().slice(0, 500) } : {}),
-      }
-      write(RECOVERY_KEY, [
-        entry,
-        ...readRequests().filter((r) => r.userId !== user.id),
-      ])
-      sendMockMessage({ channel: "email", to: user.email, kind: "recovery" })
-      // Адміністраторам компаній цієї людини — у центр сповіщень (ADR-0014, ADR-0032).
-      for (const admin of mockUsersList().filter((u) =>
-        managesRecoveryOf(u, user),
-      ))
-        pushMockNotification(admin.id, {
-          type: "security.recovery_requested",
-          title: {
-            uk: `Запит на відновлення доступу: ${user.name}`,
-            en: `Access recovery request: ${user.name}`,
-          },
-          ...(entry.comment
-            ? { body: { uk: entry.comment, en: entry.comment } }
-            : {}),
-          severity: "warning",
-          actor: { name: user.name },
-          link: "/settings/users",
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.updatePolicy,
+      async ({ request }) => {
+        const actor = admin(request, "security", "update", "change")
+        if (actor instanceof Response) return actor
+        // Одна політика на застосунок: адміністратора компанії не просять пароль, щоб відмовити.
+        if (!canUpdatePolicy(actor))
+          return forbidden("Only a platform administrator changes the policy")
+        const reauth = reauthRequired()
+        if (reauth) return reauth
+        const parsed = securityPolicySchema.safeParse(await request.json())
+        if (!parsed.success)
+          return validation(
+            Object.fromEntries(
+              parsed.error.issues.map((issue) => [
+                issue.path.join("."),
+                issue.code === "too_small" &&
+                issue.path.join(".") === "allowedFactors"
+                  ? "required"
+                  : "invalid",
+              ]),
+            ),
+          )
+        const policy = parsed.data
+        const fields: Record<string, string> = {}
+        if (policy.twoFactor === "roles" && !policy.twoFactorRoles.length)
+          fields.twoFactorRoles = "required"
+        policy.ipAllowlist.forEach((cidr, index) => {
+          if (!isValidCidr(cidr))
+            fields[`ipAllowlist.${String(index)}`] = "invalid"
         })
-      recordAudit({
-        action: "auth.recovery_requested",
-        category: "auth",
-        accountId: user.id,
-        actor: { type: "user", id: user.id, name: user.name },
-        ...(entry.comment ? { reason: entry.comment } : {}),
-      })
-      return json({ status: "queued" }, { status: 202 })
-    }),
+        if (
+          !Object.keys(fields).length &&
+          !ipAllowed(CURRENT_IP, policy.ipAllowlist)
+        )
+          fields.ipAllowlist = "excludesCurrent"
+        if (Object.keys(fields).length) return validation(fields)
+        const before = getMockPolicy()
+        write(POLICY_KEY, policy)
+        setSessionMinutes(policy.sessionMinutes)
+        recordAudit({
+          action: "security.policy_updated",
+          category: "security",
+          changes: auditChanges(
+            flattenPolicy(before),
+            flattenPolicy(policy),
+            POLICY_LABELS,
+          ),
+        })
+        return json(policy)
+      },
+    ),
 
-    http.get(`${baseUrl}/recovery-requests`, ({ request }) => {
-      const actor = admin(request, "users", "update")
-      if (actor instanceof Response) return actor
-      const members = companyMembers(actor)
-      return json(
-        readRequests().filter((r) => members.some((u) => u.id === r.userId)),
-      )
-    }),
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.recoveryRequest,
+      async ({ request }) => {
+        const session = getMockSession()
+        const user = mockUsersList().find((u) => u.id === session?.userId)
+        // Лише на кроці коду після пароля: особу вже підтверджено першим фактором.
+        if (
+          session?.stage !== "challenge" ||
+          !session.challenge?.secondFactor ||
+          !user
+        )
+          return unauthenticated()
+        const { comment } = (await request.json()) as { comment?: string }
+        const entry: RecoveryRequest = {
+          id: `rec-${randomToken().slice(0, 8)}`,
+          userId: user.id,
+          userName: user.name,
+          email: user.email,
+          requestedAt: new Date().toISOString(),
+          ...(comment?.trim() ? { comment: comment.trim().slice(0, 500) } : {}),
+        }
+        write(RECOVERY_KEY, [
+          entry,
+          ...readRequests().filter((r) => r.userId !== user.id),
+        ])
+        sendMockMessage({ channel: "email", to: user.email, kind: "recovery" })
+        // Адміністраторам компаній цієї людини — у центр сповіщень (ADR-0014, ADR-0032).
+        for (const admin of mockUsersList().filter((u) =>
+          managesRecoveryOf(u, user),
+        ))
+          pushMockNotification(admin.id, {
+            type: "security.recovery_requested",
+            title: {
+              uk: `Запит на відновлення доступу: ${user.name}`,
+              en: `Access recovery request: ${user.name}`,
+            },
+            ...(entry.comment
+              ? { body: { uk: entry.comment, en: entry.comment } }
+              : {}),
+            severity: "warning",
+            actor: { name: user.name },
+            link: "/settings/users",
+          })
+        recordAudit({
+          action: "auth.recovery_requested",
+          category: "auth",
+          accountId: user.id,
+          actor: { type: "user", id: user.id, name: user.name },
+          ...(entry.comment ? { reason: entry.comment } : {}),
+        })
+        return json({ status: "queued" }, { status: 202 })
+      },
+    ),
 
-    http.delete(`${baseUrl}/recovery-requests/:id`, ({ params, request }) => {
-      const actor = admin(request, "users", "update")
-      if (actor instanceof Response) return actor
-      // Уже розібраний запит — 204, як і раніше (ідемпотентно); запит людини іншої компанії — 404.
-      // «Стелі» в компанії запиту немає: розібраний запит доступу не змінює (ADR-0034). Але запит
-      // один на всі компанії людини, тож чужа компанія не прибирає його в інших (ADR-0040).
-      const entry = readRequests().find((r) => r.id === params.id)
-      if (!entry) return noContent()
-      const target = mockCompanyTarget(request, actor.user, entry.userId)
-      if (target instanceof Response) return target
-      if (!mockManagesUserElsewhere(actor.user, target, actor.companyId))
-        return forbidden("The request also belongs to other companies")
-      write(
-        RECOVERY_KEY,
-        readRequests().filter((r) => r.id !== params.id),
-      )
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.recoveryRequests,
+      ({ request }) => {
+        const actor = admin(request, "users", "update")
+        if (actor instanceof Response) return actor
+        const members = companyMembers(actor)
+        return json(
+          readRequests().filter((r) => members.some((u) => u.id === r.userId)),
+        )
+      },
+    ),
 
-    http.post(
-      `${baseUrl}/users/:id/reset-factors`,
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.declineRecoveryRequest,
+      ({ params, request }) => {
+        const actor = admin(request, "users", "update")
+        if (actor instanceof Response) return actor
+        // Уже розібраний запит — 204, як і раніше (ідемпотентно); запит людини іншої компанії — 404.
+        // «Стелі» в компанії запиту немає: розібраний запит доступу не змінює (ADR-0034). Але запит
+        // один на всі компанії людини, тож чужа компанія не прибирає його в інших (ADR-0040).
+        const entry = readRequests().find((r) => r.id === params.id)
+        if (!entry) return noContent()
+        const target = mockCompanyTarget(request, actor.user, entry.userId)
+        if (target instanceof Response) return target
+        if (!mockManagesUserElsewhere(actor.user, target, actor.companyId))
+          return forbidden("The request also belongs to other companies")
+        write(
+          RECOVERY_KEY,
+          readRequests().filter((r) => r.id !== params.id),
+        )
+        return noContent()
+      },
+    ),
+
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.resetFactors,
       async ({ params, request }) => {
         const actor = admin(request, "users", "update", "change")
         if (actor instanceof Response) return actor
@@ -534,35 +554,39 @@ export function createAdminHandlers({
 
     /* ------------------------- Доступ користувача ------------------------- */
 
-    http.get(`${baseUrl}/users/:id/access`, ({ params, request }) => {
-      const actor = admin(request, "users", "update")
-      if (actor instanceof Response) return actor
-      const target = mockCompanyTarget(request, actor.user, params.id)
-      if (target instanceof Response) return target
-      const blocked = mockBlocked(target)
-      const language = languageOf(request)
-      return json({
-        userId: target.id,
-        status: blocked ? "blocked" : "active",
-        blocked,
-        // Ролі людини в компанії запиту: за ними клієнт показує «стелю» (ADR-0034).
-        roles: mockUserRolesIn(target, actor.companyId),
-        // Те саме правило, що й у дій: кнопки знають відмову до запиту (ADR-0040).
-        canManage:
-          target.id === actor.user.id || canManageTarget(actor, target),
-        // Застосунок без компаній — без поля: вилучати нема звідки, кнопки немає (ADR-0041).
-        ...(actor.companyId === null
-          ? {}
-          : { canRemove: canRemoveMember(actor, target) }),
-        ...mockAccessSummary(target),
-        sessions: mockUserSessions(target, language).map((session) => ({
-          ...session,
-          user: { id: target.id, name: target.name, email: target.email },
-        })),
-      })
-    }),
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.userAccess,
+      ({ params, request }) => {
+        const actor = admin(request, "users", "update")
+        if (actor instanceof Response) return actor
+        const target = mockCompanyTarget(request, actor.user, params.id)
+        if (target instanceof Response) return target
+        const blocked = mockBlocked(target)
+        const language = languageOf(request)
+        return json({
+          userId: target.id,
+          status: blocked ? "blocked" : "active",
+          blocked,
+          // Ролі людини в компанії запиту: за ними клієнт показує «стелю» (ADR-0034).
+          roles: mockUserRolesIn(target, actor.companyId),
+          // Те саме правило, що й у дій: кнопки знають відмову до запиту (ADR-0040).
+          canManage:
+            target.id === actor.user.id || canManageTarget(actor, target),
+          // Застосунок без компаній — без поля: вилучати нема звідки, кнопки немає (ADR-0041).
+          ...(actor.companyId === null
+            ? {}
+            : { canRemove: canRemoveMember(actor, target) }),
+          ...mockAccessSummary(target),
+          sessions: mockUserSessions(target, language).map((session) => ({
+            ...session,
+            user: { id: target.id, name: target.name, email: target.email },
+          })),
+        })
+      },
+    ),
 
-    http.get(`${baseUrl}/sessions`, ({ request }) => {
+    mockEndpoint(baseUrl, SECURITY_ENDPOINTS.sessions, ({ request }) => {
       const actor = admin(request, "users", "update")
       if (actor instanceof Response) return actor
       const params = new URL(request.url).searchParams
@@ -594,105 +618,121 @@ export function createAdminHandlers({
       })
     }),
 
-    http.delete(`${baseUrl}/sessions/:id`, ({ params, request }) => {
-      const actor = admin(request, "users", "update", "change")
-      if (actor instanceof Response) return actor
-      const sessionId = String(params.id)
-      if (sessionId === getMockSession()?.id)
-        return errorResponse(409, {
-          code: "conflict",
-          message: "This is your current session. Sign out instead",
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.endSession,
+      ({ params, request }) => {
+        const actor = admin(request, "users", "update", "change")
+        if (actor instanceof Response) return actor
+        const sessionId = String(params.id)
+        if (sessionId === getMockSession()?.id)
+          return errorResponse(409, {
+            code: "conflict",
+            message: "This is your current session. Sign out instead",
+          })
+        // Сесія людини іншої компанії — «не знайдено», як і сама людина; сильнішої — 403: людину
+        // видно в списку сесій компанії (ADR-0034).
+        const owner = companyMembers(actor).find((u) =>
+          hasMockUserSession(u, sessionId),
+        )
+        if (!owner) return notFound()
+        const attempted = { action: "users.session_ended", category: "users" }
+        const denied =
+          owner.id === actor.user.id
+            ? null
+            : withinCeiling(actor, owner, attempted)
+        if (denied) return denied
+        endMockUserSession(owner, sessionId)
+        recordAudit({
+          ...attempted,
+          accountId: owner.id,
+          target: asTarget(owner),
         })
-      // Сесія людини іншої компанії — «не знайдено», як і сама людина; сильнішої — 403: людину
-      // видно в списку сесій компанії (ADR-0034).
-      const owner = companyMembers(actor).find((u) =>
-        hasMockUserSession(u, sessionId),
-      )
-      if (!owner) return notFound()
-      const attempted = { action: "users.session_ended", category: "users" }
-      const denied =
-        owner.id === actor.user.id
-          ? null
-          : withinCeiling(actor, owner, attempted)
-      if (denied) return denied
-      endMockUserSession(owner, sessionId)
-      recordAudit({
-        ...attempted,
-        accountId: owner.id,
-        target: asTarget(owner),
-      })
-      return noContent()
-    }),
+        return noContent()
+      },
+    ),
 
-    http.post(`${baseUrl}/users/:id/sign-out`, ({ params, request }) => {
-      const actor = admin(request, "users", "update", "change")
-      if (actor instanceof Response) return actor
-      const attempted = { action: "users.signed_out", category: "users" }
-      const target = accessTarget(request, actor, params.id, {
-        self: true,
-        confirm: false,
-        attempted,
-      })
-      if (target instanceof Response) return target
-      endAllMockUserSessions(target)
-      recordAudit({
-        ...attempted,
-        accountId: target.id,
-        target: asTarget(target),
-      })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.signOutUser,
+      ({ params, request }) => {
+        const actor = admin(request, "users", "update", "change")
+        if (actor instanceof Response) return actor
+        const attempted = { action: "users.signed_out", category: "users" }
+        const target = accessTarget(request, actor, params.id, {
+          self: true,
+          confirm: false,
+          attempted,
+        })
+        if (target instanceof Response) return target
+        endAllMockUserSessions(target)
+        recordAudit({
+          ...attempted,
+          accountId: target.id,
+          target: asTarget(target),
+        })
+        return noContent()
+      },
+    ),
 
-    http.post(`${baseUrl}/users/:id/block`, async ({ params, request }) => {
-      const actor = admin(request, "users", "update", "change")
-      if (actor instanceof Response) return actor
-      const attempted = { action: "users.blocked", category: "users" }
-      const target = accessTarget(request, actor, params.id, {
-        self: false,
-        confirm: true,
-        attempted,
-      })
-      if (target instanceof Response) return target
-      const { reason } = (await request.json()) as { reason?: string }
-      if (!reason?.trim()) return validation({ reason: "required" })
-      setMockBlocked(target, { by: actor.user.name, reason: reason.trim() })
-      recordAudit({
-        ...attempted,
-        accountId: target.id,
-        target: asTarget(target),
-        reason: reason.trim(),
-      })
-      emitMockEvent(
-        "users.blocked",
-        { id: target.id, name: target.name },
-        { accountId: target.id },
-      )
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.blockUser,
+      async ({ params, request }) => {
+        const actor = admin(request, "users", "update", "change")
+        if (actor instanceof Response) return actor
+        const attempted = { action: "users.blocked", category: "users" }
+        const target = accessTarget(request, actor, params.id, {
+          self: false,
+          confirm: true,
+          attempted,
+        })
+        if (target instanceof Response) return target
+        const { reason } = (await request.json()) as { reason?: string }
+        if (!reason?.trim()) return validation({ reason: "required" })
+        setMockBlocked(target, { by: actor.user.name, reason: reason.trim() })
+        recordAudit({
+          ...attempted,
+          accountId: target.id,
+          target: asTarget(target),
+          reason: reason.trim(),
+        })
+        emitMockEvent(
+          "users.blocked",
+          { id: target.id, name: target.name },
+          { accountId: target.id },
+        )
+        return noContent()
+      },
+    ),
 
-    http.post(`${baseUrl}/users/:id/unblock`, ({ params, request }) => {
-      const actor = admin(request, "users", "update", "change")
-      if (actor instanceof Response) return actor
-      const attempted = { action: "users.unblocked", category: "users" }
-      const target = accessTarget(request, actor, params.id, {
-        self: true,
-        confirm: true,
-        attempted,
-      })
-      if (target instanceof Response) return target
-      setMockBlocked(target, null)
-      recordAudit({
-        ...attempted,
-        accountId: target.id,
-        target: asTarget(target),
-      })
-      emitMockEvent(
-        "users.unblocked",
-        { id: target.id, name: target.name },
-        { accountId: target.id },
-      )
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.unblockUser,
+      ({ params, request }) => {
+        const actor = admin(request, "users", "update", "change")
+        if (actor instanceof Response) return actor
+        const attempted = { action: "users.unblocked", category: "users" }
+        const target = accessTarget(request, actor, params.id, {
+          self: true,
+          confirm: true,
+          attempted,
+        })
+        if (target instanceof Response) return target
+        setMockBlocked(target, null)
+        recordAudit({
+          ...attempted,
+          accountId: target.id,
+          target: asTarget(target),
+        })
+        emitMockEvent(
+          "users.unblocked",
+          { id: target.id, name: target.name },
+          { accountId: target.id },
+        )
+        return noContent()
+      },
+    ),
 
     ...createMembershipHandlers({
       baseUrl,

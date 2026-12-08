@@ -11,7 +11,7 @@
  * - Обліковий документ (PF13): дата в закритому періоді — 422 `period_locked`, «Скасувати» в закритому
  *   періоді заборонено; сторно датується сьогодні чи першим відкритим днем.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 import type { z } from "zod"
 
 import { fromSearchParams } from "@/lib/api"
@@ -23,6 +23,8 @@ import {
   LIFECYCLE_LINK_FIELDS,
   withoutServerFields,
 } from "@/lib/mock-documents"
+import type { Endpoint } from "@/lib/endpoints"
+import { mockEndpoint, withoutBodyCheck } from "@/lib/mock-endpoint"
 import type { NumberingMocks } from "@/lib/mock-numbering"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
 import { scenarioFor } from "@/lib/mock-scenarios"
@@ -82,8 +84,11 @@ export interface MoneyDocumentMockKind {
   readonly transitions: readonly StatusTransition[]
   /** Статус нового документа: «Отримано» чи «Повернено». */
   readonly createdStatus: string
-  /** Підресурс рахунків форми: `open-invoices` чи `overpaid-invoices`. */
-  readonly targetsPath: string
+  /** Адреси з контракту: реєстрація документа й рахунки форми. */
+  readonly endpoints: {
+    readonly register: Endpoint
+    readonly targets: Endpoint
+  }
   readonly rule: AllocationRule
   /** Рядки рахунків форми у форматі контракту. */
   readonly targetRows: (
@@ -193,7 +198,6 @@ export function createMoneyDocumentMocks(
   }
   /** Повтори за ключем ідемпотентності: компанія й `requestId` → `id` документа. */
   const handled = new Map<string, string>()
-  const url = `${baseUrl}/${kind.resource}`
 
   /** Сценарій, сесія, компанія запиту й право `<ресурс>:<дія>`, або відповідь-відмова. */
   async function guard(request: Request, action: string) {
@@ -212,57 +216,70 @@ export function createMoneyDocumentMocks(
     return { user, companyId: access.companyId, rules }
   }
 
-  const register = http.post(url, async ({ request }) => {
-    // Після перевірок — жодного `await`: повтор із тим самим ключем бачить перший документ, а не створює другий.
-    const raw: unknown = await request.json().catch(() => undefined)
-    const access = await guard(request, "create")
-    if (access instanceof Response) return access
-    const { user, companyId, rules } = access
-    const requestId = requestIdOf(raw)
-    const onceKey = `${companyId ?? "-"}/${requestId ?? ""}`
-    const repeated = requestId
-      ? documents.db
-          .all()
-          .find((payment) => payment.id === handled.get(onceKey))
-      : undefined
-    if (repeated)
-      return json(withMockDeniedActions(rules, documents.db.card(repeated)))
-    const built = paymentFromRequest(raw, invoices.all(), companyId, kind.rule)
-    if ("fieldErrors" in built) return validation(built.fieldErrors)
-    const write = { user, companyId }
-    const refused = lock?.validateWrite(built.body, write)
-    if (refused) return validation(refused)
-    const { request: fields } = built
-    // Номер, статус, версію, зв'язки сторно й компанію веде сервер: з тіла запиту їх не беремо.
-    const body = {
-      ...withoutServerFields(built.body, SERVER_FIELDS),
-      date: fields.date,
-      number: series.assign(built.body, companyId),
-      status: kind.createdStatus,
-      docStatus: "submitted",
-      exchange: paymentExchange(
-        {
-          companyId,
-          currency: fields.currency,
-          date: fields.date,
-          amount: fields.amount,
-        },
-        rates,
-      ),
-    }
-    const inserted = documents.db.insert(body, companyId, user)
-    if ("fieldErrors" in inserted) return validation(inserted.fieldErrors)
-    handled.set(onceKey, inserted.record.id)
-    lock?.afterWrite(inserted.record, write)
-    settle(inserted.record)
-    return json(
-      withMockDeniedActions(rules, documents.db.card(inserted.record)),
-      { status: 201 },
-    )
-  })
+  const register = mockEndpoint(
+    baseUrl,
+    kind.endpoints.register,
+    async ({ request }) => {
+      // Після перевірок — жодного `await`: повтор із тим самим ключем бачить перший документ, а не створює другий.
+      const raw: unknown = await request.json().catch(() => undefined)
+      const access = await guard(request, "create")
+      if (access instanceof Response) return access
+      const { user, companyId, rules } = access
+      const requestId = requestIdOf(raw)
+      const onceKey = `${companyId ?? "-"}/${requestId ?? ""}`
+      const repeated = requestId
+        ? documents.db
+            .all()
+            .find((payment) => payment.id === handled.get(onceKey))
+        : undefined
+      // Повтор віддає перший документ, не читаючи решти тіла: зі схемою його не звіряємо.
+      if (repeated)
+        return withoutBodyCheck(
+          json(withMockDeniedActions(rules, documents.db.card(repeated))),
+        )
+      const built = paymentFromRequest(
+        raw,
+        invoices.all(),
+        companyId,
+        kind.rule,
+      )
+      if ("fieldErrors" in built) return validation(built.fieldErrors)
+      const write = { user, companyId }
+      const refused = lock?.validateWrite(built.body, write)
+      if (refused) return validation(refused)
+      const { request: fields } = built
+      // Номер, статус, версію, зв'язки сторно й компанію веде сервер: з тіла запиту їх не беремо.
+      const body = {
+        ...withoutServerFields(built.body, SERVER_FIELDS),
+        date: fields.date,
+        number: series.assign(built.body, companyId),
+        status: kind.createdStatus,
+        docStatus: "submitted",
+        exchange: paymentExchange(
+          {
+            companyId,
+            currency: fields.currency,
+            date: fields.date,
+            amount: fields.amount,
+          },
+          rates,
+        ),
+      }
+      const inserted = documents.db.insert(body, companyId, user)
+      if ("fieldErrors" in inserted) return validation(inserted.fieldErrors)
+      handled.set(onceKey, inserted.record.id)
+      lock?.afterWrite(inserted.record, write)
+      settle(inserted.record)
+      return json(
+        withMockDeniedActions(rules, documents.db.card(inserted.record)),
+        { status: 201 },
+      )
+    },
+  )
 
-  const targets = http.get(
-    `${url}/${kind.targetsPath}`,
+  const targets = mockEndpoint(
+    baseUrl,
+    kind.endpoints.targets,
     async ({ request }) => {
       const access = await guard(request, "create")
       if (access instanceof Response) return access

@@ -13,7 +13,7 @@
  *   облікового запису (`accountId`) зникла б із журналу цієї компанії.
  * - Сценарії ресурсу `users` (`lib/mock-scenarios`); `conflict` — перше вилучення кожної людини — 409.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { revokeMockCompanyTokens } from "@/registry/lib/mock-account"
 import {
@@ -29,6 +29,7 @@ import {
   saveMockUserRoles,
   withoutAssignedRoles,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor, subscribeScenarios } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -38,6 +39,7 @@ import {
   noContent,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { SECURITY_ENDPOINTS } from "@/registry/lib/security-policy"
 
 const USERS_RESOURCE = "users"
 const ATTEMPTED = { action: "users.removed_from_company", category: "users" }
@@ -99,8 +101,9 @@ export function createMembershipHandlers({
   }
 
   return [
-    http.post(
-      `${baseUrl}/users/:id/remove-from-company`,
+    mockEndpoint(
+      baseUrl,
+      SECURITY_ENDPOINTS.removeFromCompany,
       async ({ params, request }) => {
         const early = await applyScenario(scenarioFor(USERS_RESOURCE))
         if (early) return early

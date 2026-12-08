@@ -17,7 +17,7 @@
  *   зміна за винятком — у журнал (`afterWrite`, `afterTransition`). Позначки життєвого циклу документа
  *   важливіші: `deniedActions` додає лише дії, яких запис ще не забороняє.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import { hasPermission } from "@/registry/lib/auth"
@@ -25,6 +25,7 @@ import { todayIn, type CalendarDate } from "@/registry/lib/dates"
 import { validation } from "@/registry/lib/mock-account-state"
 import { recordAudit } from "@/registry/lib/mock-audit"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { fieldErrors } from "@/registry/lib/mock-records"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
@@ -48,6 +49,7 @@ import {
   isPeriodLocked,
   PERIOD_LOCK,
   PERIOD_LOCK_ALLOWED_ACTIONS,
+  PERIOD_LOCK_ENDPOINTS,
   PERIOD_LOCK_EXCEPTIONS,
   PERIOD_LOCK_ID,
   PERIOD_LOCKED,
@@ -255,17 +257,14 @@ export function createPeriodLockMocks({
     }
   }
 
-  const lockUrl = `${baseUrl}/${PERIOD_LOCK}/${PERIOD_LOCK_ID}`
-  const exceptionsUrl = `${baseUrl}/${PERIOD_LOCK_EXCEPTIONS}`
-
   const handlers: HttpHandler[] = [
-    http.get(lockUrl, async ({ request }) => {
+    mockEndpoint(baseUrl, PERIOD_LOCK_ENDPOINTS.one, async ({ request }) => {
       const scoped = await access(request, PERIOD_LOCK)
       if (scoped instanceof Response) return scoped
       return json(viewOf(lockOf(scoped.companyId), scoped.user, now()))
     }),
 
-    http.patch(lockUrl, async ({ request }) => {
+    mockEndpoint(baseUrl, PERIOD_LOCK_ENDPOINTS.update, async ({ request }) => {
       const scoped = await access(request, PERIOD_LOCK)
       if (scoped instanceof Response) return scoped
       if (!hasPermission(scoped.permissions, PERIOD_LOCK, "update"))
@@ -323,85 +322,101 @@ export function createPeriodLockMocks({
       return json(viewOf(lock, scoped.user, now()))
     }),
 
-    http.get(exceptionsUrl, async ({ request }) => {
-      const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
-      if (scoped instanceof Response) return scoped
-      if (!hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "read"))
-        return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:read`)
-      if (scenarioFor(PERIOD_LOCK_EXCEPTIONS) === "empty")
-        return json({ data: [], total: 0 })
-      const data = lockOf(scoped.companyId)
-        .exceptions.filter((exception) => isExceptionActive(exception, now()))
-        .sort((a, b) => a.until.localeCompare(b.until))
-      return json({ data, total: data.length })
-    }),
+    mockEndpoint(
+      baseUrl,
+      PERIOD_LOCK_ENDPOINTS.exceptions,
+      async ({ request }) => {
+        const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
+        if (scoped instanceof Response) return scoped
+        if (!hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "read"))
+          return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:read`)
+        if (scenarioFor(PERIOD_LOCK_EXCEPTIONS) === "empty")
+          return json({ data: [], total: 0 })
+        const data = lockOf(scoped.companyId)
+          .exceptions.filter((exception) => isExceptionActive(exception, now()))
+          .sort((a, b) => a.until.localeCompare(b.until))
+        return json({ data, total: data.length })
+      },
+    ),
 
-    http.post(exceptionsUrl, async ({ request }) => {
-      const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
-      if (scoped instanceof Response) return scoped
-      if (!hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "create"))
-        return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:create`)
-      const parsed = periodLockExceptionInputSchema.safeParse(
-        await request.json().catch(() => undefined),
-      )
-      if (!parsed.success) return validation(fieldErrors(parsed.error))
-      const { userId, until, reason } = parsed.data
-      const user = memberOf(userId, scoped.companyId)
-      const errors: Record<string, string> = {}
-      if (!user) errors.userId = "not_found"
-      else if (activeException(scoped.companyId, user.id))
-        errors.userId = "duplicate"
-      const untilIssue = exceptionUntilIssue(until, now())
-      if (untilIssue) errors.until = untilIssue
-      if (!user || Object.keys(errors).length) return validation(errors)
-      const exception: PeriodLockException = {
-        id: `ple-${randomToken(6)}`,
-        userId: user.id,
-        userName: user.name,
-        until: new Date(Date.parse(until)).toISOString(),
-        reason,
-        grantedBy: { id: scoped.user.id, name: scoped.user.name },
-        grantedAt: new Date(now()).toISOString(),
-      }
-      lockOf(scoped.companyId).exceptions.push(exception)
-      recordAudit({
-        action: "period_lock.exception_granted",
-        category: "company",
-        ...(scoped.companyId ? { companyId: scoped.companyId } : {}),
-        target: { type: "users", id: user.id, name: user.name },
-        reason,
-        details: { until: exception.until },
-      })
-      return json(exception, { status: 201 })
-    }),
-
-    http.delete(`${exceptionsUrl}/:id`, async ({ params, request }) => {
-      const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
-      if (scoped instanceof Response) return scoped
-      if (!hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "delete"))
-        return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:delete`)
-      const lock = lockOf(scoped.companyId)
-      const found = lock.exceptions.find(
-        (exception) =>
-          exception.id === params.id && isExceptionActive(exception, now()),
-      )
-      if (!found)
-        return errorResponse(404, {
-          code: "not_found",
-          message: `${PERIOD_LOCK_EXCEPTIONS}: not found`,
+    mockEndpoint(
+      baseUrl,
+      PERIOD_LOCK_ENDPOINTS.addException,
+      async ({ request }) => {
+        const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
+        if (scoped instanceof Response) return scoped
+        if (
+          !hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "create")
+        )
+          return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:create`)
+        const parsed = periodLockExceptionInputSchema.safeParse(
+          await request.json().catch(() => undefined),
+        )
+        if (!parsed.success) return validation(fieldErrors(parsed.error))
+        const { userId, until, reason } = parsed.data
+        const user = memberOf(userId, scoped.companyId)
+        const errors: Record<string, string> = {}
+        if (!user) errors.userId = "not_found"
+        else if (activeException(scoped.companyId, user.id))
+          errors.userId = "duplicate"
+        const untilIssue = exceptionUntilIssue(until, now())
+        if (untilIssue) errors.until = untilIssue
+        if (!user || Object.keys(errors).length) return validation(errors)
+        const exception: PeriodLockException = {
+          id: `ple-${randomToken(6)}`,
+          userId: user.id,
+          userName: user.name,
+          until: new Date(Date.parse(until)).toISOString(),
+          reason,
+          grantedBy: { id: scoped.user.id, name: scoped.user.name },
+          grantedAt: new Date(now()).toISOString(),
+        }
+        lockOf(scoped.companyId).exceptions.push(exception)
+        recordAudit({
+          action: "period_lock.exception_granted",
+          category: "company",
+          ...(scoped.companyId ? { companyId: scoped.companyId } : {}),
+          target: { type: "users", id: user.id, name: user.name },
+          reason,
+          details: { until: exception.until },
         })
-      lock.exceptions = lock.exceptions.filter(
-        (exception) => exception !== found,
-      )
-      recordAudit({
-        action: "period_lock.exception_revoked",
-        category: "company",
-        ...(scoped.companyId ? { companyId: scoped.companyId } : {}),
-        target: { type: "users", id: found.userId, name: found.userName },
-        reason: found.reason,
-      })
-      return noContent()
-    }),
+        return json(exception, { status: 201 })
+      },
+    ),
+
+    mockEndpoint(
+      baseUrl,
+      PERIOD_LOCK_ENDPOINTS.removeException,
+      async ({ params, request }) => {
+        const scoped = await access(request, PERIOD_LOCK_EXCEPTIONS)
+        if (scoped instanceof Response) return scoped
+        if (
+          !hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "delete")
+        )
+          return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:delete`)
+        const lock = lockOf(scoped.companyId)
+        const found = lock.exceptions.find(
+          (exception) =>
+            exception.id === params.id && isExceptionActive(exception, now()),
+        )
+        if (!found)
+          return errorResponse(404, {
+            code: "not_found",
+            message: `${PERIOD_LOCK_EXCEPTIONS}: not found`,
+          })
+        lock.exceptions = lock.exceptions.filter(
+          (exception) => exception !== found,
+        )
+        recordAudit({
+          action: "period_lock.exception_revoked",
+          category: "company",
+          ...(scoped.companyId ? { companyId: scoped.companyId } : {}),
+          target: { type: "users", id: found.userId, name: found.userName },
+          reason: found.reason,
+        })
+        return noContent()
+      },
+    ),
   ]
 
   return {

@@ -19,17 +19,17 @@
  * - Сховище читається один раз на джерело за запит (`db.all()`), видимість — за одним записом.
  * - Перевірки — як у контракті: сценарій ресурсу запиту, сесія, право `<ресурс>:read` (403), запис (404).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
   DOCUMENT_FLOW_LIMIT,
-  DOCUMENT_FLOW_PATH,
   documentFlowKey,
   type DocumentFlowLink,
   type DocumentFlowNode,
 } from "@/registry/lib/document-links"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   inMockCompany,
@@ -45,6 +45,7 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import type { MockRecord, MockResourceDb } from "@/registry/lib/mocks"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 
 /** Поля документа в потоці, коли людина може його відкрити. */
 export type MockDocumentFlowFields = Omit<
@@ -281,8 +282,9 @@ export function createDocumentFlowHandlers({
   baseUrl?: string
 }): HttpHandler[] {
   return sources.map((source) =>
-    http.get(
-      `${baseUrl}/${source.resource}/:id/${DOCUMENT_FLOW_PATH}`,
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.documentFlow,
       async ({ params, request }) => {
         const early = await applyScenario(scenarioFor(source.resource))
         if (early) return early
@@ -317,6 +319,7 @@ export function createDocumentFlowHandlers({
           }),
         )
       },
+      { resource: source.resource },
     ),
   )
 }

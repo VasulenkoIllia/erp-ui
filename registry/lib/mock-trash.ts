@@ -15,10 +15,11 @@
  * - Сценарії — ресурс `trash` (панель розробника): `error`, `offline`, `slow`, `forbidden` — на всіх адресах,
  *   `empty` — порожній кошик, `conflict` — відновлення відповідає 409.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX, fromSearchParams } from "@/registry/lib/api"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import type { MockRecord } from "@/registry/lib/mock-records"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
@@ -32,7 +33,7 @@ import {
 import { inMockCompany } from "@/registry/lib/mock-scope"
 import {
   RESTORE_CONFLICT,
-  TRASH_PATH,
+  TRASH_ENDPOINTS,
   type TrashEntry,
 } from "@/registry/lib/trash"
 
@@ -168,13 +169,13 @@ export function createTrashMocks({
     })
 
   const handlers: HttpHandler[] = [
-    http.get(`${baseUrl}${TRASH_PATH}/settings`, async ({ request }) => {
+    mockEndpoint(baseUrl, TRASH_ENDPOINTS.settings, async ({ request }) => {
       const access = await guard(request)
       if (access instanceof Response) return access
       return json({ retentionDays, resources: [...sources.keys()] })
     }),
 
-    http.get(`${baseUrl}${TRASH_PATH}`, async ({ request }) => {
+    mockEndpoint(baseUrl, TRASH_ENDPOINTS.list, async ({ request }) => {
       const access = await guard(request)
       if (access instanceof Response) return access
       const { user, companyId, permissions } = access
@@ -211,8 +212,9 @@ export function createTrashMocks({
       })
     }),
 
-    http.post(
-      `${baseUrl}${TRASH_PATH}/:resource/:id/restore`,
+    mockEndpoint(
+      baseUrl,
+      TRASH_ENDPOINTS.restore,
       async ({ request, params }) => {
         const access = await guard(request)
         if (access instanceof Response) return access

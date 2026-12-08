@@ -11,9 +11,10 @@
  *   адміністрування, сесії, довірені пристрої, профіль і токени API. Старі імпорти з цього файлу
  *   працюють.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import {
+  ACCOUNT_ENDPOINTS,
   API_TOKEN_EXPIRY_DAYS,
   SETUP_FACTORS,
   type ApiToken,
@@ -48,6 +49,7 @@ import {
   type MockSignInSeed,
   type MockTrustedDeviceSeed,
 } from "@/registry/lib/mock-account-state"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createFactorHandlers } from "@/registry/lib/mock-factors"
 import { createImpersonationHandlers } from "@/registry/lib/mock-impersonation"
 import {
@@ -310,13 +312,13 @@ export function createAccountHandlers({
       reauthRequired,
     }),
 
-    http.get(`${baseUrl}/me/sessions`, ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.sessions, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       return json(mockUserSessions(user, languageOf(request)))
     }),
 
-    http.delete(`${baseUrl}/me/sessions/:id`, ({ params }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.endSession, ({ params }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const forbidden = impersonationForbidden()
@@ -334,7 +336,7 @@ export function createAccountHandlers({
       return noContent()
     }),
 
-    http.delete(`${baseUrl}/me/sessions`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.endOtherSessions, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const forbidden = impersonationForbidden()
@@ -345,7 +347,7 @@ export function createAccountHandlers({
       return noContent()
     }),
 
-    http.get(`${baseUrl}/me/trusted-devices`, ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.trustedDevices, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const state = loadState(user)
@@ -372,7 +374,7 @@ export function createAccountHandlers({
       return json(list)
     }),
 
-    http.delete(`${baseUrl}/me/trusted-devices/:id`, ({ params }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.forgetDevice, ({ params }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const forbidden = impersonationForbidden()
@@ -389,7 +391,7 @@ export function createAccountHandlers({
       return noContent()
     }),
 
-    http.delete(`${baseUrl}/me/trusted-devices`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.forgetAllDevices, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const forbidden = impersonationForbidden()
@@ -401,7 +403,7 @@ export function createAccountHandlers({
       return noContent()
     }),
 
-    http.get(`${baseUrl}/me/sign-ins`, ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.signIns, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const url = new URL(request.url)
@@ -422,67 +424,76 @@ export function createAccountHandlers({
 
     /* ------------------------------- Профіль ------------------------------- */
 
-    http.patch(`${baseUrl}/me`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const body = (await request.json()) as Record<string, unknown>
-      const text = (key: string) =>
-        typeof body[key] === "string" ? body[key].trim() : undefined
-      const fields: Record<string, string> = {}
-      const name = text("name")
-      if (name !== undefined && !name) fields.name = "required"
-      for (const [key, max] of [
-        ["name", 100],
-        ["position", 100],
-        ["signature", 1000],
-      ] as const)
-        if ((text(key)?.length ?? 0) > max) fields[key] = "tooLong"
-      const phone = text("phone")
-      if (phone && phone.replace(/\D/g, "").length < 10)
-        fields.phone = "invalid"
-      const timezone = text("timezone")
-      if (timezone)
-        try {
-          new Intl.DateTimeFormat("en", { timeZone: timezone })
-        } catch {
-          fields.timezone = "invalid"
-        }
-      if (Object.keys(fields).length) return validation(fields)
-      update(user, (s) => {
-        for (const key of [
-          "name",
-          "position",
-          "phone",
-          "timezone",
-          "signature",
-        ] as const) {
-          const value = text(key)
-          if (value !== undefined) s.profile[key] = value
-        }
-      })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.updateProfile,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const body = (await request.json()) as Record<string, unknown>
+        const text = (key: string) =>
+          typeof body[key] === "string" ? body[key].trim() : undefined
+        const fields: Record<string, string> = {}
+        const name = text("name")
+        if (name !== undefined && !name) fields.name = "required"
+        for (const [key, max] of [
+          ["name", 100],
+          ["position", 100],
+          ["signature", 1000],
+        ] as const)
+          if ((text(key)?.length ?? 0) > max) fields[key] = "tooLong"
+        const phone = text("phone")
+        if (phone && phone.replace(/\D/g, "").length < 10)
+          fields.phone = "invalid"
+        const timezone = text("timezone")
+        if (timezone)
+          try {
+            new Intl.DateTimeFormat("en", { timeZone: timezone })
+          } catch {
+            fields.timezone = "invalid"
+          }
+        if (Object.keys(fields).length) return validation(fields)
+        update(user, (s) => {
+          for (const key of [
+            "name",
+            "position",
+            "phone",
+            "timezone",
+            "signature",
+          ] as const) {
+            const value = text(key)
+            if (value !== undefined) s.profile[key] = value
+          }
+        })
+        return noContent()
+      },
+    ),
 
-    http.put(`${baseUrl}/me/avatar`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const file = (await request.formData()).get("file")
-      // Не `instanceof Blob`: у тестах (jsdom) файл приходить з іншого «світу» JS.
-      if (!file || typeof file === "string")
-        return validation({ file: "required" })
-      if (!file.type.startsWith("image/")) return validation({ file: "type" })
-      if (file.size > AVATAR_MAX_BYTES) return validation({ file: "tooLarge" })
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      let binary = ""
-      for (const byte of bytes) binary += String.fromCharCode(byte)
-      const avatarUrl = `data:${file.type};base64,${btoa(binary)}`
-      update(user, (s) => {
-        s.profile.avatarUrl = avatarUrl
-      })
-      return json({ avatarUrl })
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.uploadAvatar,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const file = (await request.formData()).get("file")
+        // Не `instanceof Blob`: у тестах (jsdom) файл приходить з іншого «світу» JS.
+        if (!file || typeof file === "string")
+          return validation({ file: "required" })
+        if (!file.type.startsWith("image/")) return validation({ file: "type" })
+        if (file.size > AVATAR_MAX_BYTES)
+          return validation({ file: "tooLarge" })
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let binary = ""
+        for (const byte of bytes) binary += String.fromCharCode(byte)
+        const avatarUrl = `data:${file.type};base64,${btoa(binary)}`
+        update(user, (s) => {
+          s.profile.avatarUrl = avatarUrl
+        })
+        return json({ avatarUrl })
+      },
+    ),
 
-    http.delete(`${baseUrl}/me/avatar`, () => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.removeAvatar, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       update(user, (s) => {
@@ -493,7 +504,7 @@ export function createAccountHandlers({
 
     /* ------------------------------ Токени API ------------------------------ */
 
-    http.get(`${baseUrl}/me/api-tokens`, ({ request }) => {
+    mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.apiTokens, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const access = mockRequestPermissions(request, user)
@@ -506,90 +517,100 @@ export function createAccountHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/api-tokens`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      // Компанія — до пароля: не просити підтвердження, щоб потім відмовити (ADR-0036).
-      const access = mockRequestPermissions(request, user)
-      if (access instanceof Response) return access
-      const guard = guardChange()
-      if (guard instanceof Response) return guard
-      const body = (await request.json()) as {
-        name?: string
-        scopes?: string[]
-        expiresInDays?: number | null
-      }
-      const fields: Record<string, string> = {}
-      const name = body.name?.trim() ?? ""
-      if (!name) fields.name = "required"
-      else if (name.length > NAME_MAX) fields.name = "tooLong"
-      const allowed = new Set(
-        tokenScopes(access.permissions, "uk").map((scope) => scope.id),
-      )
-      const scopes = body.scopes ?? []
-      if (!scopes.length) fields.scopes = "required"
-      else if (scopes.some((scope) => !allowed.has(scope)))
-        fields.scopes = "invalid"
-      const days = body.expiresInDays ?? null
-      if (!(API_TOKEN_EXPIRY_DAYS as readonly (number | null)[]).includes(days))
-        fields.expiresInDays = "invalid"
-      if (Object.keys(fields).length) return validation(fields)
-      const secret = `erp_${randomToken()}${randomToken()}`
-      const item: MockApiToken = {
-        id: `tok-${randomToken().slice(0, 8)}`,
-        name,
-        prefix: `${secret.slice(0, 8)}…`,
-        scopes,
-        createdAt: new Date().toISOString(),
-        expiresAt:
-          days === null
-            ? null
-            : new Date(Date.now() + days * 86_400_000).toISOString(),
-        lastUsedAt: null,
-        secret,
-        companyId: access.companyId,
-      }
-      update(guard, (s) => {
-        s.apiTokens = [item, ...s.apiTokens]
-      })
-      recordAudit({
-        action: "integrations.api_token_created",
-        category: "integrations",
-        companyId: access.companyId,
-        actor: actorOf(guard),
-        target: { type: "api_tokens", id: item.id, name: item.name },
-        details: { scopes: scopes.join(", ") },
-      })
-      return json({ token: secret, item: publicToken(item) }, { status: 201 })
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.createApiToken,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        // Компанія — до пароля: не просити підтвердження, щоб потім відмовити (ADR-0036).
+        const access = mockRequestPermissions(request, user)
+        if (access instanceof Response) return access
+        const guard = guardChange()
+        if (guard instanceof Response) return guard
+        const body = (await request.json()) as {
+          name?: string
+          scopes?: string[]
+          expiresInDays?: number | null
+        }
+        const fields: Record<string, string> = {}
+        const name = body.name?.trim() ?? ""
+        if (!name) fields.name = "required"
+        else if (name.length > NAME_MAX) fields.name = "tooLong"
+        const allowed = new Set(
+          tokenScopes(access.permissions, "uk").map((scope) => scope.id),
+        )
+        const scopes = body.scopes ?? []
+        if (!scopes.length) fields.scopes = "required"
+        else if (scopes.some((scope) => !allowed.has(scope)))
+          fields.scopes = "invalid"
+        const days = body.expiresInDays ?? null
+        if (
+          !(API_TOKEN_EXPIRY_DAYS as readonly (number | null)[]).includes(days)
+        )
+          fields.expiresInDays = "invalid"
+        if (Object.keys(fields).length) return validation(fields)
+        const secret = `erp_${randomToken()}${randomToken()}`
+        const item: MockApiToken = {
+          id: `tok-${randomToken().slice(0, 8)}`,
+          name,
+          prefix: `${secret.slice(0, 8)}…`,
+          scopes,
+          createdAt: new Date().toISOString(),
+          expiresAt:
+            days === null
+              ? null
+              : new Date(Date.now() + days * 86_400_000).toISOString(),
+          lastUsedAt: null,
+          secret,
+          companyId: access.companyId,
+        }
+        update(guard, (s) => {
+          s.apiTokens = [item, ...s.apiTokens]
+        })
+        recordAudit({
+          action: "integrations.api_token_created",
+          category: "integrations",
+          companyId: access.companyId,
+          actor: actorOf(guard),
+          target: { type: "api_tokens", id: item.id, name: item.name },
+          details: { scopes: scopes.join(", ") },
+        })
+        return json({ token: secret, item: publicToken(item) }, { status: 201 })
+      },
+    ),
 
-    http.delete(`${baseUrl}/me/api-tokens/:id`, ({ params, request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const forbidden = impersonationForbidden()
-      if (forbidden) return forbidden
-      const access = mockRequestPermissions(request, user)
-      if (access instanceof Response) return access
-      const revoked = loadState(user)
-        .apiTokens.filter(tokenIn(user, access.companyId))
-        .find((t) => t.id === params.id)
-      if (!revoked) return notFound()
-      update(user, (s) => {
-        s.apiTokens = s.apiTokens.filter((t) => t.id !== params.id)
-      })
-      recordAudit({
-        action: "integrations.api_token_revoked",
-        category: "integrations",
-        companyId: access.companyId,
-        actor: actorOf(user),
-        target: {
-          type: "api_tokens",
-          id: String(params.id),
-          ...(revoked ? { name: revoked.name } : {}),
-        },
-      })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.revokeApiToken,
+      ({ params, request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const forbidden = impersonationForbidden()
+        if (forbidden) return forbidden
+        const access = mockRequestPermissions(request, user)
+        if (access instanceof Response) return access
+        const revoked = loadState(user)
+          .apiTokens.filter(tokenIn(user, access.companyId))
+          .find((t) => t.id === params.id)
+        if (!revoked) return notFound()
+        update(user, (s) => {
+          s.apiTokens = s.apiTokens.filter((t) => t.id !== params.id)
+        })
+        recordAudit({
+          action: "integrations.api_token_revoked",
+          category: "integrations",
+          companyId: access.companyId,
+          actor: actorOf(user),
+          target: {
+            type: "api_tokens",
+            id: String(params.id),
+            ...(revoked ? { name: revoked.name } : {}),
+          },
+        })
+        return noContent()
+      },
+    ),
 
     ...createImpersonationHandlers({ baseUrl, reauthRequired }),
   ]

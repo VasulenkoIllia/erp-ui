@@ -10,10 +10,7 @@
  * - Нове повернення — те саме з рахунками з переплатою, кожному не більше за переплату (`REFUND_RULE`).
  * - Потік документів: оплата й повернення — «на підставі» кожного свого рахунку (`paymentsFlowSource`).
  */
-import { z } from "zod"
-
-import { moneyAmountSchema } from "@/lib/api"
-import { isCalendarDate, type CalendarDate } from "@/lib/dates"
+import type { CalendarDate } from "@/lib/dates"
 import {
   documentFlowSource,
   documentLifecycleLinks,
@@ -25,16 +22,18 @@ import type { MockResourceDb } from "@/lib/mocks"
 
 import {
   PAYMENT_ISSUES,
-  PAYMENT_REFERENCE_MAX,
+  paymentRequestSchema,
   PAYMENTS,
   REFUND_ISSUES,
-  REQUEST_ID_MAX,
   REVERSAL_STATUS,
   type OpenInvoice,
   type OverpaidInvoice,
   type Payment,
   type PaymentAllocation,
+  type PaymentRequest,
 } from "./contract"
+
+export type { PaymentRequest }
 
 /** Рахунок для оплат: те, що моки K4 беруть із моків рахунків застосунку. */
 export interface PaymentInvoiceSource {
@@ -171,29 +170,9 @@ export const overpaidInvoicesOf = (
     overpaid: -invoice.debt,
   }))
 
-/** Тіло `POST /sales-payments`, як його перевіряє сервер; поля розширення йдуть далі до схеми запису. */
-const requestSchema = z.looseObject({
-  requestId: z.string().min(1).max(REQUEST_ID_MAX),
-  date: z.string().refine(isCalendarDate),
-  clientId: z.string().min(1),
-  currency: z.string().length(3),
-  method: z.string().min(1),
-  reference: z.string().trim().max(PAYMENT_REFERENCE_MAX).nullable().optional(),
-  amount: moneyAmountSchema.positive(),
-  allocations: z
-    .array(
-      z.object({
-        invoiceId: z.string().min(1),
-        amount: moneyAmountSchema.positive(),
-      }),
-    )
-    .min(1),
-})
-export type PaymentRequest = z.infer<typeof requestSchema>
-
 /** Ключ ідемпотентності з тіла запиту: для повтору до всіх інших перевірок. */
 export function requestIdOf(raw: unknown): string | undefined {
-  const parsed = requestSchema.shape.requestId.safeParse(
+  const parsed = paymentRequestSchema.shape.requestId.safeParse(
     typeof raw === "object" && raw !== null
       ? (raw as Record<string, unknown>).requestId
       : undefined,
@@ -267,7 +246,7 @@ export function paymentFromRequest(
 ):
   | { request: PaymentRequest; body: Record<string, unknown> }
   | { fieldErrors: Record<string, string> } {
-  const parsed = requestSchema.safeParse(raw)
+  const parsed = paymentRequestSchema.safeParse(raw)
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
   const request = parsed.data
   const built = allocate(request, invoices, companyId, rule)

@@ -13,7 +13,7 @@
  * - Серії немає, сіди з хибним шаблоном чи лічильник без серії — помилка налаштування моку, а не відповідь
  *   сервера.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import type { LocalizedText } from "@/registry/lib/localized-text"
@@ -23,6 +23,7 @@ import {
   type CalendarDate,
 } from "@/registry/lib/dates"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import { inMockCompany, mockGrantsRecords } from "@/registry/lib/mock-scope"
 import {
@@ -41,7 +42,7 @@ import type { MockDocumentNumbering } from "@/registry/lib/mock-transitions"
 import {
   counterScope,
   formatDocumentNumber,
-  NUMBERING_COUNTERS,
+  NUMBERING_ENDPOINTS,
   NUMBERING_SERIES,
   numberingTemplateIssue,
   validNumberingSeriesSchema,
@@ -49,6 +50,7 @@ import {
   type NumberingCounter,
   type NumberingSeries,
 } from "@/registry/lib/numbering"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 
 export interface MockNumberingSeriesSeed {
   readonly companyId: string | null
@@ -263,15 +265,15 @@ export function createNumberingMocks({
       ),
   })
 
-  const url = `${baseUrl}/${NUMBERING_SERIES}`
   const notAllowed = () =>
     errorResponse(405, {
       code: "method_not_allowed",
       message: "Numbering series are created by the server",
     })
 
-  const counterHandler = http.get(
-    `${baseUrl}/${NUMBERING_COUNTERS}`,
+  const counterHandler = mockEndpoint(
+    baseUrl,
+    NUMBERING_ENDPOINTS.counters,
     async ({ request }) => {
       const early = await applyScenario(scenarioFor(NUMBERING_SERIES))
       if (early) return early
@@ -301,8 +303,12 @@ export function createNumberingMocks({
   return {
     handlers: [
       counterHandler,
-      http.post(url, notAllowed),
-      http.delete(`${url}/:id`, notAllowed),
+      mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.create, notAllowed, {
+        resource: NUMBERING_SERIES,
+      }),
+      mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.remove, notAllowed, {
+        resource: NUMBERING_SERIES,
+      }),
       ...series.handlers,
     ],
     db: series.db,

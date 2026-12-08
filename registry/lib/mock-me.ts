@@ -5,9 +5,14 @@
  * `lib/mock-account`. Ролі й права в профілі — у компанії запиту (`X-Company-Id`, без нього —
  * активна компанія сесії, ADR-0034).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
-import { meSchema, type AuthFactor, type Me } from "@/registry/lib/auth"
+import {
+  AUTH_ENDPOINTS,
+  meSchema,
+  type AuthFactor,
+  type Me,
+} from "@/registry/lib/auth"
 import {
   mockFactorTypes,
   mockProfile,
@@ -18,6 +23,7 @@ import {
   mockRequestPermissions,
   mockUserRolesIn,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   currentMockUser,
   getMockSession,
@@ -35,7 +41,10 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import type { SignInFlow } from "@/registry/lib/mock-sign-in-flow"
-import type { Preferences } from "@/registry/lib/preferences"
+import {
+  PREFERENCES_ENDPOINTS,
+  type Preferences,
+} from "@/registry/lib/preferences"
 
 export interface MeMockOptions {
   baseUrl: string
@@ -93,7 +102,7 @@ export function createMeHandlers({
 }: MeMockOptions): HttpHandler[] {
   const { findUser, reauthRequired, weakPassword, reused, validation } = flow
   return [
-    http.post(`${baseUrl}/auth/session/extend`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.sessionExtend, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       return json({
@@ -103,7 +112,7 @@ export function createMeHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/auth/reauth`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.reauth, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       // Адміністратор не знає пароля користувача — і не повинен підтверджувати дії за нього.
@@ -133,7 +142,7 @@ export function createMeHandlers({
       return json({ grantedUntil: new Date(grantedUntil).toISOString() })
     }),
 
-    http.post(`${baseUrl}/me/email`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.changeEmail, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden() ?? reauthRequired()
@@ -159,7 +168,7 @@ export function createMeHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/email/verify`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.confirmEmail, async ({ request }) => {
       const user = currentMockUser()
       const session = getMockSession()
       if (!user || !session?.pendingEmail) return unauthenticated()
@@ -171,7 +180,7 @@ export function createMeHandlers({
       return noContent()
     }),
 
-    http.post(`${baseUrl}/me/export`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.exportData, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden()
@@ -185,7 +194,7 @@ export function createMeHandlers({
       return json({ status: "queued" }, { status: 202 })
     }),
 
-    http.delete(`${baseUrl}/me`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.deleteAccount, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden() ?? reauthRequired()
@@ -195,12 +204,12 @@ export function createMeHandlers({
       return noContent()
     }),
 
-    http.post(`${baseUrl}/auth/logout`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.logout, () => {
       writeMockSession(null)
       return noContent()
     }),
 
-    http.get(`${baseUrl}/me`, ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.me, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       // Як сервер (ADR-0002 §5): з компанією, до якої доступу немає, — відмова навіть у профілі;
@@ -211,26 +220,30 @@ export function createMeHandlers({
       return json(toMe(user, access))
     }),
 
-    http.post(`${baseUrl}/me/password`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const denied = impersonationForbidden()
-      if (denied) return denied
-      const body = (await request.json()) as {
-        currentPassword?: string
-        newPassword?: string
-      }
-      if (body.currentPassword !== user.password)
-        return validation({ currentPassword: "invalid" })
-      if (weakPassword(body.newPassword))
-        return validation({ newPassword: "weak" })
-      if (reused(user, body.newPassword))
-        return validation({ newPassword: "reused" })
-      passwordChanged(user, body.newPassword as string)
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.changePassword,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const denied = impersonationForbidden()
+        if (denied) return denied
+        const body = (await request.json()) as {
+          currentPassword?: string
+          newPassword?: string
+        }
+        if (body.currentPassword !== user.password)
+          return validation({ currentPassword: "invalid" })
+        if (weakPassword(body.newPassword))
+          return validation({ newPassword: "weak" })
+        if (reused(user, body.newPassword))
+          return validation({ newPassword: "reused" })
+        passwordChanged(user, body.newPassword as string)
+        return noContent()
+      },
+    ),
 
-    http.get(`${baseUrl}/me/preferences`, () => {
+    mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.get, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       try {
@@ -243,7 +256,7 @@ export function createMeHandlers({
       }
     }),
 
-    http.put(`${baseUrl}/me/preferences`, async ({ request }) => {
+    mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.save, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const prefs = (await request.json()) as Preferences

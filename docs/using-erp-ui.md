@@ -41,7 +41,7 @@ git add -A && git commit -m "erp-ui: кіт v1.7.1"
 - `cn` у `src/lib/utils.ts` і `useResolvedTheme` у `src/hooks/`;
 - мови й форматери: `src/lib/i18n.ts` (+ рядки кіта: база `i18n-uk-base.ts`, рядки функцій `i18n-uk-*.ts`, усі разом `i18n-uk.ts`, англійські `i18n-en.ts`) і `src/lib/format.ts`;
 - вподобання вигляду `src/lib/appearance.ts` + `src/hooks/use-appearance.ts` і словник іконок `src/lib/icons.tsx`;
-- скіл для Claude Code у `.claude/skills/erp-ui/` (ядро `SKILL.md` і довідки за темами в `references/`, ADR-0089), SPEC і каталог у `docs/erp-ui/`;
+- скіл для Claude Code у `.claude/skills/erp-ui/` (ядро `SKILL.md` і довідки за темами в `references/`, ADR-0089), SPEC, каталог і довідник API у `docs/erp-ui/`;
 - команду кіта `scripts/erp-ui-kit.mjs` (+ `erp-ui-kit-lib.mjs`, `erp-ui-kit-deps.mjs`, `erp-ui-kit-manifest.mjs`, `erp-ui-kit-changelog.mjs`): оновлення й перевірка файлів кіта (розділ 8, ADR-0029, ADR-0078);
 - перевірку `scripts/erp-ui-check-tokens.mjs [теки…]` (без аргументів — найближча тека `src` над файлом `tailwind.css` з `components.json`, без неї тека самого файла, без `components.json` — `src`; Next.js без `src` називає теки аргументами; стилі поза проектом, як `../../packages/ui/…` у монорепо, — помилка, тоді теки коду — аргументами; ADR-0096): сирі кольори, стандартна палітра Tailwind, довільні розміри в класах і рух поза токенами у файлах `.ts`, `.tsx`, `.js`, `.jsx`, `.css`; згенеровані палітри `…/styles/erp-ui/themes.css` пропускає, виняток для рядка — коментар `erp-ui: allow-raw-value — <причина>`; тека, якої немає, чи тека без таких файлів — помилка (ADR-0089).
 
@@ -1722,6 +1722,73 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
   рахунки з переплатою — `GET /sales-refunds/overpaid-invoices?clientId=`, у картці рахунку — `refundedTotal`. Повний контракт —
   `README.md` модуля.
 
+### Перелік адрес і довідник API (ADR-0109)
+
+Кожна адреса кіта описана записом даними: метод, шлях, zod-схема тіла, zod-схема відповіді й ADR. Клієнти й моки кіта беруть адресу із запису, тож вони не розходяться, а бекенд проекту має один перелік замість читання моків.
+
+- **Довідник.** `docs/erp-ui/API.md` ставиться й оновлюється разом із кітом. У ньому таблиця на кожну групу адрес (вхід, кабінет, компанія, ролі, журнал, вебхуки, записи ресурсу, стрічка, кошик, закриті періоди, нумерація), далі ресурси модулів із діями прав і свої адреси модулів. Стовпці показують поля верхнього рівня з типами; довжини, формати й залежності між полями — у zod-схемах поруч із картою адрес. Загальні правила (список, помилки, версія запису, компанія, сесія) — `docs/erp-ui/SPEC.md`, §17.
+- **Сервер на TypeScript** бере записи напряму: усі карти кіта — `API_ENDPOINTS` з `@/lib/api-endpoints`, карта модуля — з його `contract.ts` (`PAYMENT_ENDPOINTS` модуля K4). Тіло розбирає схема `request`, шлях для маршрутизатора дає `endpointRoute`:
+
+  ```ts
+  // apps/server/src/webhooks.ts: та сама адреса й та сама схема тіла, що в інтерфейсі й моках
+  import { API_PREFIX } from "@/lib/api"
+  import { endpointRoute } from "@/lib/endpoints"
+  import { WEBHOOK_ENDPOINTS } from "@/lib/webhooks"
+
+  const { create } = WEBHOOK_ENDPOINTS
+  app.post(`${API_PREFIX}${endpointRoute(create)}`, (request, reply) => {
+    const body = create.request.safeParse(request.body)
+    if (!body.success) return reply.code(422).send(validationError(body.error))
+    return reply.code(201).send(createWebhook(body.data))
+  })
+  ```
+- **Своя адреса проекту** описується так само, і тоді тіло запиту перевіряє компілятор, а мок звіряє його зі схемою:
+
+  ```ts
+  // src/data/reports-api.ts
+  import { z } from "zod"
+
+  import type { ApiClient } from "@/lib/api"
+  import { callEndpoint, type EndpointMap } from "@/lib/endpoints"
+  import { jobStartedSchema } from "@/lib/jobs"
+
+  export const reportRunSchema = z.object({ from: z.string(), to: z.string() })
+
+  export const REPORT_ENDPOINTS = {
+    run: {
+      method: "POST",
+      path: "/reports/:id/run",
+      request: reportRunSchema,
+      response: jobStartedSchema,
+      norm: "docs/api/reports.md",
+    },
+  } as const satisfies EndpointMap
+
+  export const runReport = (
+    client: ApiClient,
+    id: string,
+    body: z.input<typeof reportRunSchema>,
+  ) => callEndpoint(client, REPORT_ENDPOINTS.run, { params: { id }, body })
+  ```
+
+  ```ts
+  // src/mocks/reports.ts
+  import { API_PREFIX } from "@/lib/api"
+  import { mockEndpoint } from "@/lib/mock-endpoint"
+  import { json } from "@/lib/mock-server"
+
+  import { REPORT_ENDPOINTS } from "../data/reports-api"
+
+  export const reportHandlers = [
+    mockEndpoint(API_PREFIX, REPORT_ENDPOINTS.run, ({ params }) =>
+      json({ jobId: `report-${String(params.id)}` }, { status: 202 }),
+    ),
+  ]
+  ```
+
+  `norm` — рядок: ADR кіта чи документ проекту, де адресу описано. У `callEndpoint` параметри шляху й тіло обов'язкові за записом: пропущений `id` — помилка компіляції. Мок приймає рішення сам, як і раніше; тіло, яке він прийняв, `mockEndpoint` звіряє зі схемою `request` в обидва боки: тіло має пройти схему, а схема `z.object` — назвати кожне поле, що прийшло (для полів розширення беріть `z.looseObject`). У тестах розбіжність дає 500 з назвою адреси й полів, у розробці — помилку в консолі; у збірці перевірки немає. Відповідь, яку мок дає, не читаючи тіла (повтор за ключем ідемпотентності), загорніть у `withoutBodyCheck`. Писати так не обов'язково: `client.get(…)` і `http.get(…)` у коді проекту працюють, як і працювали.
+- **Поле фільтра** не називайте `page`, `perPage`, `sort` чи `sumOf`: це параметри списку (ADR-0002), і сервер прочитає таке поле як сторінку чи сортування. У розробці `createDataProvider` раз підкаже про це в консолі.
+
 ### Наявний бекенд через адаптер (ADR-0021)
 
 Бекенд за контрактом кіта (ADR-0002, ADR-0003) адаптера не потребує: `createApiClient({ baseUrl })` і провайдери кіта. Адаптер — для наявного бекенду з іншим API, який ми не змінюємо. Приклад — адаптер тестового проекту (крок 1.6).
@@ -1752,6 +1819,7 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
 
 Бекенд проекту на TypeScript бере ті самі zod-схеми й функції правил, що й інтерфейс і моки: підсумки документа, нумерацію, межу прав ролей, закритий період, рознесення оплати. Тоді після оновлення кіта сервер рахує так само, як екрани, без ручних копій.
 
+- **Адреси й тіла запитів** — із переліку адрес кіта: розділ «Перелік адрес і довідник API» вище.
 - **Що брати.** Файли чистого шару контрактів: `contract.ts` і `resources.ts` модулів, правила модулів і утиліти з розділу «Чистий шар контрактів» каталогу (`docs/erp-ui/CATALOG.md`). Вони імпортують лише `zod` і одне одного, зокрема типами: серверу не потрібні React, i18next чи ra-core. Решта файлів кіта (компоненти, хуки, `lib/format`, `lib/statuses`) — для інтерфейсу.
 - **Де лежать.** Бекенд у тому самому репозиторії, що й інтерфейс, бере їх із теки інтерфейсу (`apps/admin/src/modules/…`, `apps/admin/src/lib/…`; адмінка — окремим пакетом, розділ 1, «Адмінка в монорепо з сервером»): оновлює їх та сама команда кіта, typecheck сервера з цими шляхами перевіряє CI кіта. Окремого елемента реєстру для серверного пакета поки немає.
 - **Шляхи й запуск.** Файли шару імпортують одне одного як `@/lib/…`, модуль — ще `./resources`, без розширення файла. У `tsconfig.json` бекенду (`apps/server`) — `"moduleResolution": "bundler"`, `"paths": { "@/lib/*": ["../admin/src/lib/*"], "@/modules/*": ["../admin/src/modules/*"] }` і `"DOM"` у `lib`: кілька файлів шару називають типи браузера (`Window` і `MessageEvent` у `lib/session`, ключі доступу в `lib/passkey`), хоч на сервері їх не викликають. Запуск і збірка — інструментом, що розуміє `paths` і імпорт без розширення (tsx, esbuild, збирач бекенду); вбудоване в Node зняття типів і `NodeNext` цього не вміють. `zod` — та сама мажорна версія, що в інтерфейсі. Під час імпорту Node 26 друкує `ExperimentalWarning` про `localStorage` (`lib/company-scope` читає збережену компанію): це попередження, не помилка.

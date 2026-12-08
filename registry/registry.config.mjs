@@ -558,6 +558,46 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§17"],
   },
+  "lib/endpoints": {
+    title: "Перелік адрес API",
+    description:
+      "Запис адреси даними (ADR-0109): метод, шлях, схема тіла, схема відповіді, ADR. callEndpoint викликає клієнт за записом і виводить тип тіла зі схеми; endpointPath і endpointRoute будують шлях.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/resource-endpoints": {
+    title: "Адреси ресурсу",
+    description:
+      "Загальні адреси будь-якого ресурсу (ADR-0109): список, запис, створення, зміна, видалення, пачка, імпорт, закріплення, замок редагування, перехід статусу, потік документів; задачі й налаштування списку.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/api-endpoints": {
+    title: "Зведений перелік адрес",
+    description:
+      "API_ENDPOINTS: усі карти адрес кіта одним об'єктом (ADR-0109) для довідника docs/erp-ui/API.md і сервера на TypeScript; застосунок його не імпортує.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/mock-endpoint": {
+    title: "Обробник мока за записом адреси",
+    description:
+      "mockEndpoint: обробник MSW з методом і шляхом запису переліку (ADR-0109); у тестах і розробці звіряє прийняте тіло зі схемою запису.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/dev-build": {
+    title: "Режим розробки",
+    description:
+      "isDevBuild, isTestRun і devWarnOnce: підказки розробникові в консолі раз на причину; у продакшн-збірці гілка випадає.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
   "lib/query-client": {
     title: "QueryClient застосунку",
     description:
@@ -578,6 +618,14 @@ export const CODE_ITEMS = {
     title: "Вхід і права",
     description:
       "createAuthProvider (ADR-0003): httpOnly cookie + 2FA (TOTP), /me з ролями, правами й компаніями, hasPermission із діями ra-core.",
+    status: "beta",
+    demo: "data",
+    spec: ["PF01", "A2"],
+  },
+  "lib/auth-core": {
+    title: "Схеми й адреси входу",
+    description:
+      "Схеми способів входу, кроків, сесії й тіл запитів входу та AUTH_ENDPOINTS без клієнта й ra-core (ADR-0093, ADR-0109): lib/auth реекспортує.",
     status: "beta",
     demo: "data",
     spec: ["PF01", "A2"],
@@ -626,6 +674,14 @@ export const CODE_ITEMS = {
     title: "Вподобання на сервері",
     description:
       "syncPreferences: після входу застосовує вподобання з /me/preferences і зберігає кожну зміну (PF11).",
+    status: "beta",
+    demo: "data",
+    spec: ["PF11", "§6.2"],
+  },
+  "lib/preferences-core": {
+    title: "Схема вподобань",
+    description:
+      "preferencesSchema і PREFERENCES_ENDPOINTS без сховища й i18next (ADR-0093, ADR-0109): lib/preferences реекспортує.",
     status: "beta",
     demo: "data",
     spec: ["PF11", "§6.2"],
@@ -4107,6 +4163,8 @@ const CLAUDE_FILES = [
   },
   { path: "docs/SPEC.md", target: "~/docs/erp-ui/SPEC.md" },
   { path: "docs/CATALOG.md", target: "~/docs/erp-ui/CATALOG.md" },
+  // У `registry/`, а не в `docs/`: команда кіта старших версій бере з локальної копії лише свій перелік шляхів.
+  { path: "registry/docs/API.md", target: "~/docs/erp-ui/API.md" },
 ]
 
 /** Команда кіта в проекті (ADR-0029): оновлення однією командою й перевірка файлів кіта. */
@@ -4499,8 +4557,10 @@ export const CONTRACT_LAYER = {
     "account",
     "amount-in-words",
     "api",
+    "api-endpoints",
     "appearance-core",
     "audit",
+    "auth-core",
     "auth-factors",
     "company",
     "company-scope",
@@ -4508,15 +4568,22 @@ export const CONTRACT_LAYER = {
     "dates",
     "document-lifecycle",
     "document-lines",
+    "document-links",
     "document-parties",
     "document-sums",
     "document-totals",
+    "edit-lock",
+    "endpoints",
     "extension-fields-core",
     "extensions",
     "format-core",
     "i18n-core",
+    "imports",
+    "invitations",
+    "invite-check",
     "jobs",
     "key-value",
+    "list-settings",
     "localized-text",
     "module-core",
     "notification-settings",
@@ -4525,19 +4592,27 @@ export const CONTRACT_LAYER = {
     "passkey",
     "payment-qr",
     "period-lock",
+    "pins",
+    "preferences-core",
+    "realtime",
     "record-access",
     "recurrence",
     "recurrence-draft",
+    "resource-endpoints",
     "rich-text",
     "roles",
+    "saved-views",
+    "security-policy",
     "session",
     "shortcuts",
+    "sse",
     "statuses-core",
     "time-zone",
     "timeline",
     "trash",
     "ua-ids",
     "web-push",
+    "webhooks",
   ],
   modules: {
     "K2-invoices": [

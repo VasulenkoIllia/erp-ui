@@ -28,6 +28,7 @@
 import { z } from "zod"
 
 import type { ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 export const invitationSchema = z.object({
   id: z.string(),
@@ -43,13 +44,45 @@ export const invitationSchema = z.object({
 })
 export type Invitation = z.infer<typeof invitationSchema>
 
-export interface InvitationInput {
-  email: string
-  name?: string
-  roles: string[]
+/** Тіло `POST /invitations`. */
+export const invitationInputSchema = z.object({
+  email: z.string(),
+  name: z.string().optional(),
+  roles: z.array(z.string()),
   /** Кілька слів від адміністратора в листі. */
-  message?: string
-}
+  message: z.string().optional(),
+})
+export type InvitationInput = z.infer<typeof invitationInputSchema>
+
+const INVITATIONS_NORM = "ADR-0014"
+
+/** Адреси запрошень колег (перелік — ADR-0109). */
+export const INVITATION_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: "/invitations",
+    response: z.array(invitationSchema),
+    norm: INVITATIONS_NORM,
+  },
+  create: {
+    method: "POST",
+    path: "/invitations",
+    request: invitationInputSchema,
+    response: invitationSchema,
+    norm: INVITATIONS_NORM,
+  },
+  resend: {
+    method: "POST",
+    path: "/invitations/:id/resend",
+    response: invitationSchema,
+    norm: INVITATIONS_NORM,
+  },
+  revoke: {
+    method: "DELETE",
+    path: "/invitations/:id",
+    norm: INVITATIONS_NORM,
+  },
+} as const satisfies EndpointMap
 
 export interface InvitationsApi {
   list: () => Promise<Invitation[]>
@@ -58,20 +91,17 @@ export interface InvitationsApi {
   revoke: (id: string) => Promise<void>
 }
 
-const encoded = (id: string) => encodeURIComponent(id)
-
 export function createInvitationsApi(client: ApiClient): InvitationsApi {
   return {
-    list: () =>
-      client.get("/invitations", { schema: z.array(invitationSchema) }),
+    list: () => callEndpoint(client, INVITATION_ENDPOINTS.list),
     create: (input) =>
-      client.post("/invitations", input, { schema: invitationSchema }),
+      callEndpoint(client, INVITATION_ENDPOINTS.create, { body: input }),
     resend: (id) =>
-      client.post(`/invitations/${encoded(id)}/resend`, undefined, {
-        schema: invitationSchema,
-      }),
+      callEndpoint(client, INVITATION_ENDPOINTS.resend, { params: { id } }),
     async revoke(id) {
-      await client.delete(`/invitations/${encoded(id)}`)
+      await callEndpoint(client, INVITATION_ENDPOINTS.revoke, {
+        params: { id },
+      })
     },
   }
 }
