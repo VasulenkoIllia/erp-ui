@@ -43,7 +43,9 @@ function Slider({
       thumbAlignment="edge"
       {...props}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
+      {/* erp-ui: рука на доріжці й повзунку, «заборонено» на вимкненому (ADR-0107): у повзунка немає
+          ролі на видимому елементі, тож базове правило курсорів його не бачить. */}
+      <SliderPrimitive.Control className="relative flex w-full cursor-pointer touch-none items-center select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
         {/* erp-ui: доріжка — bg-input (≥ 3:1 до тла, WCAG 1.4.11) замість bg-muted. */}
         <SliderPrimitive.Track
           data-slot="slider-track"

@@ -86,6 +86,10 @@ export const PAGES = {
     import("./PickersPage").then((m) => m.PickersPage),
   ),
   icons: lazyWithPreload(() => import("./IconsPage").then((m) => m.IconsPage)),
+  // Курсори: рука, «заборонено» й інші види на живих зразках (ADR-0107).
+  cursors: lazyWithPreload(() =>
+    import("./CursorsPage").then((m) => m.CursorsPage),
+  ),
   states: lazyWithPreload(() =>
     import("./StatesPage").then((m) => m.StatesPage),
   ),

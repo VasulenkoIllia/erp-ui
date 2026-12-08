@@ -231,7 +231,7 @@ export const DocumentTemplateReference = React.memo(
         className="group rounded-lg border p-3 text-sm"
         data-slot="document-template-reference"
       >
-        <summary className="cursor-pointer font-medium">
+        <summary className="font-medium">
           {t("documentGenerator.reference")}
         </summary>
         <p className="mt-2 text-muted-foreground">

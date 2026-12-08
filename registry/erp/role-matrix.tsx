@@ -359,7 +359,7 @@ function ScopeToggle({
         <Radio.Root
           key={value}
           value={value}
-          className="relative inline-flex h-7 min-w-11 cursor-pointer items-center justify-center rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none select-none after:absolute after:inset-x-0 after:-inset-y-2 hover:not-data-checked:not-data-readonly:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-readonly:cursor-default data-checked:bg-primary data-checked:text-primary-foreground data-readonly:data-checked:bg-muted-foreground data-readonly:data-checked:text-background forced-colors:data-checked:underline forced-colors:data-checked:decoration-2 forced-colors:data-checked:underline-offset-4"
+          className="relative inline-flex h-7 min-w-11 items-center justify-center rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none select-none after:absolute after:inset-x-0 after:-inset-y-2 hover:not-data-checked:not-data-readonly:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-readonly:cursor-default data-checked:bg-primary data-checked:text-primary-foreground data-readonly:data-checked:bg-muted-foreground data-readonly:data-checked:text-background forced-colors:data-checked:underline forced-colors:data-checked:decoration-2 forced-colors:data-checked:underline-offset-4"
         >
           {t(value === "own" ? "roles.scopeOwn" : "roles.scopeAll")}
         </Radio.Root>

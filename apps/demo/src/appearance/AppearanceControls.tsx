@@ -49,7 +49,7 @@ function OptionGroup<T extends string>({
           return (
             <label
               key={option.value}
-              className="relative inline-flex min-h-touch cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+              className="relative inline-flex min-h-touch items-center gap-2 rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
             >
               <input
                 type="radio"
@@ -59,7 +59,7 @@ function OptionGroup<T extends string>({
                 onChange={() => {
                   onChange(option.value)
                 }}
-                className="absolute inset-0 cursor-pointer opacity-0"
+                className="absolute inset-0 opacity-0"
               />
               {option.adornment}
               <span>{option.label}</span>
