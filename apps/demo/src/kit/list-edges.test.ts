@@ -16,7 +16,10 @@ import {
   MAX_PER_PAGE,
   recordBaseSchema,
 } from "@/registry/lib/api"
-import { createDataProvider } from "@/registry/lib/data-provider"
+import {
+  createDataProvider,
+  GET_MANY_CHUNK_SIZE,
+} from "@/registry/lib/data-provider"
 import {
   FEED_MAX_PER_PAGE,
   listParamErrors,
@@ -366,14 +369,37 @@ describe("мок списку ресурсу", () => {
 })
 
 describe("getMany", () => {
-  it("добірку понад межу сторінки просить частинами й віддає всі записи", async () => {
+  it("велику добірку просить частинами й віддає всі записи", async () => {
     const ids = rows.db.all().map((row) => row.id)
     const { data: found } = await data.getMany<Row>("rows", { ids })
     expect(found.map((row) => row.id).sort()).toEqual(ids)
-    expect(listRequests).toHaveLength(3)
+    expect(listRequests).toHaveLength(COUNT / GET_MANY_CHUNK_SIZE)
+    for (const url of listRequests) {
+      expect(url.searchParams.getAll("id")).toHaveLength(GET_MANY_CHUNK_SIZE)
+      expect(url.searchParams.get("perPage")).toBe(String(GET_MANY_CHUNK_SIZE))
+    }
+  })
+
+  it("неповна остання частина просить рівно стільки, скільки в ній записів", async () => {
+    const ids = rows.db
+      .all()
+      .slice(0, GET_MANY_CHUNK_SIZE + 7)
+      .map((row) => row.id)
+    const { data: found } = await data.getMany<Row>("rows", { ids })
+    expect(found).toHaveLength(ids.length)
     expect(
       listRequests.map((url) => Number(url.searchParams.get("perPage"))),
-    ).toEqual([MAX_PER_PAGE, MAX_PER_PAGE, 200])
+    ).toEqual([GET_MANY_CHUNK_SIZE, 7])
+  })
+
+  it("адреса однієї частини з UUID проходить межу рядка запиту сервера (8 КБ)", () => {
+    const query = new URLSearchParams(
+      Array.from({ length: GET_MANY_CHUNK_SIZE }, () => [
+        "id",
+        crypto.randomUUID(),
+      ]),
+    ).toString()
+    expect(query.length).toBeLessThan(8 * 1024 - 1024)
   })
 
   it("порожня добірка — без запиту", async () => {

@@ -686,7 +686,7 @@ export const CODE_ITEMS = {
   "lib/data-provider": {
     title: "dataProvider ra-core",
     description:
-      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; getMany просить добірку частинами по 500 (ADR-0111); суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
+      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; getMany просить добірку частинами по 100 (GET_MANY_CHUNK_SIZE, ADR-0111); суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
     status: "beta",
     demo: "data",
     spec: ["§17"],
