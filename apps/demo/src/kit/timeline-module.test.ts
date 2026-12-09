@@ -182,7 +182,12 @@ describe("модуль N1: фабрика", () => {
     })
     expect(module.routes).toEqual([])
     expect(module.nav).toEqual([])
-    expect(module.aside.label).toEqual({ uk: "Стрічка", en: "Timeline" })
+    expect(module.aside.label).toEqual({
+      uk: "Стрічка",
+      en: "Timeline",
+      ru: "Лента",
+      de: "Verlauf",
+    })
   })
 
   it("назву стрічки дає розширення", () => {

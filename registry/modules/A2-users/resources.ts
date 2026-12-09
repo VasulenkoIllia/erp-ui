@@ -12,13 +12,23 @@ export type UsersResource = ModuleResourceWithActions
 export const USERS_RESOURCES: readonly UsersResource[] = [
   {
     name: USERS,
-    label: { uk: "Користувачі", en: "Users" },
+    label: {
+      uk: "Користувачі",
+      en: "Users",
+      ru: "Пользователи",
+      de: "Benutzer",
+    },
     // create — запросити колегу; update — ролі й доступ; impersonate — «Увійти як…».
     actions: ["read", "create", "update", "impersonate"],
   },
   {
     name: ROLES,
-    label: { uk: "Ролі й права", en: "Roles & permissions" },
+    label: {
+      uk: "Ролі й права",
+      en: "Roles & permissions",
+      ru: "Роли и права",
+      de: "Rollen und Berechtigungen",
+    },
     actions: ["read", "update"],
   },
 ]

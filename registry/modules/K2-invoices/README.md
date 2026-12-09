@@ -96,7 +96,7 @@ export const salesModule = createSalesModule({
 - `print` — аркуш: `fields` — поля розширення рядками «Підпис: значення» мовою документа, `blocks` — свій блок (компонент проекту) чи сховати й переставити блок модуля (`company`, `title`, `parties`, `fields`, `lines`, `totals`, `qr`, `signatures`); назва й тексти аркуша — рядки модуля `invoice.sheet.*` (змінює `strings`);
 - `lineFields` — поля рядка товару рахунку (УКТЗЕД, код за класифікатором): у рядку редактора під назвою, на картці й на аркуші; значення — у рядку (`lines[].<ключ>`);
 - `creditNotes` — те саме для кредит-нот (тип `CreditNoteDocumentExtension`): колонки (`number`, `client`, `invoice`, `date`, `total`, `status`), поля шапки (`client`, `invoice`, `date`, `total`, `baseTotal`), секції (`lines`, `parties`, `flow`), дії (`edit`, `delete`, `print`), форма (`date`), аркуш (блоки без `qr`, рядки `creditNote.sheet.*`); «Копіювати», масових дій модуля й полів рядка немає (рядки — з рахунку);
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 Ключі модуля — типи `InvoiceColumnId`, `InvoiceFilterId`, `InvoiceFieldId`, `InvoiceFormFieldId`, `InvoiceSectionId`, `InvoiceActionId`, `InvoiceTransitionId`, `InvoiceBulkActionId`, `InvoiceSheetBlockId` і такі самі `CreditNote…Id` (`extension.ts`). Типи — з індексу модуля (`import type { Invoice, InvoicesExtension } from "@/modules/K2-invoices"`). Повний приклад — `apps/demo/src/extensions/K2-sales-invoices.ts` у репозиторії erp-ui.
 

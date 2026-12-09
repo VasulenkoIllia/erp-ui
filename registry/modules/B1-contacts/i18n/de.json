@@ -1,0 +1,305 @@
+{
+  "organizations": {
+    "title": "Organisationen",
+    "lead": "Kunden, Lieferanten und Partner: Stammdaten, Adressen, Bankkonten und Ansprechpartner. Die Stecknadel heftet eine Organisation nur für Sie oben in der Liste an.",
+    "search": "Suche nach Name oder Code",
+    "create": "Organisation erstellen",
+    "createDenied": "Keine Berechtigung zum Erstellen von Organisationen",
+    "tableLabel": "Organisationen",
+    "tabsLabel": "Status der Organisation",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "code": "Code",
+      "segments": "Segmente",
+      "city": "Ort",
+      "phone": "Telefon"
+    },
+    "filters": {
+      "type": "Typ",
+      "segments": "Segmente"
+    },
+    "empty": {
+      "title": "Noch keine Organisationen",
+      "description": "Hier erscheinen Kunden, Lieferanten und Partner Ihres Unternehmens."
+    },
+    "count_one": "{{value}} Organisation",
+    "count_other": "{{value}} Organisationen"
+  },
+  "organization": {
+    "title": "Organisation",
+    "back": "Zurück zu den Organisationen",
+    "tabsLabel": "Bereiche der Organisation",
+    "history": "Verlauf",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung zum Bearbeiten von Organisationen",
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung zum Löschen von Organisationen",
+      "title": "Organisation löschen?",
+      "description": "Die Organisation wird mit ihren Adressen und Bankkonten endgültig gelöscht. Kontakte bleiben ohne Organisation, Dokumente behalten den Kundennamen.",
+      "confirm": "Organisation löschen",
+      "done": "Organisation gelöscht",
+      "trashed": "Organisation in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neue Organisation",
+      "createLead": "Wichtigste Stammdaten. Adressen und Bankkonten finden Sie auf der Seite der Organisation.",
+      "editTitle": "Organisation bearbeiten",
+      "fields": {
+        "name": "Name",
+        "type": "Typ",
+        "status": "Status",
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "city": "Ort",
+        "segments": "Segmente"
+      },
+      "created": "Organisation erstellt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "types": {
+      "legal": "Juristische Person",
+      "fop": "Einzelunternehmer (FOP)"
+    },
+    "statuses": {
+      "active": "Aktiv",
+      "prospect": "Interessent",
+      "inactive": "Inaktiv"
+    },
+    "fields": {
+      "edrpou": "EDRPOU-Code",
+      "rnokpp": "RNOKPP",
+      "type": "Typ",
+      "city": "Ort",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "iban": "IBAN des Hauptkontos",
+      "segments": "Segmente"
+    },
+    "sections": {
+      "requisites": "Stammdaten",
+      "addresses": "Adressen",
+      "bankAccounts": "Bankkonten",
+      "contacts": "Ansprechpartner"
+    },
+    "addresses": {
+      "tableLabel": "Adressen: {{name}}",
+      "columns": {
+        "kind": "Typ",
+        "line": "Adresse",
+        "city": "Ort",
+        "postalCode": "PLZ"
+      },
+      "kinds": {
+        "legal": "Geschäftsanschrift",
+        "actual": "Tatsächliche Anschrift",
+        "postal": "Postanschrift"
+      },
+      "empty": "Noch keine Adressen.",
+      "count_one": "{{value}} Adresse",
+      "count_other": "{{value}} Adressen",
+      "add": "Adresse hinzufügen",
+      "form": {
+        "createTitle": "Neue Adresse",
+        "editTitle": "Adresse bearbeiten",
+        "fields": {
+          "kind": "Typ",
+          "country": "Land",
+          "line": "Straße, Hausnummer, Büro",
+          "postalCode": "Postleitzahl",
+          "city": "Ort"
+        },
+        "postalCode": "Eine ukrainische Postleitzahl hat 5 Ziffern",
+        "added": "Adresse hinzugefügt: {{line}}",
+        "saved": "Änderungen gespeichert: {{line}}"
+      },
+      "deleteTitle": "Adresse löschen?",
+      "deleteConfirm": "Adresse löschen",
+      "deleted": "Adresse gelöscht: {{line}}"
+    },
+    "bankAccounts": {
+      "tableLabel": "Bankkonten: {{name}}",
+      "columns": {
+        "iban": "IBAN",
+        "bankName": "Bank",
+        "currency": "Währung"
+      },
+      "primary": "Hauptkonto",
+      "empty": "Noch keine Bankkonten.",
+      "count_one": "{{value}} Konto",
+      "count_other": "{{value}} Konten",
+      "add": "Bankkonto hinzufügen",
+      "makePrimary": "Als Hauptkonto festlegen",
+      "primarySaving": "{{iban}} wird als Hauptkonto festgelegt…",
+      "primarySaved": "Hauptkonto: {{iban}}",
+      "form": {
+        "createTitle": "Neues Bankkonto",
+        "editTitle": "Bankkonto bearbeiten",
+        "fields": {
+          "iban": "IBAN",
+          "bankName": "Bank",
+          "currency": "Währung"
+        },
+        "firstPrimary": "Das erste Bankkonto wird zum Hauptkonto: Seine IBAN erscheint in den Stammdaten der Organisation.",
+        "duplicate": "Dieses Bankkonto ist bei der Organisation bereits vorhanden",
+        "added": "Bankkonto hinzugefügt: {{iban}}",
+        "saved": "Änderungen gespeichert: {{iban}}"
+      },
+      "deleteTitle": "Bankkonto löschen?",
+      "deleteConfirm": "Bankkonto löschen",
+      "nextPrimary": "{{iban}} wird zum Hauptkonto.",
+      "lastAccount": "Es gibt keine weiteren Bankkonten: In den Stammdaten der Organisation steht dann keine IBAN.",
+      "deleted": "Bankkonto gelöscht: {{iban}}"
+    },
+    "contacts": {
+      "tableLabel": "Ansprechpartner: {{name}}",
+      "columns": {
+        "name": "Name",
+        "position": "Position",
+        "phone": "Telefon",
+        "email": "E-Mail"
+      },
+      "empty": "Diese Organisation hat noch keine Ansprechpartner.",
+      "count_one": "{{value}} Person",
+      "count_other": "{{value}} Personen"
+    },
+    "detail": {
+      "actionsFor": "Aktionen: {{name}}",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "tooLong": "Höchstens {{max}} Zeichen",
+      "conflict": "Ein anderer Benutzer hat die Organisation gerade geändert. Die Seite ist aktualisiert: Prüfen Sie die Daten und wiederholen Sie die Aktion.",
+      "add": "Hinzufügen",
+      "actions": "Aktionen"
+    }
+  },
+  "contacts": {
+    "title": "Kontakte",
+    "lead": "Personen, mit denen Ihr Unternehmen arbeitet: Vertreter von Organisationen und Privatpersonen. Die Stecknadel heftet einen Kontakt nur für Sie oben in der Liste an.",
+    "search": "Suche nach Name, Telefon oder E-Mail",
+    "create": "Kontakt erstellen",
+    "createDenied": "Keine Berechtigung zum Erstellen von Kontakten",
+    "tableLabel": "Kontakte",
+    "tabsLabel": "Kontaktart",
+    "tabs": {
+      "all": "Alle",
+      "representatives": "Vertreter von Organisationen",
+      "private": "Privatpersonen"
+    },
+    "columns": {
+      "name": "Name",
+      "organization": "Organisation",
+      "position": "Position",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "segments": "Segmente"
+    },
+    "filters": {
+      "segments": "Segmente"
+    },
+    "empty": {
+      "title": "Noch keine Kontakte",
+      "description": "Hier erscheinen Personen, mit denen Ihr Unternehmen arbeitet."
+    },
+    "count_one": "{{value}} Kontakt",
+    "count_other": "{{value}} Kontakte"
+  },
+  "contact": {
+    "title": "Kontakt",
+    "back": "Zurück zu den Kontakten",
+    "history": "Verlauf",
+    "private": "Privatperson",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung zum Bearbeiten von Kontakten",
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung zum Löschen von Kontakten",
+      "title": "Kontakt löschen?",
+      "description": "Der Kontakt wird endgültig gelöscht.",
+      "confirm": "Kontakt löschen",
+      "done": "Kontakt gelöscht",
+      "trashed": "Kontakt in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neuer Kontakt",
+      "editTitle": "Kontakt bearbeiten",
+      "fields": {
+        "name": "Name",
+        "organizationId": "Organisation",
+        "position": "Position",
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "segments": "Segmente"
+      },
+      "organizationHint": "Für eine Privatperson leer lassen.",
+      "created": "Kontakt erstellt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "fields": {
+      "organization": "Organisation",
+      "position": "Position",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "segments": "Segmente"
+    },
+    "sections": {
+      "details": "Details",
+      "organization": "Organisation"
+    },
+    "organization": {
+      "none": "Vertritt keine Organisation: Privatperson.",
+      "missing": "Organisation nicht gefunden: Möglicherweise wurde sie gelöscht.",
+      "hidden": "Organisation verborgen",
+      "unavailable": "Die Organisation konnte nicht geladen werden",
+      "open": "Seite der Organisation öffnen",
+      "label": "Organisation des Kontakts",
+      "searchPlaceholder": "Suche nach Name oder Code",
+      "saved": "Organisation des Kontakts geändert",
+      "cleared": "Der Kontakt ist jetzt eine Privatperson",
+      "option": {
+        "legal": "EDRPOU-Code {{code}}",
+        "fop": "RNOKPP {{code}}"
+      }
+    }
+  },
+  "segments": {
+    "title": "Segmente",
+    "lead": "Segmente gruppieren Organisationen und Kontakte: Danach lassen sich Listen filtern. Jeder Name kommt nur einmal vor.",
+    "search": "Suche nach Name",
+    "create": "Segment erstellen",
+    "createDenied": "Keine Berechtigung zum Erstellen von Segmenten",
+    "tableLabel": "Segmente",
+    "columns": {
+      "name": "Name",
+      "actions": "Aktionen"
+    },
+    "edit": "Segment „{{name}}“ bearbeiten",
+    "editShort": "Bearbeiten",
+    "empty": {
+      "title": "Noch keine Segmente",
+      "description": "Erstellen Sie das erste Segment, um Kunden in Gruppen einzuteilen."
+    },
+    "count_one": "{{value}} Segment",
+    "count_other": "{{value}} Segmente",
+    "form": {
+      "createTitle": "Neues Segment",
+      "editTitle": "Segment bearbeiten",
+      "fields": {
+        "name": "Name"
+      },
+      "tooLong": "Höchstens {{max}} Zeichen",
+      "created": "Segment erstellt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    }
+  },
+  "responsible": {
+    "label": "Verantwortlich",
+    "createHint": "Wenn Sie niemanden auswählen, sind Sie selbst verantwortlich.",
+    "transferHint": "Wenn Sie den Datensatz an einen Kollegen übergeben oder die verantwortliche Person entfernen, gehört er nicht mehr zu Ihren Datensätzen.",
+    "transferred": "Der Datensatz ist nicht Ihnen zugeordnet und erscheint daher nicht in Ihrer Liste."
+  }
+}

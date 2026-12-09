@@ -35,7 +35,7 @@ export const dictionariesModule = createDictionariesModule({ basePath: "/setting
 - Навігація — `dictionariesModule.nav`: окремий пункт на кожен довідник і «Типові значення», кожен із правом, яке йому потрібне (`access`). Адреси — `dictionariesModule.paths`.
 - Права й ресурси — `dictionariesModule.resources`: `taxes`, `units`, `payment-terms`, `tags`, `reasons` (`read`, `create`, `update`), `dictionary-defaults` (`read`, `update`). Кому які — вирішує проект у своїх ролях. Форма типових значень бере перелік значень, тож тому, хто її змінює, потрібне ще `read` на довідники.
 - `dictionariesModule.preload(pathname)` — наперед завантажити чанк сторінки.
-- Рядки модуля — свій простір імен `A6-dictionaries`: українські приходять зі сторінками модуля, англійські — окремим чанком за потреби.
+- Рядки модуля — свій простір імен `A6-dictionaries`: українські приходять зі сторінками модуля, англійські, російські й німецькі — окремим чанком на мову за потреби.
 
 ## Розширення під клієнта
 
@@ -44,7 +44,7 @@ export const dictionariesModule = createDictionariesModule({ basePath: "/setting
 - `taxes`, `units`, `paymentTerms`, `tags`, `reasons`: `page: false` — без сторінки й пункту навігації, а поле довідника зникає з типових значень; `fields` (нові поля: схема, підписи, значення для моків), `columns`, `filters`, `form` (куди стають поля у формі, що приховати чи перейменувати).
 - `reasons.kinds` — види причин проекту: `add`, `change`, `hide`. Схований вид лишається підписаним у старих значеннях.
 - `defaults`: `page: false` — без сторінки «Типові значення». Її немає й тоді, коли податки, одиниці й умови оплати приховані всі: вибирати нічого.
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 ## Контракт API
 

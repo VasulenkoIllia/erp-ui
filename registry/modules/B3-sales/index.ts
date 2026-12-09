@@ -181,14 +181,19 @@ export function createSalesModule<TItem extends RaRecord = RaRecord>({
     nav: [
       {
         id: "B3-quotes",
-        label: { uk: "Пропозиції", en: "Quotes" },
+        label: {
+          uk: "Пропозиції",
+          en: "Quotes",
+          ru: "Предложения",
+          de: "Angebote",
+        },
         href: paths.quotes,
         icon: MODULE_ICONS.B3,
         access: { resource: QUOTES, action: "read" },
       },
       {
         id: "B3-orders",
-        label: { uk: "Замовлення", en: "Orders" },
+        label: { uk: "Замовлення", en: "Orders", ru: "Заказы", de: "Aufträge" },
         href: paths.orders,
         icon: MODULE_ICONS.B3,
         access: { resource: ORDERS, action: "read" },

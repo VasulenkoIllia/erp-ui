@@ -70,7 +70,7 @@ export const invoicesModule = createInvoicesModule({
 - `rowActions` і `bulkActions` — дія в рядку списку (колонка «Дії» в кінці таблиці) і масова дія (компоненти проекту, ADR-0086); своїх масових дій модуль не має, тож дія розширення вмикає вибір рядків;
 - `formGroups` — групи полів форми із заголовком (поля модуля чи розширення з `form.add`);
 - `refunds` — те саме для повернень: `fields`, `statuses`, `transitions`, `columns`, `filters`, `tabs`, `recordFields`, `sections`, `actions`, `rowActions`, `bulkActions`, `form`, `formGroups` (тип `RefundsExtension`, ключі `RefundIds`); способи оплати, стрічка й `aside` — спільні з оплатами;
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 Ключі модуля — типи `PaymentColumnId`, `PaymentFilterId`, `PaymentFieldId`, `PaymentFormFieldId`, `PaymentSectionId`, `PaymentTransitionId` (`extension.ts`). Типи — з індексу модуля (`import type { Payment, PaymentsExtension } from "@/modules/K4-payments"`).
 
