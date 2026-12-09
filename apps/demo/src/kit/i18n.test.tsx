@@ -20,7 +20,9 @@ import {
   useNamespaceT,
   type NamespaceResources,
 } from "@/registry/lib/i18n-namespaces"
+import { de as kitDe } from "@/registry/lib/i18n-de"
 import { en as kitEn } from "@/registry/lib/i18n-en"
+import { ru as kitRu } from "@/registry/lib/i18n-ru"
 import { uk as kitUk } from "@/registry/lib/i18n-uk"
 import companyEn from "@/registry/modules/A1-company/i18n/en.json"
 import companyUk from "@/registry/modules/A1-company/i18n/uk.json"
@@ -39,7 +41,9 @@ import usersUk from "@/registry/modules/A2-users/i18n/uk.json"
 import { Spinner } from "@/registry/ui/spinner"
 
 import { createDemoI18n, DEMO_NAMESPACE } from "@/i18n"
+import demoFormatsDe from "@/i18n/de/formats-page.json"
 import demoEn from "@/i18n/en.json"
+import demoFormatsRu from "@/i18n/ru/formats-page.json"
 import * as demoPages from "@/i18n/pages"
 import demoShell from "@/i18n/uk.json"
 
@@ -62,16 +66,21 @@ function leaves(tree: Tree, prefix = ""): string[] {
 const SUFFIX = /_(zero|one|two|few|many|other)$/
 
 /**
- * Ключі без форм множини мають збігатися між мовами, а кожен ключ із множиною —
- * мати рівно ті форми, яких вимагає Intl.PluralRules мови (uk: one/few/many/other, en: one/other).
+ * Ключі без форм множини мають збігатися між мовами, а кожен ключ із множиною — мати рівно ті форми, яких
+ * вимагає Intl.PluralRules мови (uk і ru: one/few/many/other, en і de: one/other). Перевіряються передані мови:
+ * рядки кіта — усіма, модулі й демо — українською й англійською (ADR-0110).
  */
-function checkParity(byLanguage: Record<Language, Tree>) {
+function checkParity(
+  byLanguage: { uk: Tree } & Partial<Record<Language, Tree>>,
+) {
   const problems: string[] = []
-  const bases = (lng: Language) =>
-    new Set(leaves(byLanguage[lng]).map((k) => k.replace(SUFFIX, "")))
-  const reference = bases("uk")
+  const bases = (tree: Tree) =>
+    new Set(leaves(tree).map((k) => k.replace(SUFFIX, "")))
+  const reference = bases(byLanguage.uk)
   for (const lng of LANGUAGES) {
-    const own = bases(lng)
+    const tree = byLanguage[lng]
+    if (!tree) continue
+    const own = bases(tree)
     for (const k of reference)
       if (!own.has(k)) problems.push(`${lng}: немає ${k}`)
     for (const k of own)
@@ -79,7 +88,7 @@ function checkParity(byLanguage: Record<Language, Tree>) {
     const required = new Intl.PluralRules(lng).resolvedOptions()
       .pluralCategories
     const plural = new Map<string, Set<string>>()
-    for (const key of leaves(byLanguage[lng])) {
+    for (const key of leaves(tree)) {
       const m = SUFFIX.exec(key)
       if (!m?.[1]) continue
       const base = key.replace(SUFFIX, "")
@@ -99,13 +108,30 @@ function checkParity(byLanguage: Record<Language, Tree>) {
   return problems
 }
 
-describe("паритет рядків uk/en", () => {
-  it("рядки кіта", () => {
-    expect(checkParity({ uk: kitUk, en: kitEn })).toEqual([])
+describe("паритет рядків", () => {
+  it("рядки кіта: усі мови LANGUAGES", () => {
+    // Повний перелік: мова кіта без рядків — помилка компіляції, а не пропуск у checkParity.
+    const kit: Record<Language, Tree> = {
+      uk: kitUk,
+      en: kitEn,
+      ru: kitRu,
+      de: kitDe,
+    }
+    expect(checkParity(kit)).toEqual([])
   })
 
   it("рядки демо", () => {
     expect(checkParity({ uk: demoUk, en: demoEn })).toEqual([])
+  })
+
+  it("сторінка «Мови й формати» демо: ru, de", () => {
+    expect(
+      checkParity({
+        uk: demoPages.ukFormatsPage,
+        ru: demoFormatsRu,
+        de: demoFormatsDe,
+      }),
+    ).toEqual([])
   })
 
   it("рядки модуля B1", () => {
@@ -168,6 +194,30 @@ describe("множина через i18next (SPEC §11)", () => {
       [101, "101 invoices"],
       [1234, "1,234 invoices"],
     ],
+    ru: [
+      [1, "1 счёт"],
+      [2, "2 счёта"],
+      [5, "5 счетов"],
+      [11, "11 счетов"],
+      [21, "21 счёт"],
+      [22, "22 счёта"],
+      [25, "25 счетов"],
+      [101, "101 счёт"],
+      [1.5, "1,5 счёта"],
+      [1234, "1 234 счёта"],
+    ],
+    de: [
+      [1, "1 Rechnung"],
+      [2, "2 Rechnungen"],
+      [5, "5 Rechnungen"],
+      [11, "11 Rechnungen"],
+      [21, "21 Rechnungen"],
+      [22, "22 Rechnungen"],
+      [25, "25 Rechnungen"],
+      [101, "101 Rechnungen"],
+      [1.5, "1,5 Rechnungen"],
+      [1234, "1.234 Rechnungen"],
+    ],
   }
   for (const lng of LANGUAGES) {
     it(lng, async () => {
@@ -195,6 +245,29 @@ describe("мова інтерфейсу", () => {
     const i18n = createI18n({ language: "pl" as Language })
     expect(i18n.t("common.close", { ns: "erp-ui" })).toBe("Закрити")
   })
+
+  it.each([
+    ["ru", kitRu],
+    ["de", kitDe],
+  ] as const)(
+    "%s: рядки кіта своєю мовою й форма множини за числом (ADR-0110)",
+    async (lng, kit) => {
+      const i18n = createI18n({ language: lng })
+      await whenI18nReady(i18n)
+      expect(document.documentElement.lang).toBe(lng)
+      expect(i18n.t("common.close", { ns: "erp-ui" })).toBe(kit.common.close)
+      const forms = kit.forms as Record<string, string>
+      for (const count of [1, 2, 5, 11, 21, 22, 25, 101]) {
+        const category = new Intl.PluralRules(lng).select(count)
+        expect(i18n.t("forms.errorSummary", { ns: "erp-ui", count })).toBe(
+          forms[`errorSummary_${category}`]?.replace(
+            "{{count}}",
+            String(count),
+          ),
+        )
+      }
+    },
+  )
 
   it("стандартні підписи компонентів кіта перекладаються", async () => {
     const i18n = createI18n()

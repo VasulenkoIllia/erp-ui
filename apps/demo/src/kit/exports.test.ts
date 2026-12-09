@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { csvDelimiter } from "@/registry/hooks/use-export-run"
+import { LANGUAGES, LOCALES } from "@/registry/lib/i18n-core"
 import {
   collectRecords,
   EXPORT_PAGE_SIZE,
@@ -78,5 +80,14 @@ describe("exportRows", () => {
       ["Назва", "Ціна"],
       ["Кава", 10],
     ])
+  })
+})
+
+describe("роздільник CSV (ADR-0110)", () => {
+  it("крапка з комою для мов із десятковою комою, кома для англійської", () => {
+    const byLanguage = Object.fromEntries(
+      LANGUAGES.map((language) => [language, csvDelimiter(LOCALES[language])]),
+    )
+    expect(byLanguage).toEqual({ uk: ";", en: ",", ru: ";", de: ";" })
   })
 })

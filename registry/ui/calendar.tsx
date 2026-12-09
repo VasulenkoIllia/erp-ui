@@ -11,7 +11,9 @@ import {
   type DayButton,
   type Locale,
 } from "react-day-picker"
+import { de } from "react-day-picker/locale/de"
 import { enGB } from "react-day-picker/locale/en-GB"
+import { ru } from "react-day-picker/locale/ru"
 import { uk } from "react-day-picker/locale/uk"
 
 import { formatDate } from "@/registry/lib/format"
@@ -21,8 +23,8 @@ import { Button, buttonVariants } from "@/registry/ui/button"
 
 // erp-ui: основа — shadcn base-nova/calendar (ui.shadcn.com, react-day-picker 10.0.2, 14.10.2026); правки erp-ui позначено «erp-ui:».
 
-// erp-ui: локаль react-day-picker за мовою інтерфейсу — з українськими й англійськими підписами для скрінрідера.
-const LOCALES: Record<Language, Locale> = { uk, en: enGB }
+// erp-ui: локаль react-day-picker за мовою інтерфейсу — з підписами для скрінрідера цією мовою (ADR-0110).
+const LOCALES: Record<Language, Locale> = { uk, en: enGB, ru, de }
 
 // erp-ui: тиждень — з понеділка, номери тижнів — ISO 8601 (SPEC §11); клітинка — висота контрола
 // з токенів щільності, зона натиску кнопок дня ≥ --touch-min (touch-target у Button).

@@ -22,6 +22,7 @@ import {
   type CompanyImage,
   type CompanyProfile,
 } from "@/registry/lib/company"
+import { isLanguage } from "@/registry/lib/i18n-core"
 import { auditChanges, recordAudit } from "@/registry/lib/mock-audit"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { isTimeZone } from "@/registry/lib/user-timezone"
@@ -61,7 +62,6 @@ const validation = (fields: Record<string, string>) =>
 
 const COMPANY = "company"
 const CURRENCY_CODE = /^[A-Z]{3}$/
-const LOCALE_LANGUAGES: readonly string[] = ["uk", "en"]
 
 /** Значення задане, але це не рядок, який приймає `valid`. */
 const invalidText = (value: unknown, valid: (text: string) => boolean) =>
@@ -74,8 +74,7 @@ function localeIssues(next: CompanyProfile): Record<string, string> {
   const fields: Record<string, string> = {}
   if (invalidText(next.baseCurrency, (code) => CURRENCY_CODE.test(code)))
     fields.baseCurrency = "invalid"
-  if (invalidText(next.language, (code) => LOCALE_LANGUAGES.includes(code)))
-    fields.language = "invalid"
+  if (invalidText(next.language, isLanguage)) fields.language = "invalid"
   if (invalidText(next.timezone, isTimeZone)) fields.timezone = "invalid"
   const month = next.fiscalYearStartMonth
   if (

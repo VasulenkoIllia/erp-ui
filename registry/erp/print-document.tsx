@@ -12,6 +12,7 @@ import {
 import {
   amountInWords,
   hasCurrencyWords,
+  isWordsLanguage,
   type CurrencyWords,
 } from "@/registry/lib/amount-in-words"
 import type { DocumentState } from "@/registry/lib/document-lifecycle"
@@ -304,7 +305,9 @@ export function PrintDocumentTotals({
   if (!resolved) return null
   const money = (amount: number) => formatMoney({ amount, currency }, locale)
   const rows = totalsRowsOf(resolved, items, t)
-  const hasWords = hasCurrencyWords(currency, language, currencies)
+  const hasWords =
+    isWordsLanguage(language) &&
+    hasCurrencyWords(currency, language, currencies)
   return (
     <div
       data-slot="print-document-totals"

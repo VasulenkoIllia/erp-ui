@@ -25,6 +25,15 @@ export const DEMO_NAMESPACE = "demo"
 export const demoResources = {
   uk: { [DEMO_NAMESPACE]: uk },
   en: () => import("./en.json").then((m) => ({ [DEMO_NAMESPACE]: m.default })),
+  // Російською й німецькою — лише сторінка «Мови й формати» (ADR-0110): решта демо показує запасну українську.
+  ru: () =>
+    import("./ru/formats-page.json").then((m) => ({
+      [DEMO_NAMESPACE]: m.default,
+    })),
+  de: () =>
+    import("./de/formats-page.json").then((m) => ({
+      [DEMO_NAMESPACE]: m.default,
+    })),
 } satisfies AppResources
 
 export function createDemoI18n(language?: Language) {

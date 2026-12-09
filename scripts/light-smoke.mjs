@@ -119,10 +119,11 @@ function assertBuild(dist) {
     outside.length === 0,
     `шрифти поза ${BASE}: ${outside.slice(0, 3).join(", ")}`,
   )
-  expect(
-    assets.some((file) => /^i18n-en.*\.js$/.test(file)),
-    "у збірці немає окремого чанка англійських рядків (i18n-en)",
-  )
+  for (const language of ["en", "ru", "de"])
+    expect(
+      assets.some((file) => new RegExp(`^i18n-${language}.*\\.js$`).test(file)),
+      `у збірці немає окремого чанка рядків i18n-${language}`,
+    )
 }
 
 /** Статика `dist` під `/new/`; адреса екрана без файла — index.html (роутер у браузері). */

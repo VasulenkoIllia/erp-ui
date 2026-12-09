@@ -14,7 +14,7 @@ import {
 } from "@/registry/erp/form"
 import { FormSelect } from "@/registry/erp/form-select"
 import { MoneyInput, NumberInput } from "@/registry/erp/number-input"
-import { amountInWords } from "@/registry/lib/amount-in-words"
+import { amountInWords, isWordsLanguage } from "@/registry/lib/amount-in-words"
 import { addDays, isCalendarDate, todayIn } from "@/registry/lib/dates"
 import { useFormat } from "@/registry/lib/format"
 import { useErpUiT, useLanguage } from "@/registry/lib/i18n"
@@ -106,7 +106,8 @@ function AmountInWordsHint({ control }: { control: Control<Invoice> }) {
   const t = usePageT()
   const { language } = useLanguage()
   const amount = useWatch({ control, name: "amount" })
-  return amount && BigInt(amount.amount) > 0n
+  // Сума прописом лише українською й англійською (ADR-0110).
+  return amount && BigInt(amount.amount) > 0n && isWordsLanguage(language)
     ? amountInWords(amount, language)
     : t("form.amountHint")
 }

@@ -22,6 +22,8 @@ import { getUserTimeZone, setUserTimeZone } from "@/registry/lib/user-timezone"
 
 const UK = LOCALES.uk
 const EN = LOCALES.en
+const RU = LOCALES.ru
+const DE = LOCALES.de
 const NBSP = " "
 const KYIV = { timeZone: "Europe/Kyiv" }
 
@@ -224,6 +226,79 @@ describe("періоди", () => {
     expect(formatDateRange("2026-10-05", "2026-10-05", "long", UK)).toBe(
       "5 жовтня 2026",
     )
+    // Intl зливає «р.» з роздільником періоду місяців: « р. – » (до v1.8.0 лишалось у тексті).
+    expect(formatDateRange("2026-10-01", "2026-11-30", "monthYear", UK)).toBe(
+      "жовтень 2026 – листопад 2026",
+    )
+  })
+
+  it("ru: без «г.» після року, і в періоді через рік (ADR-0110)", () => {
+    expect(formatDateRange("2026-10-01", "2026-10-13", "long", RU)).toBe(
+      "1–13 октября 2026",
+    )
+    // Intl зливає «г.» з роздільником періоду: « г. – ».
+    expect(formatDateRange("2026-10-01", "2027-01-05", "long", RU)).toBe(
+      "1 октября 2026 – 5 января 2027",
+    )
+  })
+})
+
+describe("російська й німецька (ADR-0110)", () => {
+  const instant = "2026-10-11T11:30:00Z"
+
+  it("ru: розряди й суми як в uk, дати без «г.»", () => {
+    expect(formatNumber(1234.5, RU)).toBe(`1${NBSP}234,5`)
+    expect(formatMoney({ amount: 4_860_000, currency: "UAH" }, RU)).toBe(
+      `48${NBSP}600,00${NBSP}₴`,
+    )
+    expect(formatMoney({ amount: 120_000, currency: "USD" }, RU)).toBe(
+      `1${NBSP}200,00${NBSP}USD`,
+    )
+    expect(formatDate(instant, "date", RU, KYIV)).toBe("11.10.2026")
+    expect(formatDate(instant, "long", RU, KYIV)).toBe("11 октября 2026")
+    expect(formatDate(instant, "monthYear", RU, KYIV)).toBe("октябрь 2026")
+    expect(formatDate(instant, "medium", RU, KYIV)).toBe("11 окт. 2026")
+    expect(formatDate(instant, "dateTime", RU, KYIV)).toBe("11.10.2026, 14:30")
+  })
+
+  it("de: крапка в розрядах, кома в дробах, дата з крапками", () => {
+    expect(formatNumber(1234.5, DE)).toBe("1.234,5")
+    expect(formatMoney({ amount: 4_860_000, currency: "UAH" }, DE)).toBe(
+      `48.600,00${NBSP}₴`,
+    )
+    expect(formatMoney({ amount: 120_000, currency: "EUR" }, DE)).toBe(
+      `1.200,00${NBSP}EUR`,
+    )
+    expect(formatDate(instant, "date", DE, KYIV)).toBe("11.10.2026")
+    expect(formatDate(instant, "long", DE, KYIV)).toBe("11. Oktober 2026")
+    expect(formatDate(instant, "weekdayDayMonth", DE, KYIV)).toBe(
+      "Sonntag, 11. Oktober",
+    )
+    expect(formatDate(instant, "time", DE, KYIV)).toBe("14:30")
+  })
+
+  it("множина: ru як uk, de лише one/other", () => {
+    const numbers = [1, 2, 5, 11, 21, 22, 25, 101]
+    expect(numbers.map((n) => pluralCategory(n, RU))).toEqual([
+      "one",
+      "few",
+      "many",
+      "many",
+      "one",
+      "few",
+      "many",
+      "one",
+    ])
+    expect(numbers.map((n) => pluralCategory(n, DE))).toEqual([
+      "one",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+      "other",
+    ])
   })
 })
 

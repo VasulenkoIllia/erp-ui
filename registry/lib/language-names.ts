@@ -4,4 +4,6 @@ import type { Language } from "@/registry/lib/i18n"
 export const LANGUAGE_NAMES: Record<Language, string> = {
   uk: "Українська",
   en: "English",
+  ru: "Русский",
+  de: "Deutsch",
 }

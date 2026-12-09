@@ -41,7 +41,7 @@ import {
 } from "@/registry/lib/calendar-events"
 import { isCalendarDate, todayIn } from "@/registry/lib/dates"
 import { useFormat } from "@/registry/lib/format"
-import { useErpUiT, useLanguage } from "@/registry/lib/i18n"
+import { useErpUiT, useLanguage, type Language } from "@/registry/lib/i18n"
 import { ukCalendar } from "@/registry/lib/i18n-uk-calendar"
 
 /**
@@ -365,12 +365,20 @@ function toInput(
   }
 }
 
+/** Код мови FullCalendar: за ним він бере Intl для назв днів і місяців. */
+const CALENDAR_CODES: Record<Language, string> = {
+  uk: "uk",
+  en: "en-GB",
+  ru: "ru",
+  de: "de-DE",
+}
+
 /** Мова FullCalendar з рядків кіта: тиждень з понеділка, «ще N», підказки посилань дня. */
-function useCalendarLocale(language: string): LocaleInput {
+function useCalendarLocale(language: Language): LocaleInput {
   const t = useErpUiT(ukCalendar)
   return React.useMemo(
     () => ({
-      code: language === "uk" ? "uk" : "en-GB",
+      code: CALENDAR_CODES[language],
       moreLinkText: (count: number) => t("calendar.more", { count }),
       moreLinkHint: (count: number) => t("calendar.moreHint", { count }),
       navLinkHint: (dateText: string) =>

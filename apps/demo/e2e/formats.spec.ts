@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test"
 
-import { chooseLanguage, expectNoA11yViolations, openWith } from "./helpers"
+import {
+  chooseLanguage,
+  expectNoA11yViolations,
+  expectNoHorizontalScroll,
+  openWith,
+} from "./helpers"
 
 const PATH = "/#/formats"
 const PALETTES = [
@@ -11,7 +16,7 @@ const PALETTES = [
   "terracotta",
 ] as const
 const THEMES = ["light", "dark"] as const
-const LANGUAGES = ["uk", "en"] as const
+const LANGUAGES = ["uk", "en", "ru", "de"] as const
 
 test.describe("мови й формати: axe", () => {
   for (const palette of PALETTES)
@@ -28,6 +33,8 @@ test.describe("мови й формати: axe", () => {
         await page.setViewportSize({ width, height: 900 })
         await openWith(page, { palette: "sapphire", language }, PATH)
         await expectNoA11yViolations(page)
+        // Російські й німецькі підписи довші: сторінка не ширша за екран.
+        await expectNoHorizontalScroll(page)
       })
 
   test("компактна щільність", async ({ page }) => {
@@ -69,6 +76,57 @@ test.describe("мови й формати: поведінка", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Languages & formats" }),
     ).toBeVisible()
+  })
+
+  test("російська: тексти кіта й сторінки, формати без «г.», множина (ADR-0110)", async ({
+    page,
+  }) => {
+    await openWith(page, {}, PATH)
+    await chooseLanguage(page, "Русский")
+    await expect(page.locator("html")).toHaveAttribute("lang", "ru")
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Языки и форматы" }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("definition").filter({ hasText: "48 600,00 ₴" }),
+    ).toBeVisible()
+    await expect(page.getByText("октябрь 2026", { exact: true })).toBeVisible()
+    for (const text of [
+      "1 счёт",
+      "2 счёта",
+      "5 счетов",
+      "11 счетов",
+      "21 счёт",
+      "22 счёта",
+      "25 счетов",
+      "101 счёт",
+    ])
+      await expect(
+        page.getByRole("cell", { name: text, exact: true }),
+      ).toBeVisible()
+  })
+
+  test("німецька: крапка в розрядах, дата з крапками, множина one/other (ADR-0110)", async ({
+    page,
+  }) => {
+    await openWith(page, { language: "de" }, PATH)
+    await expect(page.locator("html")).toHaveAttribute("lang", "de")
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Sprachen und Formate" }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("definition").filter({ hasText: "48.600,00 ₴" }),
+    ).toBeVisible()
+    await expect(page.getByText("Oktober 2026", { exact: true })).toBeVisible()
+    for (const text of [
+      "1 Rechnung",
+      "2 Rechnungen",
+      "21 Rechnungen",
+      "101 Rechnungen",
+    ])
+      await expect(
+        page.getByRole("cell", { name: text, exact: true }),
+      ).toBeVisible()
   })
 
   test("дати: день тижня в називному відмінку, місяць у заголовку — теж", async ({

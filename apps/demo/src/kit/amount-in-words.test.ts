@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { amountInWords, numberInWords } from "@/registry/lib/amount-in-words"
+import {
+  amountInWords,
+  hasCurrencyWords,
+  isWordsLanguage,
+  numberInWords,
+} from "@/registry/lib/amount-in-words"
 
 const uah = (amount: number | bigint) => ({ amount, currency: "UAH" })
 
@@ -128,5 +133,23 @@ describe("сума прописом", () => {
         currencies: { PLN: { major: ["zl"], minor: ["gr"] } },
       }),
     ).toThrow(RangeError)
+  })
+
+  it("ru і de: суми прописом немає, аркуш друкує цифри (ADR-0110)", () => {
+    const words = { major: ["a", "b", "c"], minor: ["d", "e", "f"] }
+    for (const language of ["ru", "de"] as const) {
+      expect(isWordsLanguage(language)).toBe(false)
+      expect(hasCurrencyWords("UAH", language)).toBe(false)
+      // Свої слова валюти не допомагають: числа цією мовою кіт словами не пише.
+      expect(hasCurrencyWords("PLN", language, { PLN: words })).toBe(false)
+      // Мова інтерфейсу без isWordsLanguage — помилка компіляції; з даних без типів — RangeError.
+      // @ts-expect-error ru і de не входять у WordsLanguage
+      expect(() => amountInWords(uah(4_860_000), language)).toThrow(RangeError)
+      // @ts-expect-error ru і de не входять у WordsLanguage
+      expect(() => numberInWords(5, language)).toThrow(RangeError)
+    }
+    expect(isWordsLanguage("uk") && isWordsLanguage("en")).toBe(true)
+    expect(hasCurrencyWords("UAH", "uk")).toBe(true)
+    expect(hasCurrencyWords("USD", "en")).toBe(true)
   })
 })
