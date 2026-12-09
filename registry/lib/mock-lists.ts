@@ -11,9 +11,9 @@
  *   браузера.
  */
 import type { HttpHandler } from "msw/http"
-import type { z } from "zod"
 
 import { API_PREFIX } from "@/registry/lib/api"
+import { zodFieldErrors } from "@/registry/lib/api-errors"
 import {
   listSettingsSchema,
   type ListSettings,
@@ -182,11 +182,6 @@ const settingsStore = userStore<ListSettings>(SETTINGS_PREFIX, (value) => {
 const NO_SETTINGS: ListSettings = { perPage: null, collapsedColumns: null }
 const patchSchema = listSettingsSchema.partial().strict()
 
-const fieldErrorsOf = (error: z.ZodError) =>
-  Object.fromEntries(
-    error.issues.map((issue) => [issue.path.join(".") || "_", issue.message]),
-  )
-
 export function createListSettingsHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
@@ -212,12 +207,13 @@ export function createListSettingsHandlers({
       async ({ params, request }) => {
         const userId = await guard()
         if (typeof userId !== "string") return userId
-        const parsed = patchSchema.safeParse(await request.json())
+        const input: unknown = await request.json()
+        const parsed = patchSchema.safeParse(input)
         if (!parsed.success)
           return errorResponse(422, {
             code: "validation",
             message: "Validation failed",
-            fieldErrors: fieldErrorsOf(parsed.error),
+            fieldErrors: zodFieldErrors(parsed.error, input),
           })
         const all = settingsStore.read(userId)
         const resource = String(params.resource)

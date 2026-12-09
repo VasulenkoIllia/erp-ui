@@ -14,6 +14,7 @@ import {
 import { useCompanyProfile } from "@/registry/hooks/use-company-profile"
 import { useHasPermission } from "@/registry/hooks/use-me"
 import { isApiError } from "@/registry/lib/api"
+import { FIELD_ERROR_CODES, fieldErrorCode } from "@/registry/lib/api-errors"
 import {
   COMPANY_IMAGE_MAX_BYTES,
   COMPANY_IMAGE_TYPES,
@@ -72,9 +73,11 @@ function ImageField({
         toast.success(done)
       })
       .catch((failure: unknown) => {
-        const code = isApiError(failure) ? failure.fieldErrors?.file : undefined
+        const sent = isApiError(failure) ? failure.fieldErrors?.file : undefined
+        const code = sent && fieldErrorCode(sent)
         if (code === "type") setError(t("companySettings.fileType"))
-        else if (code === "tooLarge") setError(t("companySettings.fileSize"))
+        else if (code === FIELD_ERROR_CODES.tooLarge)
+          setError(t("companySettings.fileSize"))
         else if (code) setError(fieldError(failure, "file") ?? undefined)
         else toast.error(errorText(failure))
       })

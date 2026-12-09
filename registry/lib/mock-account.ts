@@ -66,6 +66,8 @@ import {
   writeMockSession,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import { ownedByMockCompany, withoutMockScope } from "@/registry/lib/mock-scope"
 import { permissionScope } from "@/registry/lib/roles"
 
@@ -407,9 +409,16 @@ export function createAccountHandlers({
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const url = new URL(request.url)
+      // Стрічка без переліку полів: перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(
+        url.searchParams,
+        null,
+        FEED_MAX_PER_PAGE,
+      )
+      if (tooLarge) return tooLarge
       const page = Math.max(1, Number(url.searchParams.get("page")) || 1)
       const perPage = Math.min(
-        100,
+        FEED_MAX_PER_PAGE,
         Math.max(1, Number(url.searchParams.get("perPage")) || 20),
       )
       const all = loadState(user).signIns
@@ -441,7 +450,7 @@ export function createAccountHandlers({
           ["position", 100],
           ["signature", 1000],
         ] as const)
-          if ((text(key)?.length ?? 0) > max) fields[key] = "tooLong"
+          if ((text(key)?.length ?? 0) > max) fields[key] = "too_long"
         const phone = text("phone")
         if (phone && phone.replace(/\D/g, "").length < 10)
           fields.phone = "invalid"
@@ -481,7 +490,7 @@ export function createAccountHandlers({
           return validation({ file: "required" })
         if (!file.type.startsWith("image/")) return validation({ file: "type" })
         if (file.size > AVATAR_MAX_BYTES)
-          return validation({ file: "tooLarge" })
+          return validation({ file: "too_large" })
         const bytes = new Uint8Array(await file.arrayBuffer())
         let binary = ""
         for (const byte of bytes) binary += String.fromCharCode(byte)
@@ -536,7 +545,7 @@ export function createAccountHandlers({
         const fields: Record<string, string> = {}
         const name = body.name?.trim() ?? ""
         if (!name) fields.name = "required"
-        else if (name.length > NAME_MAX) fields.name = "tooLong"
+        else if (name.length > NAME_MAX) fields.name = "too_long"
         const allowed = new Set(
           tokenScopes(access.permissions, "uk").map((scope) => scope.id),
         )

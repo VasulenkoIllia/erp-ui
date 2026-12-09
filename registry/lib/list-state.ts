@@ -16,6 +16,7 @@
 import type { SortPayload } from "@/registry/lib/ra-core"
 
 import { formatSort, parseSort, type FilterValue } from "@/registry/lib/api"
+import type { StaleListParams } from "@/registry/lib/list-params"
 
 export type ListFilter = Record<string, FilterValue>
 
@@ -163,6 +164,31 @@ export function listStateFromParams(
       layout !== null && layouts.includes(layout) ? layout : layouts[0]
   }
   return state
+}
+
+/**
+ * Стан без того, чого сервер не знає (422 `unknown_field`, ADR-0111): названі ключі фільтра панелі
+ * прибрано, сортування — за замовчуванням. `null` — прибрати нічого: поле належить вкладці чи
+ * постійному фільтру списку, а сортування вже за замовчуванням.
+ */
+export function withoutStaleParams(
+  state: ListState,
+  defaults: ListDefaults,
+  stale: StaleListParams,
+): { state: ListState; dropped: StaleListParams } | null {
+  const filter = stale.filter.filter((key) => Object.hasOwn(state.filter, key))
+  const sort = stale.sort && !sameSort(state.sort, defaults.sort)
+  if (!filter.length && !sort) return null
+  return {
+    state: {
+      ...state,
+      filter: Object.fromEntries(
+        Object.entries(state.filter).filter(([key]) => !filter.includes(key)),
+      ),
+      sort: sort ? defaults.sort : state.sort,
+    },
+    dropped: { filter, sort },
+  }
 }
 
 /** Чи є в адресі параметри списку: ні — сторінку відкрили «начисто», діє вид за замовчуванням. */

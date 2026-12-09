@@ -664,7 +664,7 @@ describe("налаштування компанії (ADR-0014)", () => {
     ).rejects.toMatchObject({ fieldErrors: { file: "type" } })
     await expect(
       auth.company.uploadImage("logo", png(1024 * 1024 + 1)),
-    ).rejects.toMatchObject({ fieldErrors: { file: "tooLarge" } })
+    ).rejects.toMatchObject({ fieldErrors: { file: "too_large" } })
 
     const url = await auth.company.uploadImage("stamp", png(16))
     expect(url).toMatch(/^data:image\/png;base64,/)

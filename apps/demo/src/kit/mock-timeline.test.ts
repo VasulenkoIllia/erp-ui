@@ -213,6 +213,14 @@ describe("запис у стрічку", () => {
     expect((await api.list(TARGET, "message", 1, 20)).total).toBe(1)
   })
 
+  it("той самий `requestId` з іншим тілом — 409 request_id_reused", async () => {
+    await api.post(TARGET, { requestId: "same", kind: "message", body: BODY })
+    await expect(
+      api.post(TARGET, { requestId: "same", kind: "note", body: BODY }),
+    ).rejects.toMatchObject({ status: 409, code: "request_id_reused" })
+    expect((await api.list(TARGET, "message", 1, 20)).total).toBe(1)
+  })
+
   it("порожній текст — помилка поля", async () => {
     const error = await failure(
       api.post(TARGET, {

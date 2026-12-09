@@ -8,6 +8,7 @@ import {
   changeMockTimeline,
   colleagueOf,
   handledTimelineRequests,
+  timelineRequestPrints,
   invalidTimeline,
   notifyMockTimeline,
   timelineConflict,
@@ -31,6 +32,8 @@ export async function addActivity(
   const payload = (await request.json()) as { requestId?: string }
   if (!payload.requestId) return invalidTimeline("requestId")
   const onceKey = `${access.key}/${payload.requestId}`
+  const reused = timelineRequestPrints.conflict(onceKey, payload)
+  if (reused) return reused
   if (handledTimelineRequests.has(onceKey))
     return json(handledTimelineRequests.get(onceKey), { status: 201 })
   const parsed = timelineActivityInputSchema.safeParse(payload)
@@ -50,6 +53,7 @@ export async function addActivity(
     activities.push(activity)
   })
   handledTimelineRequests.set(onceKey, activity)
+  timelineRequestPrints.remember(onceKey, payload)
   notifyMockTimeline(access.resource, access.id, access.companyId)
   return json(activity, { status: 201 })
 }

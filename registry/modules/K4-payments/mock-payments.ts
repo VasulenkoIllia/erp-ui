@@ -247,7 +247,8 @@ export function paymentFromRequest(
   | { request: PaymentRequest; body: Record<string, unknown> }
   | { fieldErrors: Record<string, string> } {
   const parsed = paymentRequestSchema.safeParse(raw)
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
+  if (!parsed.success)
+    return { fieldErrors: fieldErrors(parsed.error, raw ?? {}) }
   const request = parsed.data
   const built = allocate(request, invoices, companyId, rule)
   if ("fieldErrors" in built) return built

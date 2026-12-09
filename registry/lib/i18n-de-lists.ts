@@ -19,6 +19,10 @@ export const deLists = {
     active: "Aktive Filter",
     remove: "Filter „{{label}}“ entfernen",
     clearAll: "Filter zurücksetzen",
+    staleFilter:
+      "Der Server kann nicht filtern nach: {{fields}}. Der Filter wurde entfernt.",
+    staleSort:
+      "Der Server kann nach diesem Feld nicht sortieren. Die Sortierung wurde zurückgesetzt.",
     clearDraft: "Leeren",
     apply: "Anwenden",
     from: "Von",
@@ -197,6 +201,10 @@ export const deLists = {
     serverErrors: {
       duplicate: "Ein anderer Datensatz hat bereits diesen Wert",
       tooLong: "Der Wert ist zu lang",
+      tooShort: "Der Wert ist zu kurz",
+      tooLarge: "Der Wert ist zu groß",
+      tooSmall: "Der Wert ist zu klein",
+      tooMany: "Zu viele Werte",
       invalid:
         "Der Server hat diesen Wert nicht akzeptiert. Bitte prüfen Sie ihn.",
       periodLocked:
@@ -469,6 +477,10 @@ export const deLists = {
       required: "Pflichtfeld ist leer",
       invalid: "der Wert ist ungültig",
       duplicate: "dieser Wert existiert bereits",
+      too_long: "der Wert ist zu lang",
+      too_short: "der Wert ist zu kurz",
+      too_large: "der Wert ist zu groß",
+      too_small: "der Wert ist zu klein",
       forbidden: "keine Berechtigung, diesen Datensatz zu ändern",
       no_answer:
         "der Server hat zu dieser Zeile nicht geantwortet, versuchen Sie es erneut",

@@ -12,6 +12,9 @@ export const enLists = {
     active: "Active filters",
     remove: "Remove filter “{{label}}”",
     clearAll: "Clear filters",
+    staleFilter:
+      "The server cannot filter by: {{fields}}. The filter was removed.",
+    staleSort: "The server cannot sort by this field. Sorting was reset.",
     clearDraft: "Clear",
     apply: "Apply",
     from: "From",

@@ -4,7 +4,14 @@
  */
 import { z } from "zod"
 
+import { MAX_PER_PAGE } from "@/registry/lib/api"
+import {
+  API_ERROR_STATUS,
+  CLIENT_ERROR_CODES,
+  FIELD_ERROR_CODES,
+} from "@/registry/lib/api-errors"
 import type { Endpoint, EndpointMap } from "@/registry/lib/endpoints"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import type { ModuleResource } from "@/registry/lib/module-core"
 
 /** Вузол JSON Schema, як його дає `z.toJSONSchema`: лише те, що читає довідник. */
@@ -195,6 +202,48 @@ const HEADER = [
   "",
 ]
 
+const codeList = (codes: readonly string[]) =>
+  codes.map((code) => `\`${code}\``).join(", ")
+
+/** Розділ «Помилки й краї» з переліку кодів (`lib/api-errors`, ADR-0111). */
+function errorsSection(): string[] {
+  return [
+    "## Помилки й краї",
+    "",
+    "Відповідь-помилка — `{ code, message, fieldErrors?, providerCode?, providerMessage?, current? }` з",
+    "HTTP-статусом (ADR-0002). Перелік кодів — `lib/api-errors` (ADR-0111): код пишеться малими літерами з `_`.",
+    "",
+    "| Код | Статус |",
+    "| --- | --- |",
+    ...Object.entries(API_ERROR_STATUS).map(
+      ([code, status]) =>
+        `| \`${code}\` | ${code === "server" ? "5xx" : String(status)} |`,
+    ),
+    "",
+    `Коди, які ставить клієнт (сервер їх не шле): ${codeList(CLIENT_ERROR_CODES)}.`,
+    "",
+    `Спільні коди полів у \`fieldErrors\` (\`поле → код\`): ${codeList(Object.values(FIELD_ERROR_CODES))}. Свої коди`,
+    "контракту (`period_locked`, `exceeds_debt`, `year_required`) — у шапці його файла й ADR зі стовпця «Норма».",
+    "Сервер на TypeScript зводить помилку zod до коду функцією `zodFieldErrors`.",
+    "",
+    "Краї (ADR-0111):",
+    "",
+    `- \`perPage\` понад ${String(MAX_PER_PAGE)} — 422 \`validation\`, \`fieldErrors: { perPage: "too_large" }\`; сторінку сервер не обрізає.`,
+    `  Службові стрічки (журнал аудиту, сповіщення, сесії, входи, доставки вебхука, стрічка запису, «Мої справи»,`,
+    `  збережені види) мають стелю ${String(FEED_MAX_PER_PAGE)} і понад неї відмовляють так само.`,
+    "- Фільтр за полем, якого ресурс не має, — 422 `validation` з `unknown_field` біля ключа, як він прийшов",
+    '  (`{ salary_gte: "unknown_field" }`); сортування за таким полем — `{ sort: "unknown_field" }`, сума —',
+    '  `{ sumOf: "unknown_field" }`.',
+    "- `q` — пошук підрядка без урахування регістру по полях пошуку ресурсу.",
+    "- Сортування: порожні значення (`null`) — останніми за зростанням і першими за спаданням; рядки — за",
+    "  правилами мови компанії.",
+    "- `requestId` — ключ ідемпотентності в межах компанії й адреси, живе не менше доби: повтор із тим самим",
+    "  тілом повертає перший результат, з іншим тілом — 409 `request_id_reused`.",
+    "- Дата документа — календарний день `РРРР-ММ-ДД`; значення з часом — 422 `invalid` біля поля (ADR-0112).",
+    "",
+  ]
+}
+
 export function renderApiReference(
   groups: readonly EndpointGroup[],
   modules: readonly ModuleReference[],
@@ -215,6 +264,7 @@ export function renderApiReference(
     "назва ресурсу, запис — за схемою з `contract.ts` модуля. Право — `<ресурс>:<дія>`.",
     "",
     ...modules.flatMap(moduleSection),
+    ...errorsSection(),
   ]
     .join("\n")
     .replace(/\n+$/, "\n")

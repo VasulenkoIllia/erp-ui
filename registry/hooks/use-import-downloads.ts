@@ -1,6 +1,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 
+import { fieldErrorCode } from "@/registry/lib/api-errors"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukImport } from "@/registry/lib/i18n-uk-import"
 import {
@@ -28,6 +29,10 @@ const ROW_ERROR_CODES = [
   "invalid",
   "duplicate",
   "forbidden",
+  "too_long",
+  "too_short",
+  "too_large",
+  "too_small",
   "ambiguous_number",
   "no_answer",
 ] as const
@@ -41,10 +46,12 @@ export function useImportErrorText(target: ImportTarget) {
   const t = useErpUiT(ukImport)
   return React.useCallback(
     ({ code, field: key }: ImportRowError) => {
+      // Модуль бачить код, як його надіслав сервер; кіт читає й попереднє написання (ADR-0111).
+      const known = fieldErrorCode(code)
       const message =
         target.errorLabel?.(code) ??
-        (isRowErrorCode(code)
-          ? t(`importWizard.errors.${code}`)
+        (isRowErrorCode(known)
+          ? t(`importWizard.errors.${known}`)
           : t("importWizard.errors.unknown", { code }))
       const field = target.fields.find((item) => item.key === key)
       return field

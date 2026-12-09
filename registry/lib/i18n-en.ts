@@ -243,6 +243,12 @@ export const en = {
       "This account is blocked. Contact your company administrator.",
     transition_not_allowed:
       "This action isn't available in the record's status",
+    method_not_allowed: "The server doesn't support this action",
+    pin_limit:
+      "You have pinned as many records as you can. Unpin one to pin another.",
+    restore_conflict: "Can't restore: another record took this record's place",
+    request_id_reused:
+      "This request was already processed with different data. Check what was saved. To send new data, open the form again",
     unknown: "Something went wrong. Please try again",
     chunk_load:
       "Part of the app failed to load. Reload the page: a new version may be out",

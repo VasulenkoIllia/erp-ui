@@ -426,6 +426,8 @@ export const deDocuments = {
     unsupported:
       "Der Server dieser Anwendung führt keine gesperrten Zeiträume.",
     lockedThrough: "Gesperrt bis",
+    companyDay:
+      "Im Unternehmen ist jetzt der {{date}}: Tage richten sich nach dessen Zeitzone ({{zone}}).",
     lockedThroughHint:
       "Der letzte gesperrte Tag. Leer lassen, wenn keine Zeiträume gesperrt sind. Der heutige Tag bleibt offen.",
     closeMonth: "{{month}} sperren",

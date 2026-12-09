@@ -10,6 +10,7 @@ import type { HttpHandler } from "msw/http"
 import { z } from "zod"
 
 import { API_PREFIX } from "@/registry/lib/api"
+import { zodFieldErrors } from "@/registry/lib/api-errors"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
@@ -21,6 +22,7 @@ import {
   randomToken,
   unauthenticated,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
 import {
   DUPLICATE_VIEW_NAME,
   sameViewName,
@@ -68,12 +70,8 @@ const validation = (fieldErrors: Record<string, string>) =>
     fieldErrors,
   })
 
-const issuesByField = (error: z.ZodError) =>
-  validation(
-    Object.fromEntries(
-      error.issues.map((issue) => [issue.path.join(".") || "_", issue.message]),
-    ),
-  )
+const issuesByField = (error: z.ZodError, input: unknown) =>
+  validation(zodFieldErrors(error, input))
 
 const notFound = () =>
   errorResponse(404, { code: "not_found", message: "View not found" })
@@ -110,9 +108,12 @@ export function createSavedViewHandlers({
     mockEndpoint(baseUrl, SAVED_VIEW_ENDPOINTS.list, async ({ request }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
+      const params = new URL(request.url).searchParams
+      // Єдиний фільтр видів — `resource`: тут перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(params, null, SAVED_VIEWS_PER_PAGE)
+      if (tooLarge) return tooLarge
       if (scenarioFor(MOCK_VIEWS_RESOURCE) === "empty")
         return json({ data: [], total: 0 })
-      const params = new URL(request.url).searchParams
       const resource = params.get("resource")
       const perPage = Math.min(
         SAVED_VIEWS_PER_PAGE,
@@ -132,8 +133,9 @@ export function createSavedViewHandlers({
     mockEndpoint(baseUrl, SAVED_VIEW_ENDPOINTS.create, async ({ request }) => {
       const userId = await guard()
       if (typeof userId !== "string") return userId
-      const parsed = savedViewInputSchema.safeParse(await request.json())
-      if (!parsed.success) return issuesByField(parsed.error)
+      const input: unknown = await request.json()
+      const parsed = savedViewInputSchema.safeParse(input)
+      if (!parsed.success) return issuesByField(parsed.error, input)
       const views = read(userId)
       const view: SavedView = {
         ...parsed.data,
@@ -175,14 +177,15 @@ export function createSavedViewHandlers({
             current,
           })
         }
-        const parsed = savedViewSchema.safeParse({
+        const next = {
           ...current,
           ...changes,
           id: current.id,
           resource: current.resource,
           version: current.version + 1,
-        })
-        if (!parsed.success) return issuesByField(parsed.error)
+        }
+        const parsed = savedViewSchema.safeParse(next)
+        if (!parsed.success) return issuesByField(parsed.error, next)
         if (taken(views, parsed.data))
           return validation({ name: DUPLICATE_VIEW_NAME })
         write(userId, upsertView(views, parsed.data, bump))

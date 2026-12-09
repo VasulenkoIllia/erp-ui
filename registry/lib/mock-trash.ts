@@ -20,7 +20,7 @@ import type { HttpHandler } from "msw/http"
 import { API_PREFIX, fromSearchParams } from "@/registry/lib/api"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
-import type { MockRecord } from "@/registry/lib/mock-records"
+import { invalidListParams, type MockRecord } from "@/registry/lib/mock-records"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -180,6 +180,9 @@ export function createTrashMocks({
       if (access instanceof Response) return access
       const { user, companyId, permissions } = access
       const params = new URL(request.url).searchParams
+      // Єдиний фільтр кошика — `resource`: перевіряється лише розмір сторінки (ADR-0111).
+      const invalid = invalidListParams(params, null)
+      if (invalid) return invalid
       const { page, perPage } = fromSearchParams(params)
       const resources = params.getAll("resource")
       for (const resource of resources) {

@@ -21,9 +21,10 @@ import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import { hasPermission } from "@/registry/lib/auth"
-import { todayIn, type CalendarDate } from "@/registry/lib/dates"
+import { isCalendarDate, type CalendarDate } from "@/registry/lib/dates"
 import { validation } from "@/registry/lib/mock-account-state"
 import { recordAudit } from "@/registry/lib/mock-audit"
+import { mockCompanyTimeZone } from "@/registry/lib/mock-company"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { fieldErrors } from "@/registry/lib/mock-records"
@@ -54,6 +55,7 @@ import {
   PERIOD_LOCK_ID,
   PERIOD_LOCKED,
   periodLockExceptionInputSchema,
+  periodLockToday,
   periodLockUpdateSchema,
   reopensPeriod,
   type PeriodLock,
@@ -132,6 +134,8 @@ export function createPeriodLockMocks({
   baseUrl = API_PREFIX,
   now = Date.now,
 }: MockPeriodLockOptions = {}) {
+  // Пояс компанії — з її профілю в моках (ADR-0112): те саме джерело, що й дата сторно модулів.
+  const timeZone = mockCompanyTimeZone
   let store: Map<string, CompanyLock> | null = null
   const locks = () =>
     (store ??= new Map(
@@ -231,10 +235,15 @@ export function createPeriodLockMocks({
         isClosedFor(record.companyId, actor.id, record[dateField])
           ? Object.fromEntries(marked.map((action) => [action, PERIOD_LOCKED]))
           : undefined,
-      validateWrite: (next, { user, companyId, previous }) =>
-        isClosedFor(previous?.companyId ?? companyId, user.id, next[dateField])
+      validateWrite: (next, { user, companyId, previous }) => {
+        const date = next[dateField]
+        // Дата документа — календарний день: значення з часом обійшло б закриття (ADR-0112).
+        if (date !== undefined && date !== null && !isCalendarDate(date))
+          return { [dateField]: "invalid" }
+        return isClosedFor(previous?.companyId ?? companyId, user.id, date)
           ? { [dateField]: PERIOD_LOCKED }
-          : undefined,
+          : undefined
+      },
       afterWrite: (next, { user, companyId, previous }) => {
         const record = next ?? previous
         if (!record) return
@@ -287,16 +296,14 @@ export function createPeriodLockMocks({
           current: viewOf(lock, scoped.user, now()),
         })
       const parsed = periodLockUpdateSchema.safeParse(raw)
-      if (!parsed.success) return validation(fieldErrors(parsed.error))
+      if (!parsed.success) return validation(fieldErrors(parsed.error, raw))
       const { reason } = parsed.data
       const lockedThrough =
         parsed.data.lockedThrough === undefined
           ? lock.lockedThrough
           : parsed.data.lockedThrough
-      if (
-        lockedThrough &&
-        isLockDateTooLate(lockedThrough, todayIn(undefined, new Date(now())))
-      )
+      const today = periodLockToday(timeZone(scoped.companyId), new Date(now()))
+      if (lockedThrough && isLockDateTooLate(lockedThrough, today))
         return validation({ lockedThrough: "future" })
       if (reopensPeriod(lock.lockedThrough, lockedThrough) && !reason)
         return validation({ reason: "required" })
@@ -349,17 +356,21 @@ export function createPeriodLockMocks({
           !hasPermission(scoped.permissions, PERIOD_LOCK_EXCEPTIONS, "create")
         )
           return forbidden(`${PERIOD_LOCK_EXCEPTIONS}:create`)
-        const parsed = periodLockExceptionInputSchema.safeParse(
-          await request.json().catch(() => undefined),
-        )
-        if (!parsed.success) return validation(fieldErrors(parsed.error))
+        const input: unknown = await request.json().catch(() => undefined)
+        const parsed = periodLockExceptionInputSchema.safeParse(input)
+        if (!parsed.success)
+          return validation(fieldErrors(parsed.error, input ?? {}))
         const { userId, until, reason } = parsed.data
         const user = memberOf(userId, scoped.companyId)
         const errors: Record<string, string> = {}
         if (!user) errors.userId = "not_found"
         else if (activeException(scoped.companyId, user.id))
           errors.userId = "duplicate"
-        const untilIssue = exceptionUntilIssue(until, now())
+        const untilIssue = exceptionUntilIssue(
+          until,
+          now(),
+          timeZone(scoped.companyId),
+        )
         if (untilIssue) errors.until = untilIssue
         if (!user || Object.keys(errors).length) return validation(errors)
         const exception: PeriodLockException = {

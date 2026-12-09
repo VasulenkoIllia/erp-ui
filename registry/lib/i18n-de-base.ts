@@ -211,6 +211,13 @@ export const deBase = {
       "Das Konto ist gesperrt. Wenden Sie sich an den Administrator Ihres Unternehmens.",
     transition_not_allowed:
       "Diese Aktion ist für einen Datensatz in diesem Status nicht möglich",
+    method_not_allowed: "Der Server unterstützt diese Aktion nicht",
+    pin_limit:
+      "Die maximale Zahl angehefteter Datensätze ist erreicht. Lösen Sie einen, um einen anderen anzuheften.",
+    restore_conflict:
+      "Wiederherstellen nicht möglich: Ein anderer Datensatz hat den Platz dieses Datensatzes eingenommen",
+    request_id_reused:
+      "Diese Anfrage wurde bereits mit anderen Daten ausgeführt. Prüfen Sie, was gespeichert wurde. Um neue Daten zu senden, öffnen Sie das Formular erneut",
     unknown: "Etwas ist schiefgelaufen. Versuchen Sie es erneut",
     chunk_load:
       "Ein Teil der Anwendung konnte nicht geladen werden. Laden Sie die Seite neu: Möglicherweise gibt es eine neue Version",

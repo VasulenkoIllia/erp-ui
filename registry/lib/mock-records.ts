@@ -3,13 +3,15 @@
  * доступу до ресурсу (ADR-0037, ADR-0039). Чисті функції без MSW; обробники —
  * `createResourceHandlers` (`lib/mocks`).
  */
-import type { z } from "zod"
+import { z } from "zod"
 
 import {
   parseFilterKey,
   type FilterValue,
   type SortField,
 } from "@/registry/lib/api"
+import { zodFieldErrors } from "@/registry/lib/api-errors"
+import { listParamErrors } from "@/registry/lib/list-params"
 import { mockResponsibleErrors } from "@/registry/lib/mock-responsible"
 import { errorResponse, type MockUser } from "@/registry/lib/mock-server"
 import {
@@ -141,6 +143,37 @@ export function filterMockRecords<T extends MockRecord>(
   })
 }
 
+/**
+ * Поля ресурсу, за якими список фільтрує й сортує (ADR-0111): ключі схеми запису. `null` — схема не
+ * простий об'єкт (перетворення `.transform`, об'єднання, `looseObject`): її полів не перелічити, тож мок
+ * невідомого поля не відхиляє й перевіряє лише розмір сторінки. Бекенд відхиляє для кожного ресурсу.
+ */
+export function mockListFields(schema: z.ZodType): ReadonlySet<string> | null {
+  if (!(schema instanceof z.ZodObject)) return null
+  const { catchall } = schema.def
+  if (catchall && !(catchall instanceof z.ZodNever)) return null
+  return new Set(Object.keys(schema.shape))
+}
+
+/**
+ * Відповідь 422 на параметри списку, яких сервер не приймає (ADR-0111), або `null`. `fields: null` —
+ * свій список без переліку полів: перевіряється лише розмір сторінки; `maxPerPage` — його менша стеля.
+ */
+export function invalidListParams(
+  sp: URLSearchParams,
+  fields: ReadonlySet<string> | null,
+  maxPerPage?: number,
+) {
+  const errors = listParamErrors(sp, fields, maxPerPage)
+  return errors
+    ? errorResponse(422, {
+        code: "validation",
+        message: `List parameters: ${Object.keys(errors).join(", ")}`,
+        fieldErrors: errors,
+      })
+    : null
+}
+
 const collator = new Intl.Collator("uk", { numeric: true, sensitivity: "base" })
 
 function compare(a: unknown, b: unknown): number {
@@ -166,11 +199,8 @@ export function sortMockRecords<T extends MockRecord>(
   })
 }
 
-export function fieldErrors(error: z.ZodError): Record<string, string> {
-  return Object.fromEntries(
-    error.issues.map((issue) => [issue.path.join(".") || "_", issue.message]),
-  )
-}
+/** Помилки схеми кодами переліку (ADR-0111); `input` — тіло, яке вона розбирала. */
+export const fieldErrors = zodFieldErrors
 
 /** Хто питає про записи ресурсу, що запис забороняє й кому його можна передати. */
 export function mockResourceAccess<T extends MockRecord>({

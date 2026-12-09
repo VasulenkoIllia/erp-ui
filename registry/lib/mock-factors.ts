@@ -304,7 +304,7 @@ export function createFactorHandlers({
       }
       const name = body.name?.trim() ?? ""
       if (!name) return validation({ name: "required" })
-      if (name.length > NAME_MAX) return validation({ name: "tooLong" })
+      if (name.length > NAME_MAX) return validation({ name: "too_long" })
       if (!body.credential?.id) return validation({ credential: "invalid" })
       return enroll(guard, newFactor("passkey", { name }))
     }),
@@ -320,7 +320,7 @@ export function createFactorHandlers({
         const { name: raw } = (await request.json()) as { name?: string }
         const name = raw?.trim() ?? ""
         if (!name) return validation({ name: "required" })
-        if (name.length > NAME_MAX) return validation({ name: "tooLong" })
+        if (name.length > NAME_MAX) return validation({ name: "too_long" })
         const factor = loadState(user).factors.find((f) => f.id === params.id)
         if (!factor) return notFound()
         const renamed = { ...factor, name }

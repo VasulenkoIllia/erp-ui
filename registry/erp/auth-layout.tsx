@@ -220,6 +220,13 @@ export function useAfterLogin(fallback = "/") {
   }, [navigate, queryClient, target])
 }
 
+/**
+ * Ключ рядка за кодом поля: код — `too_long` (ADR-0111), ключ — `tooLong`. Попереднє написання коду
+ * (`tooLong`) збігається з ключем, тож сервер зі старими кодами дає той самий текст.
+ */
+const fieldErrorKey = (code: string) =>
+  code.replace(/_([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase())
+
 /** Текст помилки поля з `fieldErrors` сервера (`weak`, `taken`…) мовою інтерфейсу. */
 export function useFieldError(): (
   error: unknown,
@@ -231,7 +238,7 @@ export function useFieldError(): (
       if (!isApiError(error)) return null
       const code = error.fieldErrors?.[field]
       if (!code) return null
-      const key = `auth.fieldErrors.${code}` as ErpUiKey
+      const key = `auth.fieldErrors.${fieldErrorKey(code)}` as ErpUiKey
       const text = t(key)
       return text === key ? t("auth.fieldErrors.invalid") : text
     },

@@ -25,6 +25,7 @@ import {
   unauthenticated,
   type MockUser,
 } from "@/lib/mock-server"
+import { invalidListParams } from "@/lib/mock-records"
 import { createTimelineHandlers } from "@/lib/mock-timeline"
 import {
   readMockTimelineRecords,
@@ -75,8 +76,11 @@ function myActivitiesHandler(
       if (!user) return unauthenticated()
       const access = mockRequestPermissions(request, user)
       if (access instanceof Response) return access
-      if (scenario === "empty") return json({ data: [], total: 0 })
       const params = new URL(request.url).searchParams
+      // Фільтри «Моїх справ» свої (`dueFrom`, `dueTo`): тут перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(params, null, TIMELINE_MAX_PER_PAGE)
+      if (tooLarge) return tooLarge
+      if (scenario === "empty") return json({ data: [], total: 0 })
       const dueFrom = params.get("dueFrom")
       const dueTo = params.get("dueTo")
       const all = targets

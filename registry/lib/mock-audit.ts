@@ -41,6 +41,8 @@ import {
   unauthenticated,
   type MockScope,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import {
   inMockScope,
   mockGrantsService,
@@ -324,11 +326,14 @@ export function createAuditHandlers({
     mockEndpoint(baseUrl, AUDIT_ENDPOINTS.events, async ({ request }) => {
       const access = await guard(request)
       if (access instanceof Response) return access
-      if (scenarioFor("audit") === "empty") return json({ data: [], total: 0 })
       const params = new URL(request.url).searchParams
+      // Фільтри журналу свої (`lib/audit`): тут перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(params, null, FEED_MAX_PER_PAGE)
+      if (tooLarge) return tooLarge
+      if (scenarioFor("audit") === "empty") return json({ data: [], total: 0 })
       const page = Math.max(1, Number(params.get("page")) || 1)
       const perPage = Math.min(
-        100,
+        FEED_MAX_PER_PAGE,
         Math.max(1, Number(params.get("perPage")) || 20),
       )
       const events = filtered(request, access.companyId)

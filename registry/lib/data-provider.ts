@@ -37,6 +37,7 @@ import type {
 
 import {
   listSumsSchema,
+  MAX_PER_PAGE,
   RESERVED_LIST_PARAMS,
   toSearchParams,
   type ApiClient,
@@ -198,6 +199,14 @@ function sortOf(params: GetListParams): SortField[] {
   return field ? [{ field, order: order === "DESC" ? "desc" : "asc" }] : []
 }
 
+/** `id` добірки частинами, кожна на одну сторінку списку. */
+function idChunks(ids: readonly string[]): string[][] {
+  const chunks: string[][] = []
+  for (let start = 0; start < ids.length; start += MAX_PER_PAGE)
+    chunks.push(ids.slice(start, start + MAX_PER_PAGE))
+  return chunks
+}
+
 /** Лише змінені поля: менше конфліктів і менший запит. */
 export function changedFields(
   data: Record<string, unknown>,
@@ -285,12 +294,17 @@ export function createDataProvider(
     },
 
     getMany: async (resource, { ids, signal }) => {
-      const { data } = await list(
-        resource,
-        { pagination: { page: 1, perPage: ids.length }, signal },
-        { id: ids.map(String) },
+      // Сторінку понад `MAX_PER_PAGE` сервер відхиляє (ADR-0111): більша добірка йде частинами.
+      const parts = await Promise.all(
+        idChunks(ids.map(String)).map((chunk) =>
+          list(
+            resource,
+            { pagination: { page: 1, perPage: chunk.length }, signal },
+            { id: chunk },
+          ),
+        ),
       )
-      return { data } as never
+      return { data: parts.flatMap((part) => part.data) } as never
     },
 
     getManyReference: async (resource, params) => {

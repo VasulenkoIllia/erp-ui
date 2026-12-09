@@ -11,6 +11,7 @@ import type { CalendarDate } from "@/lib/dates"
 import { validation } from "@/lib/mock-account-state"
 import { mockRequestPermissions } from "@/lib/mock-company-roles"
 import { mockEndpoint } from "@/lib/mock-endpoint"
+import { invalidListParams } from "@/lib/mock-records"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import { mockGrantsRecords } from "@/lib/mock-scope"
 import {
@@ -103,9 +104,11 @@ export function createAgingHandler({
         code: "forbidden",
         message: `Missing permission ${INVOICES}:read`,
       })
-    const { page, perPage, sort, filter } = fromSearchParams(
-      new URL(request.url).searchParams,
-    )
+    const query = new URL(request.url).searchParams
+    // Рядки боргів рахує сервер, схеми запису немає: перевіряється лише розмір сторінки (ADR-0111).
+    const invalid = invalidListParams(query, null)
+    if (invalid) return invalid
+    const { page, perPage, sort, filter } = fromSearchParams(query)
     const { buckets, ...rowFilter } = filter
     const bounds = boundsOf(buckets)
     if (!bounds) return validation({ buckets: "invalid" })

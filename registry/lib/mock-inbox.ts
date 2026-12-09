@@ -31,6 +31,8 @@ import {
   randomToken,
   unauthenticated,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import {
   NOTIFICATION_ENDPOINTS,
   type AppNotification,
@@ -133,11 +135,14 @@ export function createInboxHandlers({
       if (early) return early
       const user = currentMockUser()
       if (!user) return unauthenticated()
-      if (isEmpty()) return json({ data: [], total: 0, unread: 0 })
       const params = new URL(request.url).searchParams
+      // Стрічка без переліку полів: перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(params, null, FEED_MAX_PER_PAGE)
+      if (tooLarge) return tooLarge
+      if (isEmpty()) return json({ data: [], total: 0, unread: 0 })
       const page = Math.max(1, Number(params.get("page")) || 1)
       const perPage = Math.min(
-        100,
+        FEED_MAX_PER_PAGE,
         Math.max(1, Number(params.get("perPage")) || 20),
       )
       const all = read(user.id).sort((a, b) =>
