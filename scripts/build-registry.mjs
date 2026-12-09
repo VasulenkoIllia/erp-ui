@@ -105,6 +105,8 @@ const MODULE_FILES = [
   "README.md",
   "i18n/uk.json",
   "i18n/en.json",
+  "i18n/ru.json",
+  "i18n/de.json",
 ]
 
 function codeFiles() {

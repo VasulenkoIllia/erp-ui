@@ -113,7 +113,12 @@ export function createUsersModule({
     nav: [
       {
         id: "A2-users",
-        label: { uk: "Користувачі", en: "Users" },
+        label: {
+          uk: "Користувачі",
+          en: "Users",
+          ru: "Пользователи",
+          de: "Benutzer",
+        },
         href: paths.users,
         icon: MODULE_ICONS.A2,
       },
@@ -121,7 +126,12 @@ export function createUsersModule({
         ? [
             {
               id: "A2-roles",
-              label: { uk: "Ролі й права", en: "Roles & permissions" },
+              label: {
+                uk: "Ролі й права",
+                en: "Roles & permissions",
+                ru: "Роли и права",
+                de: "Rollen und Berechtigungen",
+              },
               href: paths.roles,
               icon: KeySquareIcon,
               access: { resource: ROLES, action: "read" },
@@ -132,7 +142,12 @@ export function createUsersModule({
         ? [
             {
               id: "A2-invitations",
-              label: { uk: "Запрошення", en: "Invitations" },
+              label: {
+                uk: "Запрошення",
+                en: "Invitations",
+                ru: "Приглашения",
+                de: "Einladungen",
+              },
               href: paths.invitations,
               icon: MailPlusIcon,
               access: { resource: USERS, action: "create" },

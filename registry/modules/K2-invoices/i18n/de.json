@@ -1,0 +1,409 @@
+{
+  "invoices": {
+    "title": "Kundenrechnungen",
+    "lead": "Kundenrechnungen: Entwürfe, ausgestellte und stornierte Rechnungen sowie Gegenbuchungen. Eine Rechnung erhält ihre Nummer, wenn sie ausgestellt wird.",
+    "create": "Rechnung erstellen",
+    "createDenied": "Keine Berechtigung, Rechnungen zu erstellen",
+    "search": "Nummer oder Kunde",
+    "tabsLabel": "Rechnungsstatus",
+    "tableLabel": "Kundenrechnungen",
+    "count_one": "{{value}} Rechnung",
+    "count_other": "{{value}} Rechnungen",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "number": "Nummer",
+      "client": "Kunde",
+      "status": "Status",
+      "date": "Datum",
+      "dueDate": "Zahlbar bis",
+      "total": "Betrag"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "date": "Datum",
+      "currency": "Währung"
+    },
+    "empty": {
+      "title": "Noch keine Rechnungen",
+      "description": "Erstellen Sie eine Rechnung für einen Kunden oder aus einem Auftrag: Positionen, Rabatte und Summen, danach stellen Sie sie aus."
+    },
+    "bulk": {
+      "rowLabel": "Rechnung {{number}}",
+      "rowLabelDraft": "Entwurf für {{client}} vom {{date}}",
+      "submit": {
+        "title_one": "{{value}} Rechnung ausstellen?",
+        "title_other": "{{value}} Rechnungen ausstellen?",
+        "description": "Ausgestellt werden nur Entwürfe: Jeder erhält eine Nummer und lässt sich danach nicht mehr ändern. Rechnungen in anderen Status und in einem gesperrten Zeitraum bleiben unverändert, der Bericht listet sie mit dem Grund auf.",
+        "confirm_one": "{{value}} Rechnung ausstellen",
+        "confirm_other": "{{value}} Rechnungen ausstellen",
+        "denied": "Keine Berechtigung, Rechnungen auszustellen",
+        "progress": "Rechnungen werden ausgestellt",
+        "done": "Rechnungen ausgestellt: {{value}}",
+        "partial": "{{done}} von {{total}} ausgestellt, nicht ausgestellt: {{failed}}",
+        "notAllowed": "Ausstellen lässt sich nur ein Entwurf"
+      },
+      "cancel": {
+        "title_one": "{{value}} Rechnung stornieren?",
+        "title_other": "{{value}} Rechnungen stornieren?",
+        "description": "Die Rechnungen werden ungültig, bleiben aber in der Liste. Der Grund gilt für alle und ist im Verlauf jeder Rechnung sichtbar. Entwürfe werden nicht storniert, sondern gelöscht; für eine Rechnung in einem gesperrten Zeitraum wird eine Gegenbuchung erstellt.",
+        "confirm_one": "{{value}} Rechnung stornieren",
+        "confirm_other": "{{value}} Rechnungen stornieren",
+        "denied": "Keine Berechtigung, Rechnungen zu stornieren",
+        "progress": "Rechnungen werden storniert",
+        "done": "Rechnungen storniert: {{value}}",
+        "partial": "{{done}} von {{total}} storniert, nicht storniert: {{failed}}",
+        "notAllowed": "Storniert wird nur eine ausgestellte Rechnung: Ein Entwurf wird gelöscht, eine stornierte ist bereits storniert"
+      },
+      "delete": {
+        "button": "Löschen",
+        "title_one": "{{value}} Rechnung löschen?",
+        "title_other": "{{value}} Rechnungen löschen?",
+        "description": "Endgültig gelöscht werden nur Entwürfe ohne Nummer. Eine ausgestellte Rechnung wird nicht gelöscht, sondern storniert oder gegengebucht: Solche Rechnungen bleiben, der Bericht listet sie mit dem Grund auf.",
+        "descriptionTrash": "In den Papierkorb kommen nur Entwürfe ohne Nummer. Eine ausgestellte Rechnung wird nicht gelöscht, sondern storniert oder gegengebucht: Solche Rechnungen bleiben, der Bericht listet sie mit dem Grund auf.",
+        "confirm_one": "{{value}} Rechnung löschen",
+        "confirm_other": "{{value}} Rechnungen löschen",
+        "progress": "Entwürfe werden gelöscht",
+        "done": "Entwürfe gelöscht: {{value}}",
+        "partial": "{{done}} von {{total}} gelöscht, nicht gelöscht: {{failed}}"
+      }
+    },
+    "trash": {
+      "row": "Rechnung {{number}}",
+      "rowDraft": "Entwurf für {{client}} vom {{date}}"
+    }
+  },
+  "debts": {
+    "title": "Kundenforderungen",
+    "lead": "Offene Beträge ausgestellter Rechnungen zum heutigen Tag: nach Kunden und nach Tagen seit „Zahlbar bis“. Der Betrag in Basiswährung wird zum Kurs der jeweiligen Rechnung berechnet.",
+    "search": "Kundenname",
+    "tableLabel": "Kundenforderungen",
+    "count_one": "{{value}} Forderung",
+    "count_other": "{{value}} Forderungen",
+    "columns": {
+      "client": "Kunde",
+      "total": "Gesamt",
+      "baseTotal": "Gesamt in Basiswährung"
+    },
+    "buckets": {
+      "notDue": "Noch nicht fällig",
+      "range_one": "{{from}}-{{to}} Tage",
+      "range_other": "{{from}}-{{to}} Tage",
+      "single_one": "{{count}} Tag",
+      "single_other": "{{count}} Tage",
+      "over_one": "Über {{count}} Tag",
+      "over_other": "Über {{count}} Tage"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "currency": "Währung"
+    },
+    "none": "keine",
+    "openInvoices": "offene Rechnungen in {{currency}}",
+    "empty": {
+      "title": "Keine Forderungen",
+      "description": "Alle ausgestellten Rechnungen sind bezahlt oder durch Gutschriften gedeckt. Ein Kunde erscheint hier, sobald ihm eine Rechnung ausgestellt wird."
+    }
+  },
+  "invoice": {
+    "title": "Rechnung",
+    "flow": "Rechnung",
+    "titleNumber": "Rechnung {{number}}",
+    "titleDraft": "Rechnung ohne Nummer",
+    "back": "Zurück zu den Rechnungen",
+    "statuses": {
+      "draft": "Entwurf",
+      "issued": "Ausgestellt",
+      "paid": "Bezahlt",
+      "cancelled": "Storniert",
+      "reversed": "Gegengebucht",
+      "reversal": "Gegenbuchung"
+    },
+    "actions": {
+      "submit": "Ausstellen",
+      "creditNote": "Gutschrift erstellen"
+    },
+    "confirm": {
+      "submit": {
+        "title": "Rechnung ausstellen?",
+        "description": "Die Rechnung erhält eine Nummer und lässt sich danach nicht mehr ändern. Fehler werden durch Stornieren und eine neue Kopie oder durch eine Gegenbuchung korrigiert.",
+        "action": "Rechnung ausstellen"
+      }
+    },
+    "fields": {
+      "client": "Kunde",
+      "date": "Datum",
+      "dueDate": "Zahlbar bis",
+      "total": "Betrag",
+      "baseTotal": "In Basiswährung",
+      "credited": "Gutschriften",
+      "paid": "Bezahlt",
+      "refunded": "Erstattet",
+      "debt": "Offener Betrag",
+      "overpaid": "Überzahlung",
+      "status": "Status"
+    },
+    "overdue": "Überfällig",
+    "exchange": {
+      "inBase": "in Basiswährung:",
+      "noRateShort": "kein Kurs",
+      "noRate": "Kein Kurs für {{currency}} zum {{date}} oder früher in der Wechselkurstabelle",
+      "rate": "Kurs {{rate}} zum {{date}}",
+      "rateDraft": "{{rate}}, wird beim Ausstellen der Rechnung festgeschrieben"
+    },
+    "periodLockHint": "Ein Fehler in einer Rechnung eines gesperrten Zeitraums wird durch eine Gegenbuchung korrigiert: Sie trägt das heutige Datum.",
+    "edit": "Bearbeiten",
+    "copy": "Kopieren",
+    "payment": {
+      "register": "Zahlung erfassen",
+      "denied": "Keine Berechtigung, Zahlungen zu erfassen"
+    },
+    "refund": {
+      "register": "Überzahlung erstatten",
+      "denied": "Keine Berechtigung für Rückerstattungen an Kunden"
+    },
+    "paymentLink": {
+      "open": "Zahlungslink",
+      "title": "Zahlung der Rechnung {{number}}",
+      "description": "Scannen Sie den QR-Code in einer Banking-App oder kopieren Sie den Link und senden Sie ihn an den Kunden: Die Bank öffnet eine Überweisung mit ausgefüllten Empfängerdaten, Betrag und Verwendungszweck.",
+      "loading": "Rechnung wird geladen",
+      "failed": "Die Rechnung konnte nicht geladen werden",
+      "settled": "Für diese Rechnung ist nichts mehr zu zahlen.",
+      "missing": "Link und QR-Code werden nicht erzeugt: {{reason}}. Die Angaben in der Rechnung stammen aus dem Zeitpunkt der Erstellung: Korrigieren Sie die Stammdaten des Unternehmens, dann übernehmen neue Rechnungen die richtigen.",
+      "qrLabel": "Zahlungs-QR-Code der Rechnung {{number}}",
+      "amount": "Zu zahlen:",
+      "link": "Zahlungslink"
+    },
+    "editDenied": "Keine Berechtigung, Rechnungen zu ändern",
+    "locked": {
+      "submitted": "Eine ausgestellte Rechnung wird nicht geändert: Stornieren Sie sie und legen Sie eine korrigierte Kopie an, oder erstellen Sie eine Gegenbuchung",
+      "cancelled": "Eine stornierte Rechnung wird nicht geändert: Legen Sie eine korrigierte Kopie an",
+      "linked": "Zu dieser Rechnung sind Gutschriften ausgestellt: Stornieren Sie diese zuerst oder erstellen Sie Gegenbuchungen",
+      "credited": "Die Rechnung ist bereits vollständig durch Gutschriften gedeckt",
+      "has_payments": "Zu dieser Rechnung gibt es eine Zahlung oder Rückerstattung: Stornieren Sie diese zuerst oder erstellen Sie Gegenbuchungen"
+    },
+    "delete": {
+      "button": "Entwurf löschen",
+      "denied": "Keine Berechtigung, Rechnungen zu löschen",
+      "title": "Entwurf löschen?",
+      "description": "Der Entwurf wird mit allen Positionen endgültig gelöscht. Er hat noch keine Nummer, daher ändert sich die Nummerierung nicht.",
+      "descriptionAmended": "Der Entwurf wird mit allen Positionen endgültig gelöscht. Die stornierte Rechnung, aus der er erstellt wurde, lässt sich erneut korrigieren.",
+      "descriptionOrder": "Der Entwurf wird mit allen Positionen endgültig gelöscht. Zum zugehörigen Auftrag lässt sich danach erneut eine Rechnung erstellen.",
+      "confirm": "Entwurf löschen",
+      "done": "Entwurf gelöscht",
+      "trashed": "Entwurf in den Papierkorb verschoben",
+      "locked": {
+        "submitted": "Eine ausgestellte Rechnung wird nicht gelöscht: Stornieren Sie sie oder erstellen Sie eine Gegenbuchung",
+        "cancelled": "Eine stornierte Rechnung wird nicht gelöscht: Sie bleibt im Verlauf"
+      }
+    },
+    "print": "Drucken",
+    "printTitle": "Druck: {{title}}",
+    "sheet": {
+      "title": "Rechnung",
+      "reversal": "Gegenbuchung zur Rechnung",
+      "due": "Zahlbar bis {{date}}",
+      "qr": "Scannen Sie den QR-Code in der App Ihrer Bank: Empfänger, Betrag und Verwendungszweck werden automatisch ausgefüllt.",
+      "qrLabel": "Zahlungs-QR-Code der Rechnung {{number}}",
+      "settlement": {
+        "credited": "Gutschriften",
+        "paid": "Bezahlt",
+        "refunded": "Erstattet",
+        "debt": "Offener Betrag",
+        "overpaid": "Überzahlung"
+      }
+    },
+    "steps": "Rechnungsphasen",
+    "sections": {
+      "lines": "Positionen",
+      "parties": "Parteien",
+      "flow": "Dokumentenfluss"
+    },
+    "parties": {
+      "supplier": "Lieferant",
+      "buyer": "Käufer",
+      "invalid": "Die Angaben der Parteien konnten nicht angezeigt werden"
+    },
+    "sources": {
+      "quote": "Angebot",
+      "order": "Auftrag",
+      "payment": "Zahlung",
+      "refund": "Rückerstattung"
+    },
+    "qr": {
+      "missing": "Der Zahlungs-QR-Code wird nicht auf das Blatt gedruckt: {{reason}}. Die Angaben in der Rechnung stammen aus dem Zeitpunkt der Erstellung: Korrigieren Sie die Stammdaten des Unternehmens, dann übernehmen neue Rechnungen die richtigen.",
+      "foreignCurrency": "Eine Rechnung in {{currency}} wird ohne QR-Code gedruckt: Den QR-Code der NBU gibt es nur für Hrywnja. Tragen Sie die Bankverbindung des Fremdwährungskontos im Lieferantenblock dieser Rechnung ein.",
+      "issues": {
+        "currency": "Den QR-Code der NBU gibt es nur für Rechnungen in Hrywnja",
+        "iban": "In den Angaben des Lieferanten fehlt eine gültige IBAN",
+        "code": "In den Angaben des Lieferanten fehlt ein gültiger EDRPOU-Code oder eine gültige RNOKPP",
+        "name": "Der Name des Lieferanten ist leer, länger als 140 Zeichen oder enthält einen Zeilenumbruch oder unsichtbare Zeichen",
+        "purpose": "Der Verwendungszweck ist zu lang oder enthält einen Zeilenumbruch oder unsichtbare Zeichen",
+        "amount": "Der zu zahlende Betrag liegt außerhalb der Überweisungsgrenzen"
+      }
+    },
+    "history": "Verlauf",
+    "linesInvalid": "Die Positionen der Rechnung konnten nicht angezeigt werden"
+  },
+  "invoiceForm": {
+    "createTitle": "Neue Rechnung",
+    "copyOf": "Kopie des Dokuments „{{title}}“. Die neue Rechnung entsteht nach „Speichern“.",
+    "editTitle": "Bearbeitung: {{title}}",
+    "back": "Zurück zur Rechnung",
+    "fields": {
+      "clientId": "Kunde",
+      "date": "Datum",
+      "dueDate": "Zahlbar bis",
+      "currency": "Währung"
+    },
+    "clientSearch": "Name oder Code des Kunden",
+    "clientMissing": "Kunde nicht verfügbar",
+    "dueDateBefore": "Nicht vor dem Rechnungsdatum",
+    "currencyHint": "Der Betrag in {{base}} wird zum Kurs am Rechnungsdatum berechnet, „Ausstellen“ schreibt den Kurs fest.",
+    "currenciesFailed": "Die Währungen des Unternehmens konnten nicht geladen werden: Zur Auswahl steht nur die Basiswährung.",
+    "created": "Rechnung erstellt",
+    "saved": "Änderungen gespeichert",
+    "linesCount_one": "{{count}} Position",
+    "linesCount_other": "{{count}} Positionen",
+    "parties": {
+      "supplier": "Lieferant: unser Unternehmen",
+      "buyer": "Käufer",
+      "fillCompany": "Aus den Stammdaten übernehmen",
+      "companyLoading": "Die Stammdaten werden noch geladen",
+      "fillClient": "Aus den Kundendaten ausfüllen",
+      "clientFirst": "Wählen Sie zuerst den Kunden: Die Angaben stammen aus seinen Kundendaten"
+    }
+  },
+  "creditNotes": {
+    "title": "Gutschriften",
+    "lead": "Gutschriften an Kunden auf Grundlage ausgestellter Rechnungen: Der Kunde hat Ware zurückgegeben oder der Betrag ist gesunken. Eine Gutschrift erhält ihre Nummer, wenn sie ausgestellt wird.",
+    "search": "Nummer, Kunde oder Rechnung",
+    "tabsLabel": "Gutschriftstatus",
+    "tableLabel": "Gutschriften",
+    "count_one": "{{value}} Gutschrift",
+    "count_other": "{{value}} Gutschriften",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "number": "Nummer",
+      "client": "Kunde",
+      "invoice": "Rechnung",
+      "status": "Status",
+      "date": "Datum",
+      "total": "Betrag"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "date": "Datum"
+    },
+    "trash": {
+      "row": "Gutschrift {{number}}",
+      "rowDraft": "Entwurf für {{client}} vom {{date}}"
+    },
+    "empty": {
+      "title": "Noch keine Gutschriften",
+      "description": "Eine Gutschrift wird auf der Seite einer ausgestellten Rechnung erstellt: „Gutschrift erstellen“, danach lassen Sie nur die zurückgegebenen Positionen und Mengen stehen."
+    }
+  },
+  "creditNote": {
+    "title": "Gutschrift",
+    "flow": "Gutschrift",
+    "titleNumber": "Gutschrift {{number}}",
+    "titleDraft": "Gutschrift ohne Nummer",
+    "back": "Zurück zu den Gutschriften",
+    "statuses": {
+      "draft": "Entwurf",
+      "issued": "Ausgestellt",
+      "cancelled": "Storniert",
+      "reversed": "Gegengebucht",
+      "reversal": "Gegenbuchung"
+    },
+    "actions": {
+      "submit": "Ausstellen"
+    },
+    "confirm": {
+      "submit": {
+        "title": "Gutschrift ausstellen?",
+        "description": "Die Gutschrift erhält eine Nummer und lässt sich danach nicht mehr ändern. Fehler werden durch Stornieren und eine neue Kopie oder durch eine Gegenbuchung korrigiert.",
+        "action": "Gutschrift ausstellen"
+      }
+    },
+    "fields": {
+      "client": "Kunde",
+      "invoice": "Rechnung",
+      "date": "Datum",
+      "total": "Betrag",
+      "baseTotal": "In Basiswährung",
+      "status": "Status"
+    },
+    "periodLockHint": "Ein Fehler in einer Gutschrift eines gesperrten Zeitraums wird durch eine Gegenbuchung korrigiert: Sie trägt das heutige Datum.",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung, Gutschriften zu ändern",
+    "locked": {
+      "submitted": "Eine ausgestellte Gutschrift wird nicht geändert: Stornieren Sie sie und legen Sie eine korrigierte Kopie an, oder erstellen Sie eine Gegenbuchung",
+      "cancelled": "Eine stornierte Gutschrift wird nicht geändert: Legen Sie eine korrigierte Kopie an",
+      "exceeds_invoice": "Ein Teil dieser Positionen ist bereits in anderen Gutschriften enthalten: Verringern Sie die Menge im Entwurf",
+      "invoice_inactive": "Die Rechnung ist storniert oder gegengebucht: Zu ihr lässt sich keine Gutschrift ausstellen"
+    },
+    "delete": {
+      "button": "Entwurf löschen",
+      "denied": "Keine Berechtigung, Gutschriften zu löschen",
+      "title": "Entwurf löschen?",
+      "description": "Der Entwurf wird mit allen Positionen endgültig gelöscht. Er hat noch keine Nummer, daher ändert sich die Nummerierung nicht.",
+      "descriptionAmended": "Der Entwurf wird mit allen Positionen endgültig gelöscht. Die stornierte Gutschrift, aus der er erstellt wurde, lässt sich erneut korrigieren.",
+      "confirm": "Entwurf löschen",
+      "done": "Entwurf gelöscht",
+      "trashed": "Entwurf in den Papierkorb verschoben",
+      "locked": {
+        "submitted": "Eine ausgestellte Gutschrift wird nicht gelöscht: Stornieren Sie sie oder erstellen Sie eine Gegenbuchung",
+        "cancelled": "Eine stornierte Gutschrift wird nicht gelöscht: Sie bleibt im Verlauf"
+      }
+    },
+    "print": "Drucken",
+    "printTitle": "Druck: {{title}}",
+    "sheet": {
+      "title": "Gutschrift",
+      "reversal": "Gegenbuchung zur Gutschrift",
+      "basis": "Zur Rechnung Nr. {{number}} vom {{date}}"
+    },
+    "steps": "Gutschriftphasen",
+    "sections": {
+      "lines": "Positionen",
+      "parties": "Parteien",
+      "flow": "Dokumentenfluss"
+    },
+    "parties": {
+      "supplier": "Lieferant",
+      "buyer": "Käufer"
+    },
+    "history": "Verlauf",
+    "linesInvalid": "Die Positionen der Gutschrift konnten nicht angezeigt werden"
+  },
+  "creditNoteForm": {
+    "editTitle": "Bearbeitung: {{title}}",
+    "back": "Zurück zur Gutschrift",
+    "fields": {
+      "date": "Datum"
+    },
+    "lines": {
+      "label": "Zurückgegebene Positionen",
+      "hint": "Lassen Sie nur die zurückgegebenen Positionen stehen und geben Sie die Menge an. Preis, Rabatt und Steuer stammen aus der Rechnung.",
+      "name": "Bezeichnung",
+      "price": "Preis",
+      "quantity": "Menge",
+      "sum": "Betrag",
+      "available": "von {{available}} {{unit}}",
+      "remove": "Position „{{name}}“ entfernen",
+      "removed": "Position „{{name}}“ entfernt",
+      "exceeds": "Höchstens {{available}}",
+      "exceedsInvoice": "So viel ist in der Rechnung nicht mehr offen: Ein Teil ist bereits in anderen Gutschriften enthalten",
+      "required": "Mindestens eine Position muss bleiben",
+      "total": "Betrag der Gutschrift"
+    },
+    "saved": "Änderungen gespeichert",
+    "linesCount_one": "{{count}} Position",
+    "linesCount_other": "{{count}} Positionen"
+  }
+}

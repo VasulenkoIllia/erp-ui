@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { LANGUAGES } from "@/registry/lib/i18n"
 import { de as kitDe } from "@/registry/lib/i18n-de"
 import { en as kitEn } from "@/registry/lib/i18n-en"
 import { ru as kitRu } from "@/registry/lib/i18n-ru"
@@ -55,24 +56,26 @@ describe("тексти інтерфейсу без довгих тире", () =>
     expect(dashedStrings(bundle)).toEqual([])
   })
 
-  it("перевірка бачить рядки обох модулів", () => {
+  it("перевірка бачить рядки всіх модулів усіма мовами", () => {
+    const modules = [
+      "A1-company",
+      "A2-users",
+      "A4-import-export",
+      "A5-audit",
+      "A6-dictionaries",
+      "B1-contacts",
+      "B3-sales",
+      "K2-invoices",
+      "K4-payments",
+      "N1-timeline",
+      "N5-notifications",
+    ]
     expect(bundles.map(([name]) => name)).toEqual(
-      expect.arrayContaining([
-        "A1-company/i18n/uk.json",
-        "A1-company/i18n/en.json",
-        "A2-users/i18n/uk.json",
-        "A2-users/i18n/en.json",
-        "A5-audit/i18n/uk.json",
-        "A5-audit/i18n/en.json",
-        "A4-import-export/i18n/uk.json",
-        "A4-import-export/i18n/en.json",
-        "A6-dictionaries/i18n/uk.json",
-        "A6-dictionaries/i18n/en.json",
-        "B1-contacts/i18n/uk.json",
-        "B1-contacts/i18n/en.json",
-        "N5-notifications/i18n/uk.json",
-        "N5-notifications/i18n/en.json",
-      ]),
+      expect.arrayContaining(
+        modules.flatMap((module) =>
+          LANGUAGES.map((lng) => `${module}/i18n/${lng}.json`),
+        ),
+      ),
     )
   })
 

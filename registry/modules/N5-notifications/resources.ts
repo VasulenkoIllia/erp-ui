@@ -10,5 +10,13 @@ export const NOTIFICATIONS = "notifications"
 export type NotificationsResource = ModuleResource
 
 export const NOTIFICATIONS_RESOURCES: readonly NotificationsResource[] = [
-  { name: NOTIFICATIONS, label: { uk: "Сповіщення", en: "Notifications" } },
+  {
+    name: NOTIFICATIONS,
+    label: {
+      uk: "Сповіщення",
+      en: "Notifications",
+      ru: "Уведомления",
+      de: "Benachrichtigungen",
+    },
+  },
 ]
