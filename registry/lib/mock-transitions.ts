@@ -337,7 +337,7 @@ function checkTransition<T extends MockTransitionRecord>(
   current: () => unknown,
 ): Response | { body: TransitionBody; transition: StatusTransition } {
   const parsed = transitionBodySchema.safeParse(raw)
-  if (!parsed.success) return validation(fieldErrors(parsed.error))
+  if (!parsed.success) return validation(fieldErrors(parsed.error, raw ?? {}))
   const body = parsed.data
   if (body.version !== record.version)
     return errorResponse(409, {

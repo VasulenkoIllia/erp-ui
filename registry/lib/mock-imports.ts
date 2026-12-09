@@ -24,6 +24,7 @@ import {
 } from "@/registry/lib/mock-jobs"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
+import { createRequestPrints } from "@/registry/lib/mock-idempotency"
 import {
   mockDeniedAction,
   mockGrantsRecords,
@@ -253,6 +254,7 @@ export function createImportHandlers<T extends MockRecord>({
   onStarted,
 }: MockImportOptions<T>): HttpHandler[] {
   const started = new Map<string, string>()
+  const requestPrints = createRequestPrints()
 
   async function open(
     request: Request,
@@ -309,6 +311,8 @@ export function createImportHandlers<T extends MockRecord>({
         if (opened instanceof Response) return opened
         const { body, scope } = opened
         const key = `${scope.user.id}:${scope.companyId}:${body.requestId}`
+        const reused = requestPrints.conflict(key, body)
+        if (reused) return reused
         const repeated = started.get(key)
         if (repeated) return json({ jobId: repeated }, { status: 202 })
         const jobId = startImportJob(
@@ -317,6 +321,7 @@ export function createImportHandlers<T extends MockRecord>({
           scope,
         )
         started.set(key, jobId)
+        requestPrints.remember(key, body)
         onStarted?.({
           jobId,
           resource,

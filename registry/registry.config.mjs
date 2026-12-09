@@ -611,6 +611,22 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§17"],
   },
+  "lib/api-errors": {
+    title: "Перелік кодів помилок API",
+    description:
+      "Коди помилок одним переліком (ADR-0111): API_ERROR_STATUS — код верхнього рівня → HTTP-статус, CLIENT_ERROR_CODES — коди, які ставить клієнт; FIELD_ERROR_CODES — спільні коди полів fieldErrors одним стилем (too_long, too_large…), fieldErrorCode читає попереднє написання (tooLong); zodFieldErrors зводить помилку zod до кодів для сервера на TypeScript і моків.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/list-params": {
+    title: "Краї параметрів списку",
+    description:
+      "Що сервер відхиляє у запиті списку (ADR-0111): perPage понад стелю адреси (500, службові стрічки — FEED_MAX_PER_PAGE) — 422 too_large, фільтр, сортування чи сума за полем, якого ресурс не має, — 422 unknown_field біля ключа. listParamErrors — перевірка для моків і сервера на TypeScript; staleListParams читає таку відповідь на клієнті.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
   "lib/endpoints": {
     title: "Перелік адрес API",
     description:
@@ -631,6 +647,14 @@ export const CODE_ITEMS = {
     title: "Зведений перелік адрес",
     description:
       "API_ENDPOINTS: усі карти адрес кіта одним об'єктом (ADR-0109) для довідника docs/erp-ui/API.md і сервера на TypeScript; застосунок його не імпортує.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/mock-idempotency": {
+    title: "Ключ ідемпотентності в моках",
+    description:
+      "createRequestPrints: відбитки тіл за ключем requestId (ADR-0111) — повтор із тим самим тілом повертає перший результат, з іншим тілом — 409 request_id_reused; filePrint — файл у відбитку multipart-тіла.",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -662,7 +686,7 @@ export const CODE_ITEMS = {
   "lib/data-provider": {
     title: "dataProvider ra-core",
     description:
-      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
+      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; getMany просить добірку частинами по 100 (GET_MANY_CHUNK_SIZE, ADR-0111); суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -766,7 +790,7 @@ export const CODE_ITEMS = {
   "lib/mock-records": {
     title: "Записи мок-ресурсу",
     description:
-      "Фільтри й сортування списку за ADR-0002, унікальні поля, компанія запису, обгортки доступу до ресурсу (ADR-0037, ADR-0039); чисті функції для createResourceHandlers.",
+      "Фільтри й сортування списку за ADR-0002, унікальні поля, компанія запису, обгортки доступу до ресурсу (ADR-0037, ADR-0039); чисті функції для createResourceHandlers. Краї списку (ADR-0111): mockListFields — поля ресурсу зі схеми, invalidListParams — 422 на сторінку понад межу й невідоме поле; fieldErrors зводить помилку zod до кодів переліку.",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -834,6 +858,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "data",
     spec: ["§7", "UI03", "PF06"],
+  },
+  "hooks/use-stale-list-params": {
+    title: "Старе поле у списку",
+    description:
+      "useStaleListParams: сервер відповів 422 unknown_field на фільтр чи сортування списку (збережений вид або закладка з полем, якого ресурс уже не має) — поле прибирається зі стану й адреси, список повторює запит, людина бачить сповіщення; поля вкладки й постійного фільтра не чіпає (ADR-0111). Підключено в useListReport.",
+    status: "beta",
+    demo: "data",
+    spec: ["§7", "§17"],
   },
   "hooks/use-row-selection": {
     title: "Вибір рядків",
@@ -1042,6 +1074,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "periodLock",
     spec: ["PF13", "§8", "§8.3"],
+  },
+  "hooks/use-company-today": {
+    title: "Сьогодні компанії",
+    description:
+      "useCompanyToday: сьогоднішній день у часовому поясі компанії (timezone профілю, ADR-0112) для закритих періодів, років компанії й винятків; без поясу в профілі — пояс людини; підказка людині, у якої зараз інший день, ніж у компанії.",
+    status: "beta",
+    demo: "periodLock",
+    spec: ["PF13", "§17"],
   },
   "hooks/use-trash": {
     title: "Кошик в інтерфейсі",
@@ -2009,7 +2049,7 @@ export const CODE_ITEMS = {
   "lib/period-lock": {
     title: "Закриті періоди",
     description:
-      "Контракт закритих періодів (PF13): period-lock/current — дата «закрито по» компанії й чинний виняток того, хто питає; винятки period-lock-exceptions — одній людині до часу не далі ніж за 7 днів, із причиною; код period_locked позначки запису й помилки поля дати; сторно дозволене (PERIOD_LOCK_ALLOWED_ACTIONS); isPeriodLocked, reopensPeriod, isLockDateTooLate, isExceptionActive, exceptionUntilIssue; роки компанії fiscalYears з fiscalYearStartMonth профілю (поточний і два попередні, стан щодо закриття), previousMonthEnd (ADR-0069).",
+      "Контракт закритих періодів (PF13): period-lock/current — дата «закрито по» компанії й чинний виняток того, хто питає; винятки period-lock-exceptions — одній людині до часу не далі ніж за 7 днів, із причиною; код period_locked позначки запису й помилки поля дати; сторно дозволене (PERIOD_LOCK_ALLOWED_ACTIONS); isPeriodLocked, reopensPeriod, isLockDateTooLate, isExceptionActive, exceptionUntilIssue (межа в календарних днях компанії), periodLockToday — «сьогодні» в часовому поясі компанії (ADR-0112); роки компанії fiscalYears з fiscalYearStartMonth профілю (поточний і два попередні, стан щодо закриття), previousMonthEnd (ADR-0069).",
     status: "beta",
     demo: "periodLock",
     spec: ["PF13", "§17"],
@@ -4611,6 +4651,7 @@ export const CONTRACT_LAYER = {
     "amount-in-words",
     "api",
     "api-endpoints",
+    "api-errors",
     "appearance-core",
     "audit",
     "auth-core",
@@ -4636,6 +4677,7 @@ export const CONTRACT_LAYER = {
     "invite-check",
     "jobs",
     "key-value",
+    "list-params",
     "list-settings",
     "localized-text",
     "module-core",

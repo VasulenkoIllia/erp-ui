@@ -17,6 +17,7 @@ import type { AuditEvent } from "@/registry/lib/audit"
 import { mockRecordChanges } from "@/registry/lib/mock-audit"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { filePrint } from "@/registry/lib/mock-idempotency"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   addActivity,
@@ -27,6 +28,7 @@ import {
   changeMockTimeline,
   colleagueOf,
   handledTimelineRequests,
+  timelineRequestPrints,
   invalidTimeline,
   notifyMockTimeline,
   readMockTimeline,
@@ -48,6 +50,7 @@ import {
   unauthenticated,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
 import { RECORD_DENIAL_REASONS } from "@/registry/lib/record-access"
 import { isRichTextEmpty, richTextSchema } from "@/registry/lib/rich-text"
 import {
@@ -119,8 +122,11 @@ function createGuard({ resource, sees }: MockTimelineTarget) {
 }
 
 function listEntries(request: Request, access: MockTimelineRequest) {
-  if (isEmptyScenario()) return json({ data: [], total: 0 })
   const params = new URL(request.url).searchParams
+  // Єдиний фільтр стрічки — `kind`: тут перевіряється лише розмір сторінки (ADR-0111).
+  const tooLarge = invalidListParams(params, null, TIMELINE_MAX_PER_PAGE)
+  if (tooLarge) return tooLarge
+  if (isEmptyScenario()) return json({ data: [], total: 0 })
   const language = (request.headers.get("Accept-Language") ?? "uk").slice(0, 2)
   const changes = mockRecordChanges(
     { type: access.resource, id: access.id },
@@ -163,12 +169,15 @@ function sendLater(access: MockTimelineRequest, entryId: string): void {
 }
 
 async function postEntry(request: Request, access: MockTimelineRequest) {
-  const { requestId, kind, body } = (await request.json()) as {
+  const payload = (await request.json()) as {
     requestId?: string
     kind?: TimelinePostKind
     body?: unknown
   }
+  const { requestId, kind, body } = payload
   const onceKey = `${access.key}/${String(requestId)}`
+  const reused = timelineRequestPrints.conflict(onceKey, payload)
+  if (reused) return reused
   if (handledTimelineRequests.has(onceKey))
     return json(handledTimelineRequests.get(onceKey), { status: 201 })
   if (!requestId || !kind || !TIMELINE_POST_KINDS.includes(kind))
@@ -192,6 +201,7 @@ async function postEntry(request: Request, access: MockTimelineRequest) {
     entries.unshift(entry)
   })
   handledTimelineRequests.set(onceKey, entry)
+  timelineRequestPrints.remember(onceKey, payload)
   notifyMockTimeline(access.resource, access.id, access.companyId)
   if (kind === "message") sendLater(access, entry.id)
   return json(entry, { status: 201 })
@@ -254,6 +264,8 @@ async function uploadFile(request: Request, access: MockTimelineRequest) {
   if (typeof requestId !== "string" || !requestId)
     return invalidTimeline("requestId")
   const onceKey = `${access.key}/${requestId}`
+  const reused = timelineRequestPrints.conflict(onceKey, filePrint(file))
+  if (reused) return reused
   if (handledTimelineRequests.has(onceKey))
     return json(handledTimelineRequests.get(onceKey), { status: 201 })
   if (file.size > TIMELINE_MAX_FILE_BYTES)
@@ -277,6 +289,7 @@ async function uploadFile(request: Request, access: MockTimelineRequest) {
     entries.unshift(entry)
   })
   handledTimelineRequests.set(onceKey, entry)
+  timelineRequestPrints.remember(onceKey, filePrint(file))
   notifyMockTimeline(access.resource, access.id, access.companyId)
   return json(entry, { status: 201 })
 }

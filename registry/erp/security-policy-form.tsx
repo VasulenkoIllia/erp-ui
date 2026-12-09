@@ -11,6 +11,7 @@ import { useReauth } from "@/registry/erp/reauth-dialog"
 import { useCompanyId } from "@/registry/hooks/use-company"
 import { useMe } from "@/registry/hooks/use-me"
 import { isApiError } from "@/registry/lib/api"
+import { fieldErrorCode } from "@/registry/lib/api-errors"
 import { SETUP_FACTORS } from "@/registry/lib/account"
 import { hasPermission } from "@/registry/lib/auth"
 import { companyScope } from "@/registry/lib/company-scope"
@@ -172,7 +173,10 @@ function PolicyForm({
           line: Number(line[1]) + 1,
           value: ipLines[Number(line[1])] ?? "",
         })
-      else if (key === "ipAllowlist" && code === "excludesCurrent")
+      else if (
+        key === "ipAllowlist" &&
+        fieldErrorCode(code) === "excludes_current"
+      )
         result.ipAllowlist = t("securityPolicy.excludesCurrent", {
           ip: options.currentIp ?? "",
         })

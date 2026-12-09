@@ -41,9 +41,39 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import { mockGrantsService } from "@/registry/lib/mock-scope"
+import { periodLockToday } from "@/registry/lib/period-lock"
 import { validateUaId, type UaIdKind } from "@/registry/lib/ua-ids"
 
 const KEY = (companyId: string) => `erp-ui:mock-company:${companyId}`
+
+/** Початкові профілі останніх створених обробників: з них інші моки читають пояс компанії. */
+let seededProfiles: Record<string, MockCompanyProfile> = {}
+
+/**
+ * Часовий пояс компанії в моках (`timezone` профілю, ADR-0112): збережений у налаштуваннях компанії,
+ * інакше початковий. `undefined` — пояс не задано чи компанії немає.
+ */
+export function mockCompanyTimeZone(
+  companyId: string | null | undefined,
+): string | undefined {
+  if (!companyId) return undefined
+  let zone: unknown = seededProfiles[companyId]?.timezone
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY(companyId))
+    const saved: unknown = raw ? JSON.parse(raw) : null
+    if (typeof saved === "object" && saved !== null && "timezone" in saved)
+      zone = saved.timezone
+  } catch {
+    // Пошкоджений стан (не JSON) — пояс із початкового профілю, як у `load` обробників.
+  }
+  return typeof zone === "string" && zone ? zone : undefined
+}
+
+/** «Сьогодні» компанії в моках: день у її поясі (`periodLockToday`), як рахує сервер (ADR-0112). */
+export const mockCompanyToday = (
+  companyId: string | null | undefined,
+  now: Date = new Date(),
+) => periodLockToday(mockCompanyTimeZone(companyId), now)
 
 export type MockCompanyProfile = Partial<Omit<CompanyProfile, "id">>
 
@@ -101,6 +131,7 @@ export function createCompanyHandlers({
   baseUrl = API_PREFIX,
   profiles = {},
 }: CompanyMockOptions = {}): HttpHandler[] {
+  seededProfiles = profiles
   const initial = (id: string): CompanyProfile => {
     const name =
       mockUsersList()
@@ -187,7 +218,7 @@ export function createCompanyHandlers({
         if (!(COMPANY_IMAGE_TYPES as readonly string[]).includes(file.type))
           return validation({ file: "type" })
         if (file.size > COMPANY_IMAGE_MAX_BYTES)
-          return validation({ file: "tooLarge" })
+          return validation({ file: "too_large" })
         const bytes = new Uint8Array(await file.arrayBuffer())
         let binary = ""
         for (const byte of bytes) binary += String.fromCharCode(byte)

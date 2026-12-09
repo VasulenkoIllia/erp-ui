@@ -9,13 +9,15 @@
  *   питає (`{ until, reason }`), інакше `null`: сервер обчислює його для запиту, як `deniedActions`.
  * - `PATCH /period-lock/current` `{ version, lockedThrough, reason? }` → запис; право `period-lock:update`.
  *   Дата — лише в минулому (422 `lockedThrough: future`): сьогодні лишається відкритим, тож сторно й нові
- *   документи мають куди лягти. Дата раніше за чинну чи `null` відкриває період знову: причина обов'язкова
- *   (422 `reason: required`). Версія — 409 `conflict` з `current`. Зміна — у журнал (`period_lock.updated`).
+ *   документи мають куди лягти. «Сьогодні» — день у часовому поясі компанії (`periodLockToday`,
+ *   ADR-0112). Дата раніше за чинну чи `null` відкриває період знову: причина обов'язкова (422
+ *   `reason: required`). Версія — 409 `conflict` з `current`. Зміна — у журнал (`period_lock.updated`).
  * - Винятки — ресурс `period-lock-exceptions`, лише чинні (`until` у майбутньому): `GET` (право
  *   `read`) → `{ data, total }`; `POST` `{ userId, until, reason }` (право `create`) → 201; `DELETE /:id`
  *   (право `delete`) → 204. Виняток — одній людині компанії до часу `until` не далі ніж за
- *   `PERIOD_LOCK_EXCEPTION_MAX_DAYS` днів, причина обов'язкова (рішення власника 09.11.2026). Помилки
- *   422: `userId` — `required`, `not_found` (не в компанії), `duplicate` (уже має чинний виняток);
+ *   `PERIOD_LOCK_EXCEPTION_MAX_DAYS` календарних днів пояса компанії, причина обов'язкова (рішення
+ *   власника 09.11.2026, ADR-0112). Помилки 422: `userId` — `required`, `not_found` (не в компанії),
+ *   `duplicate` (уже має чинний виняток);
  *   `until` — `invalid`, `past`, `too_far`; `reason` — `required`, `too_long`. Видача й відкликання — у
  *   журнал (`period_lock.exception_granted`, `period_lock.exception_revoked`). `until` і `grantedAt` —
  *   мить ISO 8601 з поясом (`Z` чи `+02:00`): без поясу сервер і браузер прочитали б її по-різному.
@@ -23,9 +25,11 @@
  *   власника 09.11.2026): документ із датою по `lockedThrough` включно не створюють і не змінюють.
  *   Сервер мітить такий запис `deniedActions` з кодом `period_locked` для `update`, `delete` і кожної дії
  *   графа, окрім `reverse` (ADR-0037); збереження з датою в закритому періоді — 422 `fieldErrors` з
- *   кодом `period_locked` біля поля дати. Сторно дозволене: документ-сторно датується сьогоднішнім днем
- *   (рішення власника 09.11.2026). Людина з чинним винятком цих заборон не має, а кожна її зміна в
- *   закритому періоді — у журнал (`period_lock.exception_used` з причиною винятку).
+ *   кодом `period_locked` біля поля дати. Дата документа — календарний день `РРРР-ММ-ДД`: значення з
+ *   часом сервер відхиляє (422 `invalid` біля поля), а не обрізає: воно обійшло б закриття (ADR-0112).
+ *   Сторно дозволене: документ-сторно датується сьогоднішнім днем компанії (рішення власника
+ *   09.11.2026). Людина з чинним винятком цих заборон не має, а кожна її зміна в закритому періоді — у
+ *   журнал (`period_lock.exception_used` з причиною винятку).
  * - Роки компанії: фінансовий рік починається з `fiscalYearStartMonth` профілю компанії (lib/company,
  *   ADR-0043). Закрити рік — те саме `PATCH` з останнім днем року.
  */
@@ -34,11 +38,14 @@ import { z } from "zod"
 import { listResultSchema, recordBaseSchema } from "@/registry/lib/api"
 import {
   addDays,
+  daysBetween,
   isCalendarDate,
+  todayIn,
   type CalendarDate,
 } from "@/registry/lib/dates"
 import type { EndpointMap } from "@/registry/lib/endpoints"
 import { RECORD_DENIAL_REASONS } from "@/registry/lib/record-access"
+import { isTimeZone } from "@/registry/lib/time-zone"
 
 /** Ресурс закритого періоду компанії: один запис з адресою `current`. */
 export const PERIOD_LOCK = "period-lock"
@@ -51,6 +58,7 @@ export const PERIOD_LOCKED = RECORD_DENIAL_REASONS.periodLocked
 
 /** На скільки днів наперед найдовше можна дати виняток. */
 export const PERIOD_LOCK_EXCEPTION_MAX_DAYS = 7
+const DAY_MS = 86_400_000
 /** Причина відкриття періоду чи винятку: довший текст — у нотатку, а не сюди. */
 export const PERIOD_LOCK_REASON_MAX_LENGTH = 500
 /** Скільки фінансових років показують налаштування: поточний і попередні. */
@@ -166,6 +174,23 @@ export const PERIOD_LOCK_ENDPOINTS = {
   },
 } as const satisfies EndpointMap
 
+/**
+ * «Сьогодні» закритих періодів — день у часовому поясі компанії (`timezone` профілю, ADR-0112): форма,
+ * мок і сервер рахують його цією функцією, тож біля півночі не розходяться. Без поясу в профілі чи з
+ * невідомим — пояс середовища: на сервері його власний, у браузері форма передає пояс людини.
+ */
+export function periodLockToday(
+  companyTimeZone: string | null | undefined,
+  now: Date = new Date(),
+): CalendarDate {
+  return todayIn(
+    companyTimeZone && isTimeZone(companyTimeZone)
+      ? companyTimeZone
+      : undefined,
+    now,
+  )
+}
+
 /** Чи лежить дата в закритому періоді: по `lockedThrough` включно. */
 export function isPeriodLocked(
   date: unknown,
@@ -206,15 +231,28 @@ export function isExceptionActive(
 
 export type ExceptionUntilIssue = "invalid" | "past" | "too_far"
 
-/** Що не так із кінцем винятку: у минулому, далі ніж за тиждень чи не час. */
+/**
+ * Що не так із кінцем винятку: у минулому, далі ніж за тиждень чи не час. Межа — у календарних днях
+ * пояса компанії (ADR-0112), а не лише в мілісекундах: день переходу на зимовий час довший за 24 години,
+ * і дозволену дату сервер відхиляв би.
+ */
 export function exceptionUntilIssue(
   until: string,
   now: number = Date.now(),
+  companyTimeZone?: string | null,
 ): ExceptionUntilIssue | null {
   const at = Date.parse(until)
   if (!Number.isFinite(at)) return "invalid"
   if (at <= now) return "past"
-  return at - now > PERIOD_LOCK_EXCEPTION_MAX_DAYS * 86_400_000
+  const span = at - now
+  // Далеке майбутнє (і рік поза календарем) — без календарної арифметики.
+  if (span > (PERIOD_LOCK_EXCEPTION_MAX_DAYS + 2) * DAY_MS) return "too_far"
+  // Рівно тиждень від запиту сервер приймав завжди: у тиждень переходу на літній час він закінчується
+  // на восьмий календарний день, і лише за днями такий виняток був би відхилений.
+  if (span <= PERIOD_LOCK_EXCEPTION_MAX_DAYS * DAY_MS) return null
+  const today = periodLockToday(companyTimeZone, new Date(now))
+  const lastDay = periodLockToday(companyTimeZone, new Date(at))
+  return daysBetween(today, lastDay) > PERIOD_LOCK_EXCEPTION_MAX_DAYS
     ? "too_far"
     : null
 }

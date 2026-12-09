@@ -31,6 +31,7 @@ import { localizedText } from "@/lib/localized-text"
 import { withMockValues } from "@/lib/extension-fields"
 import { mockAccessSummary, mockBlocked, mockProfile } from "@/lib/mock-account"
 import { mockEndpoint } from "@/lib/mock-endpoint"
+import { invalidListParams } from "@/lib/mock-records"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import {
   applyScenario,
@@ -218,10 +219,12 @@ export function createUsersMocks({
       async ({ request }) => {
         const access = await guard(request)
         if (access instanceof Response) return access
+        const query = new URL(request.url).searchParams
+        // Фільтри людей — свої й поля розширення: перевіряється лише розмір сторінки (ADR-0111).
+        const invalid = invalidListParams(query, null)
+        if (invalid) return invalid
         if (scenarioFor(USERS) === "empty") return json({ data: [], total: 0 })
-        const { page, perPage, sort, filter } = fromSearchParams(
-          new URL(request.url).searchParams,
-        )
+        const { page, perPage, sort, filter } = fromSearchParams(query)
         const isDirectoryQuery =
           Object.keys(filter).every((key) => DIRECTORY_FILTERS.has(key)) &&
           sort.every(({ field }) => DIRECTORY_SORT.has(field))

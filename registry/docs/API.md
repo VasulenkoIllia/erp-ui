@@ -406,3 +406,51 @@
 | Ресурс | Дії права |
 | --- | --- |
 | `notifications` | без прав: кожен бачить лише своє |
+
+## Помилки й краї
+
+Відповідь-помилка — `{ code, message, fieldErrors?, providerCode?, providerMessage?, current? }` з
+HTTP-статусом (ADR-0002). Перелік кодів — `lib/api-errors` (ADR-0111): код пишеться малими літерами з `_`.
+
+| Код | Статус |
+| --- | --- |
+| `validation` | 422 |
+| `unauthenticated` | 401 |
+| `forbidden` | 403 |
+| `not_found` | 404 |
+| `conflict` | 409 |
+| `rate_limited` | 429 |
+| `server` | 5xx |
+| `captcha_required` | 428 |
+| `token_expired` | 410 |
+| `reauth_required` | 403 |
+| `factor_required` | 409 |
+| `impersonation_forbidden` | 403 |
+| `ip_not_allowed` | 403 |
+| `account_blocked` | 403 |
+| `transition_not_allowed` | 422 |
+| `method_not_allowed` | 405 |
+| `pin_limit` | 422 |
+| `restore_conflict` | 409 |
+| `request_id_reused` | 409 |
+
+Коди, які ставить клієнт (сервер їх не шле): `offline`, `challenge_required`, `password_change_required`, `factor_setup_required`.
+
+Спільні коди полів у `fieldErrors` (`поле → код`): `required`, `invalid`, `duplicate`, `too_long`, `too_short`, `too_large`, `too_small`, `too_many`, `unknown_field`. Свої коди
+контракту (`period_locked`, `exceeds_debt`, `year_required`) — у шапці його файла й ADR зі стовпця «Норма».
+Сервер на TypeScript зводить помилку zod до коду функцією `zodFieldErrors`.
+
+Краї (ADR-0111):
+
+- `perPage` понад 500 — 422 `validation`, `fieldErrors: { perPage: "too_large" }`; сторінку сервер не обрізає.
+  Службові стрічки (журнал аудиту, сповіщення, сесії, входи, доставки вебхука, стрічка запису, «Мої справи»,
+  збережені види) мають стелю 100 і понад неї відмовляють так само.
+- Фільтр за полем, якого ресурс не має, — 422 `validation` з `unknown_field` біля ключа, як він прийшов
+  (`{ salary_gte: "unknown_field" }`); сортування за таким полем — `{ sort: "unknown_field" }`, сума —
+  `{ sumOf: "unknown_field" }`.
+- `q` — пошук підрядка без урахування регістру по полях пошуку ресурсу.
+- Сортування: порожні значення (`null`) — останніми за зростанням і першими за спаданням; рядки — за
+  правилами мови компанії.
+- `requestId` — ключ ідемпотентності в межах компанії й адреси, живе не менше доби: повтор із тим самим
+  тілом повертає перший результат, з іншим тілом — 409 `request_id_reused`.
+- Дата документа — календарний день `РРРР-ММ-ДД`; значення з часом — 422 `invalid` біля поля (ADR-0112).

@@ -10,11 +10,13 @@ import {
   listStateToParams,
   sameListState,
   VIEW_PARAM,
+  withoutStaleParams,
   type ListDefaults,
   type ListFilter,
   type ListState,
   type ListTab,
 } from "@/registry/lib/list-state"
+import type { StaleListParams } from "@/registry/lib/list-params"
 import type { SavedView } from "@/registry/lib/saved-views"
 
 /**
@@ -86,6 +88,12 @@ export interface ListStateApi {
   detachView: (viewId: string) => void
   /** Видалений вид відновили: поточний стан знову від нього («змінено», якщо інший). */
   attachView: (view: SavedView) => void
+  /**
+   * Сервер не знає поля фільтра чи сортування (422 `unknown_field`, ADR-0111): прибрати їх зі стану й
+   * адреси без нового запису в історії. Повертає прибране; `null` — прибирати нічого. Необов'язковий:
+   * стан списку, зібраний не цим хуком, може його не мати, і тоді список лише показує помилку.
+   */
+  dropStale?: (stale: StaleListParams) => StaleListParams | null
 }
 
 type Navigate = (
@@ -93,6 +101,47 @@ type Navigate = (
   view: string | null,
   replace?: boolean,
 ) => void
+
+/** Стан і адреса останнього рендера: для дій після відповіді сервера. */
+interface LatestList {
+  state: ListState
+  viewId: string | null
+  search: string
+  navigate: Navigate
+  isMounted: boolean
+}
+
+/**
+ * Прибирання полів, яких сервер не знає (`ListStateApi.dropStale`). Кілька запитів списку відмовляють
+ * разом, ще до нового рендера: наступний виклик на тій самій адресі рахує від стану, який уже пішов в
+ * адресу, тож те саме поле не прибирається й не оголошується двічі, а інше (сортування після фільтра)
+ * додається до прибраного.
+ */
+function useStaleDrop(
+  latest: React.RefObject<LatestList>,
+  search: string,
+  defaults: ListDefaults,
+): NonNullable<ListStateApi["dropStale"]> {
+  const pending = React.useRef<{ search: string; state: ListState } | null>(
+    null,
+  )
+  React.useLayoutEffect(() => {
+    // Адреса вже інша: та сама стара адреса пізніше (закладка) прибирається знову.
+    if (pending.current && pending.current.search !== search)
+      pending.current = null
+  })
+  return (stale) => {
+    const now = latest.current
+    if (!now.isMounted) return null
+    const base =
+      pending.current?.search === now.search ? pending.current.state : now.state
+    const next = withoutStaleParams(base, defaults, stale)
+    if (!next) return null
+    pending.current = { search: now.search, state: next.state }
+    now.navigate(next.state, now.viewId, true)
+    return next.dropped
+  }
+}
 
 export function useListState({
   params,
@@ -149,10 +198,17 @@ export function useListState({
   }, [fresh, preferred])
 
   // Для дій після відповіді сервера: стан і адреса на момент відповіді, а не кліку.
-  const latest = React.useRef({ state, viewId, navigate, isMounted: false })
-  React.useLayoutEffect(() => {
-    latest.current = { state, viewId, navigate, isMounted: true }
+  const latest = React.useRef<LatestList>({
+    state,
+    viewId,
+    search,
+    navigate,
+    isMounted: false,
   })
+  React.useLayoutEffect(() => {
+    latest.current = { state, viewId, search, navigate, isMounted: true }
+  })
+  const dropStale = useStaleDrop(latest, search, defaults)
   React.useLayoutEffect(
     () => () => {
       latest.current.isMounted = false
@@ -203,5 +259,6 @@ export function useListState({
       if (!now.isMounted || (now.viewId && now.viewId !== STANDARD_VIEW)) return
       now.navigate(now.state, view.id, true)
     },
+    dropStale,
   }
 }

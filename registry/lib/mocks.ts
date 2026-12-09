@@ -43,6 +43,8 @@ import {
   duplicateFields,
   fieldErrors,
   filterMockRecords,
+  invalidListParams,
+  mockListFields,
   mockResourceAccess,
   sortMockRecords,
   uniqueGroup,
@@ -325,6 +327,8 @@ export function createResourceHandlers<T extends MockRecord>({
 }: MockResourceOptions<T>) {
   // Позначку заборон (ADR-0037) і поля `serverFields` веде сервер: з тіла запиту їх не беремо.
   const serverOnly = new Set<string>(["deniedActions", ...serverFields])
+  // `null` для схеми-перетворення: невідомого поля такий ресурс не відхиляє (`mockListFields`).
+  const listFields = mockListFields(schema)
   const fromClient = async (request: Request) =>
     Object.fromEntries(
       Object.entries((await request.json()) as Record<string, unknown>).filter(
@@ -516,7 +520,7 @@ export function createResourceHandlers<T extends MockRecord>({
     if ("companyId" in latest) next.companyId = latest.companyId
     else delete next.companyId
     const parsed = schema.safeParse(next)
-    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
+    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error, next) }
     const record = withCompany(parsed.data, latest.companyId)
     // Лише змінені поля: повтор, що вже є в даних, не блокує зміну інших полів запису.
     const invalid =
@@ -540,13 +544,15 @@ export function createResourceHandlers<T extends MockRecord>({
     user: MockUser,
   ): { record: T } | { fieldErrors: Record<string, string> } => {
     // Компанію, як `id` і `version`, задає сервер: запис — компанії запиту.
-    const parsed = schema.safeParse({
+    const input = {
       ...withMockResponsible(body, responsibleField, user),
       id: newId(),
       version: 1,
       companyId,
-    })
-    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
+    }
+    const parsed = schema.safeParse(input)
+    if (!parsed.success)
+      return { fieldErrors: fieldErrors(parsed.error, input) }
     const record = withCompany(parsed.data, companyId ?? undefined)
     const invalid =
       duplicateFields(all(), record, unique) ??
@@ -594,10 +600,11 @@ export function createResourceHandlers<T extends MockRecord>({
     on(RESOURCE_ENDPOINTS.list, async ({ request }) => {
       const access = await guard(request, "read")
       if (access instanceof Response) return access
+      const query = new URL(request.url).searchParams
+      const invalid = invalidListParams(query, listFields)
+      if (invalid) return invalid
       if (scenarioFor(resource) === "empty") return json({ data: [], total: 0 })
-      const { page, perPage, sort, filter, sumOf } = fromSearchParams(
-        new URL(request.url).searchParams,
-      )
+      const { page, perPage, sort, filter, sumOf } = fromSearchParams(query)
       const pinned = pinnedIds()
       const filtered = pinnedFirst(
         select(filter, access.companyId, access.rules, sort),

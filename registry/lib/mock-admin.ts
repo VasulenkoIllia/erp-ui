@@ -70,6 +70,8 @@ import {
   unauthenticated,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import { mockCompanyIdsOf, mockGrantsService } from "@/registry/lib/mock-scope"
 import { canGrant } from "@/registry/lib/roles"
 import {
@@ -404,7 +406,7 @@ export function createAdminHandlers({
           !Object.keys(fields).length &&
           !ipAllowed(CURRENT_IP, policy.ipAllowlist)
         )
-          fields.ipAllowlist = "excludesCurrent"
+          fields.ipAllowlist = "excludes_current"
         if (Object.keys(fields).length) return validation(fields)
         const before = getMockPolicy()
         write(POLICY_KEY, policy)
@@ -591,9 +593,12 @@ export function createAdminHandlers({
       if (actor instanceof Response) return actor
       const params = new URL(request.url).searchParams
       const q = params.get("q")?.trim().toLocaleLowerCase("uk") ?? ""
+      // Стрічка без переліку полів: перевіряється лише розмір сторінки (ADR-0111).
+      const tooLarge = invalidListParams(params, null, FEED_MAX_PER_PAGE)
+      if (tooLarge) return tooLarge
       const page = Math.max(1, Number(params.get("page")) || 1)
       const perPage = Math.min(
-        100,
+        FEED_MAX_PER_PAGE,
         Math.max(1, Number(params.get("perPage")) || 20),
       )
       const language = languageOf(request)

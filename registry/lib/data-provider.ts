@@ -2,7 +2,8 @@
  * dataProvider для ra-core під REST-конвенції erp-ui (ADR-0002).
  *
  * - Ресурс ra-core = сегмент шляху: "invoices" → `/api/v1/invoices`; інший шлях — `resourcePath`.
- * - getMany — `GET /<ресурс>?id=1&id=2`; getManyReference — фільтр `<target>=<id>`.
+ * - getMany — `GET /<ресурс>?id=1&id=2`, добірка частинами по `GET_MANY_CHUNK_SIZE` (ADR-0111);
+ *   getManyReference — фільтр `<target>=<id>`.
  * - update надсилає лише змінені поля + `version`: з `data` (версія, яку відкрила форма), інакше з
  *   `previousData`. Конфлікт → ApiError 409 із `current`; «зберегти мої зміни» — повтор із
  *   `version: current.version`.
@@ -198,6 +199,20 @@ function sortOf(params: GetListParams): SortField[] {
   return field ? [{ field, order: order === "DESC" ? "desc" : "asc" }] : []
 }
 
+/**
+ * Скільки `id` іде в один запит `getMany` (ADR-0111). Адреса зі 100 UUID — близько 4 КБ і проходить
+ * межу рядка запиту звичайного сервера (8 КБ); з 500 — уже близько 20 КБ, і сервер відмовив би.
+ */
+export const GET_MANY_CHUNK_SIZE = 100
+
+/** `id` добірки частинами: кожна — один запит списку з короткою адресою. */
+function idChunks(ids: readonly string[]): string[][] {
+  const chunks: string[][] = []
+  for (let start = 0; start < ids.length; start += GET_MANY_CHUNK_SIZE)
+    chunks.push(ids.slice(start, start + GET_MANY_CHUNK_SIZE))
+  return chunks
+}
+
 /** Лише змінені поля: менше конфліктів і менший запит. */
 export function changedFields(
   data: Record<string, unknown>,
@@ -285,12 +300,17 @@ export function createDataProvider(
     },
 
     getMany: async (resource, { ids, signal }) => {
-      const { data } = await list(
-        resource,
-        { pagination: { page: 1, perPage: ids.length }, signal },
-        { id: ids.map(String) },
+      // Довгу адресу сервер може не прийняти, а сторінку понад межу відхиляє (ADR-0111): добірка йде частинами.
+      const parts = await Promise.all(
+        idChunks(ids.map(String)).map((chunk) =>
+          list(
+            resource,
+            { pagination: { page: 1, perPage: chunk.length }, signal },
+            { id: chunk },
+          ),
+        ),
       )
-      return { data } as never
+      return { data: parts.flatMap((part) => part.data) } as never
     },
 
     getManyReference: async (resource, params) => {

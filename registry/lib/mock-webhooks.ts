@@ -37,6 +37,8 @@ import {
   type MockScope,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
+import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import {
   inMockScope,
   mockGrantsService,
@@ -360,7 +362,7 @@ export function createWebhookHandlers({
         fields.events = "invalid"
     }
     if (typeof body.description === "string" && body.description.length > 200)
-      fields.description = "tooLong"
+      fields.description = "too_long"
     return fields
   }
 
@@ -573,9 +575,12 @@ export function createWebhookHandlers({
         const state = readState()
         if (!find(state, params.id, access)) return notFound()
         const search = new URL(request.url).searchParams
+        // Стрічка без переліку полів: перевіряється лише розмір сторінки (ADR-0111).
+        const tooLarge = invalidListParams(search, null, FEED_MAX_PER_PAGE)
+        if (tooLarge) return tooLarge
         const page = Math.max(1, Number(search.get("page")) || 1)
         const perPage = Math.min(
-          100,
+          FEED_MAX_PER_PAGE,
           Math.max(1, Number(search.get("perPage")) || 20),
         )
         const own = state.deliveries.filter((d) => d.webhookId === params.id)

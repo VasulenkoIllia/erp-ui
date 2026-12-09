@@ -10,6 +10,7 @@ import { PageState, SectionSkeleton } from "@/registry/erp/page-state"
 import type { RecordFormItem } from "@/registry/erp/record-form"
 import { RecordFormPage } from "@/registry/erp/record-form-page"
 import { useCompanyId } from "@/registry/hooks/use-company"
+import { useCompanyToday } from "@/registry/hooks/use-company-today"
 import { useHasPermission } from "@/registry/hooks/use-me"
 import { usePeriodLock } from "@/registry/hooks/use-period-lock"
 import { useRecordForm } from "@/registry/hooks/use-record-form"
@@ -17,7 +18,6 @@ import { errorStateKind } from "@/registry/lib/api"
 import {
   addDays,
   isCalendarDate,
-  todayIn,
   type CalendarDate,
 } from "@/registry/lib/dates"
 import { useFormat } from "@/registry/lib/format"
@@ -33,7 +33,6 @@ import {
   reopensPeriod,
   type PeriodLock,
 } from "@/registry/lib/period-lock"
-import { useUserTimeZone } from "@/registry/lib/user-timezone"
 import { Alert, AlertDescription } from "@/registry/ui/alert"
 import { Button } from "@/registry/ui/button"
 import { Textarea } from "@/registry/ui/textarea"
@@ -174,7 +173,8 @@ function PeriodLockForm({
   readOnly: boolean
 }) {
   const t = useErpUiT(ukPeriodLock, ukRecords)
-  const today = todayIn(useUserTimeZone())
+  // День компанії, а не людини: сервер рахує «сьогодні» в поясі компанії (ADR-0112).
+  const { today, hint } = useCompanyToday()
   const schema = usePeriodLockSchema(lock.lockedThrough, today)
   const state = useRecordForm<LockValues, PeriodLock>({
     resource: PERIOD_LOCK,
@@ -206,7 +206,9 @@ function PeriodLockForm({
     {
       id: "lockedThrough",
       label: t("periodLock.lockedThrough"),
-      description: t("periodLock.lockedThroughHint"),
+      description: [t("periodLock.lockedThroughHint"), hint]
+        .filter(Boolean)
+        .join(" "),
       render: (props) => (
         <FormField
           {...props}

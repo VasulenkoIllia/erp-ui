@@ -16,8 +16,9 @@ import type { z } from "zod"
 
 import { fromSearchParams } from "@/lib/api"
 import type { LocalizedText } from "@/lib/localized-text"
-import { addDays, todayIn, type CalendarDate } from "@/lib/dates"
+import { addDays, type CalendarDate } from "@/lib/dates"
 import { validation } from "@/lib/mock-account-state"
+import { mockCompanyToday } from "@/lib/mock-company"
 import { mockRequestPermissions } from "@/lib/mock-company-roles"
 import {
   LIFECYCLE_LINK_FIELDS,
@@ -25,7 +26,9 @@ import {
 } from "@/lib/mock-documents"
 import type { Endpoint } from "@/lib/endpoints"
 import { mockEndpoint, withoutBodyCheck } from "@/lib/mock-endpoint"
+import { createRequestPrints } from "@/lib/mock-idempotency"
 import type { NumberingMocks } from "@/lib/mock-numbering"
+import { invalidListParams } from "@/lib/mock-records"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import {
@@ -164,7 +167,7 @@ export function createMoneyDocumentMocks(
   })
   /** Дата сторно: сьогодні, а в закритому періоді — перший відкритий день. */
   const openDay = (companyId: string | null | undefined): CalendarDate => {
-    const now = today ?? todayIn()
+    const now = today ?? mockCompanyToday(companyId)
     const lockedThrough = periodLock?.lockedThrough(companyId ?? null)
     const firstOpen = lockedThrough ? addDays(lockedThrough, 1) : null
     return firstOpen && firstOpen > now ? firstOpen : now
@@ -198,6 +201,7 @@ export function createMoneyDocumentMocks(
   }
   /** Повтори за ключем ідемпотентності: компанія й `requestId` → `id` документа. */
   const handled = new Map<string, string>()
+  const requestPrints = createRequestPrints()
 
   /** Сценарій, сесія, компанія запиту й право `<ресурс>:<дія>`, або відповідь-відмова. */
   async function guard(request: Request, action: string) {
@@ -232,10 +236,12 @@ export function createMoneyDocumentMocks(
             .all()
             .find((payment) => payment.id === handled.get(onceKey))
         : undefined
-      // Повтор віддає перший документ, не читаючи решти тіла: зі схемою його не звіряємо.
+      // Повтор із тим самим тілом віддає перший документ, з іншим — 409 (ADR-0111). Відбиток діє, доки
+      // є сам документ: після скидання даних той самий ключ створює новий. Зі схемою тіло не звіряємо.
       if (repeated)
         return withoutBodyCheck(
-          json(withMockDeniedActions(rules, documents.db.card(repeated))),
+          requestPrints.conflict(onceKey, raw) ??
+            json(withMockDeniedActions(rules, documents.db.card(repeated))),
         )
       const built = paymentFromRequest(
         raw,
@@ -268,6 +274,7 @@ export function createMoneyDocumentMocks(
       const inserted = documents.db.insert(body, companyId, user)
       if ("fieldErrors" in inserted) return validation(inserted.fieldErrors)
       handled.set(onceKey, inserted.record.id)
+      requestPrints.remember(onceKey, raw)
       lock?.afterWrite(inserted.record, write)
       settle(inserted.record)
       return json(
@@ -283,11 +290,13 @@ export function createMoneyDocumentMocks(
     async ({ request }) => {
       const access = await guard(request, "create")
       if (access instanceof Response) return access
+      const query = new URL(request.url).searchParams
+      // Рахунки для рознесення рахує сервер: перевіряється лише розмір сторінки (ADR-0111).
+      const invalid = invalidListParams(query, null)
+      if (invalid) return invalid
       if (scenarioFor(kind.resource) === "empty")
         return json({ data: [], total: 0 })
-      const { page, perPage, filter } = fromSearchParams(
-        new URL(request.url).searchParams,
-      )
+      const { page, perPage, filter } = fromSearchParams(query)
       const clientId = filter.clientId
       if (typeof clientId !== "string" || !clientId)
         return validation({ clientId: "required" })
