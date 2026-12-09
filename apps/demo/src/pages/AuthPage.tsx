@@ -23,7 +23,12 @@ import {
   useEmailLinkToken,
   type EmailLinkScreen as EmailLinkScreenId,
 } from "@/registry/hooks/use-email-link-token"
-import { LANGUAGES, useErpUiT, type Language } from "@/registry/lib/i18n"
+import {
+  projectLanguage,
+  useErpUiT,
+  useProjectLanguages,
+  type Language,
+} from "@/registry/lib/i18n"
 import { ukSignIn } from "@/registry/lib/i18n-uk-sign-in"
 import { LANGUAGE_NAMES } from "@/registry/lib/language-names"
 import { Button } from "@/registry/ui/button"
@@ -92,7 +97,8 @@ function LanguageSelect() {
   const { t } = useTranslation("demo", { keyPrefix: "authDemo" })
   const ids = useId()
   const [appearance, setAppearance] = useAppearance()
-  const items = LANGUAGES.map((value) => ({
+  const languages = useProjectLanguages()
+  const items = languages.map((value) => ({
     value,
     label: LANGUAGE_NAMES[value],
   }))
@@ -103,17 +109,18 @@ function LanguageSelect() {
       </FieldLabel>
       <Select
         items={items}
-        value={appearance.language}
+        value={projectLanguage(appearance.language, languages)}
         onValueChange={(value: Language | null) => {
           if (value) setAppearance({ language: value })
         }}
       >
         <SelectTrigger id={`${ids}-language`} className="w-full">
-          <SelectValue />
+          <SelectValue lang={projectLanguage(appearance.language, languages)} />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
+            // Назва мови її ж мовою: скрінрідер читає «Deutsch» німецькою вимовою (WCAG 3.1.2), як у меню користувача.
+            <SelectItem key={item.value} value={item.value} lang={item.value}>
               {item.label}
             </SelectItem>
           ))}

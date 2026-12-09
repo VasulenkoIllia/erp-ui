@@ -27,3 +27,14 @@ export function toLanguage(value: string | undefined): Language {
   const base = value?.split("-")[0]
   return isLanguage(base) ? base : DEFAULT_LANGUAGE
 }
+
+/**
+ * Мова, якою показати інтерфейс чи документ (ADR-0110, доповнення): обрана, якщо вона серед мов проекту, інакше
+ * українська. Збережений вибір людини не змінюється: поверне проект мову в перелік — повернеться й вона.
+ */
+export function projectLanguage(
+  language: Language,
+  languages: readonly Language[],
+): Language {
+  return languages.includes(language) ? language : DEFAULT_LANGUAGE
+}

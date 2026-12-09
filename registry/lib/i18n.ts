@@ -13,6 +13,8 @@
  *   ділити свої рядки: `useStrings(простір, частина)`. Інші мови вантажаться цілими.
  * - Англійська показує британські формати (en-GB): день перед місяцем, 24-годинний час. Локалі мов — `LOCALES`.
  * - Рядки модулів і проекту без перекладу обраною мовою показуються запасною українською (ADR-0110).
+ * - Мови проекту — `createI18n({ languages })` (ADR-0110, доповнення): перемикачі кіта беруть їх через
+ *   `useProjectLanguages()`, інших мов i18next не вантажить. Без опції — усі `LANGUAGES`.
  * - Рядки не довантажились (офлайн) — i18next повторює двічі, далі показує запасну українську;
  *   наступний `changeLanguage` пробує знову. `<html lang>` — мова, якою інтерфейс справді показано.
  * - Рядки модуля (ADR-0025) — свій простір імен, що приходить разом зі сторінками модуля, а не на
@@ -27,6 +29,7 @@ import {
   isLanguage,
   LANGUAGES,
   LOCALES,
+  projectLanguage,
   toLanguage,
   type Language,
 } from "@/registry/lib/i18n-core"
@@ -39,6 +42,7 @@ export {
   isLanguage,
   LANGUAGES,
   LOCALES,
+  projectLanguage,
   toLanguage,
   type Language,
 }
@@ -59,8 +63,14 @@ export type AppResources = { [DEFAULT_LANGUAGE]?: LanguageResources } & {
 }
 
 export interface CreateI18nOptions {
-  /** Початкова мова, наприклад збережена у вподобаннях користувача. */
+  /** Початкова мова, наприклад збережена у вподобаннях користувача; мова поза `languages` — українська. */
   language?: Language
+  /**
+   * Мови проекту (ADR-0110, доповнення): лише їх показують перемикачі мови й форма мови документів, інших
+   * i18next не вантажить. Українська — завжди, навіть без неї в переліку: вона основна й запасна. Порядок — як у
+   * `LANGUAGES`, а не як у переліку. Без опції — усі `LANGUAGES`.
+   */
+  languages?: readonly Language[]
   /** Рядки проекту й модулів. */
   resources?: AppResources
   /** Простір імен за замовчуванням для `t()` проекту. */
@@ -198,9 +208,13 @@ function kitStringWarner() {
 
 export function createI18n({
   language = DEFAULT_LANGUAGE,
+  languages = LANGUAGES,
   resources = {},
   defaultNamespace = ERP_UI_NAMESPACE,
 }: CreateI18nOptions = {}): i18n {
+  const supported = LANGUAGES.filter(
+    (lng) => lng === DEFAULT_LANGUAGE || languages.includes(lng),
+  )
   const inline = (lng: Language): LanguageResources => {
     const project = resources[lng]
     return typeof project === "function" ? {} : (project ?? {})
@@ -209,7 +223,7 @@ export function createI18n({
   // лишатись незмінними для наступного екземпляра (тести, кілька застосунків на сторінці).
   const bundled = structuredClone(
     Object.fromEntries(
-      LANGUAGES.map((lng) => [
+      supported.map((lng) => [
         lng,
         lng === DEFAULT_LANGUAGE
           ? { [ERP_UI_NAMESPACE]: ukBase, ...inline(lng) }
@@ -221,7 +235,7 @@ export function createI18n({
     ...new Set([
       ERP_UI_NAMESPACE,
       defaultNamespace,
-      ...LANGUAGES.flatMap((lng) => Object.keys(inline(lng))),
+      ...supported.flatMap((lng) => Object.keys(inline(lng))),
     ]),
   ]
 
@@ -242,7 +256,8 @@ export function createI18n({
     .init({
       lng: DEFAULT_LANGUAGE,
       fallbackLng: DEFAULT_LANGUAGE,
-      supportedLngs: [...LANGUAGES],
+      // Мови проекту: решту `changeLanguage` замінює запасною українською, нічого не вантажачи.
+      supportedLngs: [...supported],
       resources: bundled,
       // Чого немає в `resources`, довантажує lazyLanguages.
       partialBundledLanguages: true,
@@ -259,9 +274,36 @@ export function createI18n({
         missingKeyHandler: kitStringWarner(),
       }),
     })
-  if (language !== DEFAULT_LANGUAGE)
-    initialLanguage.set(instance, instance.changeLanguage(language))
+  const initial = projectLanguage(language, supported)
+  if (initial !== DEFAULT_LANGUAGE)
+    initialLanguage.set(instance, instance.changeLanguage(initial))
   return instance
+}
+
+/**
+ * Мови проекту екземпляра (ADR-0110, доповнення): перелік `createI18n({ languages })` у порядку `LANGUAGES`.
+ * Береться з налаштувань i18next, а не з окремого сховища: `useTranslation()` дає компоненту обгортку над
+ * екземпляром, налаштування в них спільні. Екземпляр без переліку мов — усі мови кіта; свій екземпляр проекту з
+ * кодами на кшталт `en-GB` — мови за першою частиною коду, українська завжди.
+ */
+export function projectLanguagesOf(instance: i18n): readonly Language[] {
+  return supportedLanguages(instance.options.supportedLngs)
+}
+
+function supportedLanguages(
+  supported: false | readonly string[] | undefined,
+): readonly Language[] {
+  if (!supported) return LANGUAGES
+  const codes = new Set(supported.map((code) => code.split("-")[0]))
+  return LANGUAGES.filter((lng) => lng === DEFAULT_LANGUAGE || codes.has(lng))
+}
+
+/** Мови проекту для перемикачів мови (`createI18n({ languages })`, ADR-0110, доповнення). */
+export function useProjectLanguages(): readonly Language[] {
+  const { i18n } = useTranslation()
+  const supported = i18n.options.supportedLngs
+  // Перелік i18next після старту не змінюється: той самий масив на кожен рендер, залежності ефектів стабільні.
+  return useMemo(() => supportedLanguages(supported), [supported])
 }
 
 /** Скільки найдовше чекати рядки мови перед першим кадром. */

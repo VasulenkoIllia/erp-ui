@@ -72,7 +72,7 @@ export const CODE_ITEMS = {
   "lib/i18n": {
     title: "Мови інтерфейсу",
     description:
-      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, російська й німецька (ADR-0110), <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
+      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, російська й німецька (ADR-0110), мови проекту (опція languages, useProjectLanguages, projectLanguagesOf), <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -80,7 +80,7 @@ export const CODE_ITEMS = {
   "lib/i18n-core": {
     title: "Мови без i18next",
     description:
-      "Мови інтерфейсу без i18next і React (ADR-0093): LANGUAGES, Language, DEFAULT_LANGUAGE, LOCALES, isLanguage, toLanguage; для чистого шару й сервера на TypeScript, lib/i18n реекспортує.",
+      "Мови інтерфейсу без i18next і React (ADR-0093): LANGUAGES, Language, DEFAULT_LANGUAGE, LOCALES, isLanguage, toLanguage, projectLanguage; для чистого шару й сервера на TypeScript, lib/i18n реекспортує.",
     status: "beta",
     demo: "formats",
     spec: ["§11"],

@@ -27,6 +27,8 @@ export const enCalendar = {
       agenda: "Next week",
     },
     allDay: "All day",
+    timed: "Timed events",
+    dayEvents: "Events of the day",
     more_one: "{{count}} more",
     more_other: "{{count}} more",
     moreHint_one: "{{count}} more event",
