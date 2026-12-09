@@ -9,6 +9,57 @@
 
 export const REPO = "VasulenkoIllia/erp-ui"
 
+/** Групи рядків кіта іншою мовою (ADR-0110): файл `lib/i18n-<мова>-<група>` → назва й що в ньому. */
+const TRANSLATION_GROUPS = {
+  base: ["база", "каркас застосунку й загальні рядки компонентів"],
+  account: ["акаунт", "вхід, безпека акаунта й профіль"],
+  access: ["доступ", "керування доступом, ролі, запрошення, аудит і вебхуки"],
+  company: [
+    "компанія",
+    "налаштування компанії, назви модулів, панель сценаріїв, перший запуск, майстер, push і «Редагує …»",
+  ],
+  lists: [
+    "списки",
+    "списки, фільтри, збережені види, вибір запису, форми записів, клавіші, кошик, імпорт і експорт",
+  ],
+  documents: [
+    "документи",
+    "стани й дії документа, потік, рядки, генератор, нумерація, друк, реквізити сторін, закриті періоди",
+  ],
+  planning: [
+    "планування",
+    "дошка, календар, повтори, стрічка запису, оформлений текст і фото",
+  ],
+}
+
+/**
+ * Записи рядків кіта мовою `code` (ADR-0110): увесь переклад `lib/i18n-<code>` і його групи. Мова вантажиться
+ * цілим чанком, коли людина її обирає; паритет ключів і форм множини з українськими перевіряє тест.
+ */
+function translationItems(code, inLanguage) {
+  return {
+    [`lib/i18n-${code}`]: {
+      title: `Рядки кіта ${code}`,
+      description: `Усі рядки кіта ${inLanguage} тими самими ключами, що в lib/i18n-uk; окремим чанком, коли людина обирає цю мову (ADR-0110). Паритет ключів і форм множини перевіряє тест.`,
+      status: "beta",
+      demo: "formats",
+      spec: ["§11"],
+    },
+    ...Object.fromEntries(
+      Object.entries(TRANSLATION_GROUPS).map(([group, [title, content]]) => [
+        `lib/i18n-${code}-${group}`,
+        {
+          title: `Рядки кіта ${code}: ${title}`,
+          description: `Рядки кіта ${inLanguage}, ${content}; входять у lib/i18n-${code}.`,
+          status: "beta",
+          demo: "formats",
+          spec: ["§11"],
+        },
+      ]),
+    ),
+  }
+}
+
 /** Елементи з кодом: ключ — `<тека>/<файл без розширення>`. */
 export const CODE_ITEMS = {
   "lib/utils": {
@@ -21,7 +72,7 @@ export const CODE_ITEMS = {
   "lib/i18n": {
     title: "Мови інтерфейсу",
     description:
-      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
+      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, російська й німецька (ADR-0110), <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -142,6 +193,8 @@ export const CODE_ITEMS = {
     demo: "formats",
     spec: ["§11"],
   },
+  ...translationItems("ru", "російською"),
+  ...translationItems("de", "німецькою"),
   "lib/i18n-uk-lists": {
     title: "Рядки списків uk",
     description:
@@ -457,7 +510,7 @@ export const CODE_ITEMS = {
   "lib/amount-in-words": {
     title: "Сума прописом",
     description:
-      "Сума словами для документів (uk, en-GB): гривня, долар США, євро у всіх формах числа, копійки цифрами чи словами, bigint без втрати копійок; інші валюти — словами з параметра.",
+      "Сума словами для документів (uk, en-GB): гривня, долар США, євро у всіх формах числа, копійки цифрами чи словами, bigint без втрати копійок; інші валюти — словами з параметра. Іншою мовою документа (ru, de) суми прописом немає: amountInWords бере лише uk і en (звуження — isWordsLanguage), hasCurrencyWords — false, аркуш друкує цифри (ADR-0110).",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -545,7 +598,7 @@ export const CODE_ITEMS = {
   "lib/language-names": {
     title: "Назви мов",
     description:
-      "Назви мов інтерфейсу їхніми ж мовами («Українська», «English») для перемикачів.",
+      "Назви мов інтерфейсу їхніми ж мовами («Українська», «English», «Русский», «Deutsch») для перемикачів.",
     status: "beta",
     demo: "appearance",
     spec: ["§11"],

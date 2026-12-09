@@ -92,8 +92,8 @@
 
 | Адреса | Тіло запиту | Відповідь | Норма |
 | --- | --- | --- | --- |
-| `GET /me/preferences` | — | `palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme?: "light" \| "dark" \| "system", density?: "comfortable" \| "compact", sidebar?: "light" \| "dark", language?: "uk" \| "en"` | ADR-0003 |
-| `PUT /me/preferences` | `palette: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme: "light" \| "dark" \| "system", density: "comfortable" \| "compact", sidebar: "light" \| "dark", language: "uk" \| "en"` | ті самі поля, що в тілі запиту | ADR-0003 |
+| `GET /me/preferences` | — | `palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme?: "light" \| "dark" \| "system", density?: "comfortable" \| "compact", sidebar?: "light" \| "dark", language?: "uk" \| "en" \| "ru" \| "de"` | ADR-0003 |
+| `PUT /me/preferences` | `palette: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta", theme: "light" \| "dark" \| "system", density: "comfortable" \| "compact", sidebar: "light" \| "dark", language: "uk" \| "en" \| "ru" \| "de"` | ті самі поля, що в тілі запиту | ADR-0003 |
 
 ## Компанія й філії
 

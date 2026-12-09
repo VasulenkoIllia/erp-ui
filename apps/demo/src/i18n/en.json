@@ -197,7 +197,7 @@
   },
   "formatsPage": {
     "title": "Languages & formats",
-    "lead": "Ukrainian and English; numbers, amounts and dates via Intl; LC12 identifiers with masks and checksums (SPEC §11).",
+    "lead": "Ukrainian, English, Russian and German; numbers, amounts and dates via Intl; LC12 identifiers with masks and checksums (SPEC §11).",
     "plurals": {
       "title": "Plurals",
       "description": "Forms _one, _few, _many, _other; checked on 1, 2, 5, 11, 21, 22, 25, 101.",
@@ -259,7 +259,7 @@
     },
     "words": {
       "title": "Amount in words",
-      "description": "For invoices, certificates and contracts. The document language is set apart from the interface language; minor units are digits.",
+      "description": "For invoices, certificates and contracts. The document language is set apart from the interface language; minor units are digits. Words only in Ukrainian and English.",
       "amount": "Amount",
       "uk": "Ukrainian",
       "en": "English"

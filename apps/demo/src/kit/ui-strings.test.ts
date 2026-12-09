@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest"
 
+import { de as kitDe } from "@/registry/lib/i18n-de"
 import { en as kitEn } from "@/registry/lib/i18n-en"
+import { ru as kitRu } from "@/registry/lib/i18n-ru"
 import { uk as kitUk } from "@/registry/lib/i18n-uk"
 
+import demoFormatsDe from "@/i18n/de/formats-page.json"
 import demoEn from "@/i18n/en.json"
+import demoFormatsRu from "@/i18n/ru/formats-page.json"
 import * as demoPages from "@/i18n/pages"
 import demoShell from "@/i18n/uk.json"
 
@@ -22,8 +26,12 @@ const moduleBundles = import.meta.glob<{ default: unknown }>(
 const bundles: [string, unknown][] = [
   ["кіт, uk", kitUk],
   ["кіт, en", kitEn],
+  ["кіт, ru", kitRu],
+  ["кіт, de", kitDe],
   ["демо, uk", demoUk],
   ["демо, en", demoEn],
+  ["демо, ru", demoFormatsRu],
+  ["демо, de", demoFormatsDe],
   ...Object.entries(moduleBundles).map(([file, bundle]): [string, unknown] => [
     file.replace(/^.*\/modules\//, ""),
     bundle.default,

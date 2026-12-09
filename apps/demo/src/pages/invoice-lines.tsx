@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 
 import { DataTable } from "@/registry/erp/data-table"
-import { amountInWords } from "@/registry/lib/amount-in-words"
+import { amountInWords, isWordsLanguage } from "@/registry/lib/amount-in-words"
 import type { DataTableColumn } from "@/registry/lib/data-table-core"
 import { useFormat } from "@/registry/lib/format"
 import { useLanguage } from "@/registry/lib/i18n"
@@ -118,15 +118,18 @@ export function InvoiceLines({
               })}
             </dd>
           </div>
-          <div className="space-y-0.5">
-            <dt className="sr-only">{t("inWords")}</dt>
-            <dd className="text-sm text-muted-foreground">
-              {amountInWords(
-                { amount: invoice.amount, currency: invoice.currency },
-                language,
-              )}
-            </dd>
-          </div>
+          {/* Сума прописом лише українською й англійською (ADR-0110). */}
+          {isWordsLanguage(language) ? (
+            <div className="space-y-0.5">
+              <dt className="sr-only">{t("inWords")}</dt>
+              <dd className="text-sm text-muted-foreground">
+                {amountInWords(
+                  { amount: invoice.amount, currency: invoice.currency },
+                  language,
+                )}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       ) : null}
     </div>

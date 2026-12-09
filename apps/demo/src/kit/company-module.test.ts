@@ -394,10 +394,11 @@ describe("моки A1", () => {
       expect(error?.fieldErrors?.[field]).toBeTruthy()
     })
 
-    it("порожнє значення й невідома мова чи часовий пояс — 422, null — можна", async () => {
+    it("порожнє значення й невідома мова чи часовий пояс — 422, null і мова кіта — можна", async () => {
       for (const [field, patch] of [
         ["baseCurrency", { baseCurrency: "" }],
-        ["language", { language: "de" }],
+        // Польської в кіті немає (SPEC §11); ru і de — мови інтерфейсу (ADR-0110).
+        ["language", { language: "pl" }],
         ["timezone", { timezone: "Mars/Olympus" }],
       ] as const) {
         const error = await failureOf(auth.company.update(patch))
@@ -406,6 +407,9 @@ describe("моки A1", () => {
       await expect(
         auth.company.update({ baseCurrency: null }),
       ).resolves.toMatchObject({ baseCurrency: null })
+      await expect(
+        auth.company.update({ language: "de" }),
+      ).resolves.toMatchObject({ language: "de" })
     })
 
     it("сценарії: conflict — один 409, далі зберігає; forbidden — 403", async () => {

@@ -8,7 +8,8 @@
  *   Гривня — символом «₴», інші валюти — кодом: «1 200,00 USD» (рішення власника 13.10.2026).
  * - Кількість і ціна за одиницю — десяткові рядки контракту (ADR-0056): `formatDecimal`, `formatPrice`.
  * - Дати — лише явні стилі (`DATE_STYLES`); рядок "2026-10-13" — календарна дата без зсуву часового поясу.
- *   «р.» після року не пишемо: «13 жовтня 2026», «жовтень 2026» (SPEC §11).
+ *   «р.» (uk) і «г.» (ru) після року не пишемо, і в періоді теж: «13 жовтня 2026», «жовтень 2026» (SPEC §11,
+ *   ADR-0110).
  * - Час — 24-годинний; тиждень — з понеділка, номери тижнів — ISO 8601.
  * - Мітки часу — у поясі з `options.timeZone`, без нього — пристрою. Календарні дати пояс не зсуває.
  */
@@ -243,9 +244,14 @@ function resolveDate(
   return { date, timeZone }
 }
 
-/** Частина «р.»/«рр.» після року (uk) — не пишемо (SPEC §11). */
-const isYearSuffix = (part: Intl.DateTimeFormatPart) =>
-  part.type === "literal" && /^р{1,2}\.$/.test(part.value.trim())
+/**
+ * «р.»/«рр.» (uk) чи «г.»/«гг.» (ru) після року не пишемо (SPEC §11, ADR-0110). У періоді російською скорочення
+ * злите з роздільником (« г. – »), тож прибираємо його з початку частини, а не всю частину.
+ */
+const YEAR_SUFFIX = /^\s*(?:р{1,2}|г{1,2})\.(?=\s|$)/
+
+const withoutYearSuffix = (part: Intl.DateTimeFormatPart) =>
+  part.type === "literal" ? part.value.replace(YEAR_SUFFIX, "") : part.value
 
 export function formatDate(
   value: DateValue,
@@ -258,7 +264,6 @@ export function formatDate(
   const options: Intl.DateTimeFormatOptions = DATE_STYLES[style]
   return dateFormat(locale, { ...options, ...zone })
     .formatToParts(resolved.date)
-    .filter((part) => !isYearSuffix(part))
     .map((part) =>
       // Частина версій CLDR (зокрема в Chromium) ставить день тижня поруч із датою в знахідний
       // відмінок («неділю, 11 жовтня»); окремий день тижня завжди в називному — беремо його.
@@ -266,7 +271,7 @@ export function formatDate(
         ? dateFormat(locale, { weekday: options.weekday, ...zone }).format(
             resolved.date,
           )
-        : part.value,
+        : withoutYearSuffix(part),
     )
     .join("")
     .trim()
@@ -289,8 +294,7 @@ export function formatDateRange(
   const zone = start.timeZone ? { timeZone: start.timeZone } : {}
   return dateFormat(locale, { ...DATE_STYLES[style], ...zone })
     .formatRangeToParts(start.date, end.date)
-    .filter((part) => !isYearSuffix(part))
-    .map((part) => part.value)
+    .map(withoutYearSuffix)
     .join("")
     .trim()
 }

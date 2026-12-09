@@ -1,0 +1,81 @@
+{
+  "formatsPage": {
+    "title": "Sprachen und Formate",
+    "lead": "Ukrainisch, Englisch, Russisch und Deutsch; Zahlen, Beträge und Datumsangaben über Intl; LC12-Kennungen mit Eingabemasken und Prüfsummen (SPEC §11).",
+    "plurals": {
+      "title": "Plural",
+      "description": "Formen _one und _other; geprüft mit 1, 2, 5, 11, 21, 22, 25, 101.",
+      "number": "Zahl",
+      "category": "Form",
+      "text": "Text",
+      "invoices_one": "{{count, number}} Rechnung",
+      "invoices_other": "{{count, number}} Rechnungen"
+    },
+    "numbers": {
+      "title": "Zahlen und Beträge",
+      "description": "Geld: ganze Kopeken plus Währungscode; Hrywnja mit „₴“ nach dem Betrag, andere Währungen mit Code.",
+      "number": "Zahl",
+      "percent": "Prozent",
+      "quantity": "Menge einer Belegzeile",
+      "price": "Preis genauer als eine Kopeke",
+      "priceRound": "Preis ohne überflüssige Nullen",
+      "uah": "Betrag in Hrywnja",
+      "negative": "Negativer Betrag",
+      "usd": "Betrag in Dollar",
+      "eur": "Betrag in Euro",
+      "big": "Großer Betrag ohne Verlust der Kopeken"
+    },
+    "dates": {
+      "title": "Datum und Uhrzeit",
+      "description": "Nur ausdrückliche Formate; 24-Stunden-Uhr; Zeitzone der Beispiele: Europe/Kyiv.",
+      "styles": {
+        "date": "Kurzes Datum",
+        "medium": "Datum in der Tabelle",
+        "long": "Vollständiges Datum",
+        "dayMonth": "Tag und Monat",
+        "monthYear": "Kalenderüberschrift",
+        "weekdayDayMonth": "Mit Wochentag",
+        "time": "Uhrzeit",
+        "dateTime": "Datum und Uhrzeit"
+      },
+      "isoWeek": "Kalenderwoche nach ISO",
+      "isoWeekValue": "KW {{week}}/{{year}}",
+      "calendarDate": "Das Kalenderdatum „{{value}}“ verschiebt sich nicht mit der Zeitzone",
+      "range": "Zeitraum",
+      "rangeYears": "Zeitraum über den Jahreswechsel"
+    },
+    "relative": {
+      "title": "Relative Zeit",
+      "description": "Für den Verlauf und „Aktualisiert…“; nach einer Woche zeigen wir das Datum.",
+      "at": "Bezugszeitpunkt: {{now}}"
+    },
+    "ids": {
+      "title": "Kennungen und Telefon (LC12)",
+      "description": "Masken bei der Eingabe; Prüfung beim Verlassen des Felds, danach während der Korrektur (SPEC §8.3).",
+      "edrpou": "EDRPOU-Code",
+      "rnokpp": "RNOKPP (persönliche Steuernummer)",
+      "vatIpn": "Umsatzsteuer-Nummer",
+      "iban": "IBAN",
+      "phone": "Telefon",
+      "stored": "Gespeichert als: {{value}}",
+      "bank": "Bankcode (MFO): {{code}}",
+      "valid": "Prüfsumme stimmt"
+    },
+    "words": {
+      "title": "Betrag in Worten",
+      "description": "Für Rechnungen, Abnahmeprotokolle und Verträge. Die Dokumentsprache wird getrennt von der Oberflächensprache festgelegt; Kopeken als Ziffern. In Worten nur auf Ukrainisch und Englisch.",
+      "amount": "Betrag",
+      "uk": "Ukrainisch",
+      "en": "Englisch"
+    },
+    "zones": {
+      "title": "Zeitzonen",
+      "description": "Zeitstempel erscheinen in der Zeitzone aus dem Benutzerprofil; Kalenderdaten werden nicht verschoben (SPEC §11).",
+      "yours": "Ihre Zeitzone",
+      "device": "Zeitzone des Geräts ({{zone}})",
+      "now": "Termin in Ihrer Zeitzone",
+      "kyiv": "In Kyjiw",
+      "warsaw": "In Warschau"
+    }
+  }
+}

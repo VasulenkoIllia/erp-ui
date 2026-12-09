@@ -18,7 +18,7 @@ import {
   type ExportColumn,
   type ExportSource,
 } from "@/registry/lib/exports"
-import { useFormat } from "@/registry/lib/format"
+import { numberSeparators, useFormat } from "@/registry/lib/format"
 import { useErpUiT, useLanguage } from "@/registry/lib/i18n"
 import { ukImport } from "@/registry/lib/i18n-uk-import"
 import {
@@ -103,6 +103,10 @@ interface ExportRunOptions {
   readonly onDone: () => void
 }
 
+/** Роздільник CSV за локаллю: Excel з десятковою комою (uk, ru, de) ділить колонки крапкою з комою (ADR-0110). */
+export const csvDelimiter = (locale: string): ";" | "," =>
+  numberSeparators(locale).decimal === "," ? ";" : ","
+
 /** Збір файла: один за раз, скасування — через `cancel`. */
 export function useExportRun<T extends RaRecord>({
   resource,
@@ -115,7 +119,7 @@ export function useExportRun<T extends RaRecord>({
 }: ExportRunOptions) {
   const t = useErpUiT(ukImport)
   const format = useFormat()
-  const { language } = useLanguage()
+  const { locale } = useLanguage()
   const failureText = useExportFailureText(maxRows)
   const sourceFor = useExportSource<T>(resource, filter, sort)
   const [progress, setProgress] = React.useState<ExportProgress | null>(null)
@@ -149,7 +153,7 @@ export function useExportRun<T extends RaRecord>({
         format: file,
         rows: exportRows(records, columns),
         sheetName: title,
-        delimiter: language === "uk" ? ";" : ",",
+        delimiter: csvDelimiter(locale),
       })
       if (controller.signal.aborted) return
       saveFile(blob, spreadsheetFileName(fileName, file))

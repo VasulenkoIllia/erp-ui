@@ -52,18 +52,29 @@ export const DEFAULT_INVOICE_ID = "inv-00001"
 export const DOCUMENT_TITLES: Record<Language, string> = {
   uk: "Рахунок на оплату",
   en: "Invoice",
+  ru: "Счёт на оплату",
+  de: "Rechnung",
 }
 
 const UNIT_NAMES: Record<Language, Record<InvoiceLine["unit"], string>> = {
   uk: { pcs: "шт.", hour: "год", month: "міс.", service: "посл." },
   en: { pcs: "pcs", hour: "h", month: "mo", service: "svc" },
+  ru: { pcs: "шт.", hour: "ч", month: "мес.", service: "усл." },
+  de: { pcs: "Stk.", hour: "Std.", month: "Mon.", service: "Leist." },
 }
 
-const VAT_NAMES: Record<Language, string> = { uk: "ПДВ 20%", en: "VAT 20%" }
+const VAT_NAMES: Record<Language, string> = {
+  uk: "ПДВ 20%",
+  en: "VAT 20%",
+  ru: "НДС 20%",
+  de: "MwSt. 20 %",
+}
 
 const SETTLEMENT_LABELS: Record<Language, { paid: string; debt: string }> = {
   uk: { paid: "Оплачено", debt: "До сплати" },
   en: { paid: "Paid", debt: "Amount due" },
+  ru: { paid: "Оплачено", debt: "К оплате" },
+  de: { paid: "Bezahlt", debt: "Offener Betrag" },
 }
 
 /**
