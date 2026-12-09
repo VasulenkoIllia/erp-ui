@@ -88,7 +88,7 @@ export const CODE_ITEMS = {
   "lib/i18n-namespaces": {
     title: "Рядки модуля",
     description:
-      "Свій простір імен i18next для модуля (ADR-0025): useNamespaceResources (українські разом зі сторінками, інші мови — лінивим чанком із повтором), useNamespaceT, перевизначення з файлу розширення — mergeMessages і MessagesOverride; createModuleT — хук перекладу модуля з рядками strings розширення з хука модуля (ADR-0085).",
+      "Свій простір імен i18next для модуля (ADR-0025): useNamespaceResources (українські разом зі сторінками, інші мови — лінивим чанком із повтором), useNamespaceT, перевизначення з файлу розширення — mergeMessages і MessagesOverride; createModuleT — хук перекладу модуля з рядками strings розширення з хука модуля (ADR-0085); рядки інших мов — перелік завантажувачів ModuleLoaders { en, ru, de } (ADR-0110).",
     status: "beta",
     demo: "contacts",
     spec: ["§11", "§17"],

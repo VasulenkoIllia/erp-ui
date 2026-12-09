@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 
 import {
   DEFAULT_LANGUAGE,
+  LANGUAGES,
   toLanguage,
   withRetries,
   type Language,
@@ -45,6 +46,13 @@ export function mergeMessages<M extends object>(
   return result as M
 }
 
+/** Мови, рядки яких приходять завантаженням за потреби: усі, крім української. */
+type LazyLanguage = Exclude<Language, typeof DEFAULT_LANGUAGE>
+
+const LAZY_LANGUAGES = LANGUAGES.filter(
+  (language): language is LazyLanguage => language !== DEFAULT_LANGUAGE,
+)
+
 /**
  * Рядки простору імен модуля: українські — об'єктом (у чанку сторінок модуля, а не на старті
  * застосунку), інші мови — завантаженням за потреби.
@@ -52,35 +60,52 @@ export function mergeMessages<M extends object>(
 export type NamespaceResources = {
   readonly [DEFAULT_LANGUAGE]: object
 } & {
-  readonly [
-    L in Exclude<Language, typeof DEFAULT_LANGUAGE>
-  ]?: () => Promise<object>
-}
-
-/** Перевизначення рядків модуля мовами — поле `strings` файлу розширення (ADR-0020). */
-export interface ModuleStrings<M> {
-  readonly uk?: MessagesOverride<M>
-  readonly en?: MessagesOverride<M>
+  readonly [L in LazyLanguage]?: () => Promise<object>
 }
 
 /**
+ * Перевизначення рядків модуля мовами — поле `strings` файлу розширення (ADR-0020). Кожна мова — окремо:
+ * перевизначення діє, лише якщо модуль має рядки цієї мови (`ModuleLoaders`).
+ */
+export type ModuleStrings<M> = {
+  readonly [L in Language]?: MessagesOverride<M>
+}
+
+/**
+ * Рядки модуля іншими мовами: динамічний імпорт `i18n/<мова>.json` модуля, кожна мова — свій чанк
+ * (ADR-0009). Мова без завантажувача показує запасну українську, і `strings` цієї мови не діють. Одна
+ * функція замість переліку — лише англійська (так модулі підключали рядки до перекладу модулів російською
+ * й німецькою).
+ */
+export type ModuleLoaders<M> = LanguageLoaders<M> | (() => Promise<M>)
+
+type LanguageLoaders<M> = { readonly [L in LazyLanguage]?: () => Promise<M> }
+
+/**
  * Рядки модуля з перевизначеннями розширення для `useNamespaceResources`: українські — разом зі
- * сторінками модуля, англійські — окремим чанком (`loadEn`, ADR-0009). Набір — один на об'єкт
- * `strings`, тож i18next отримує рядки раз, а не на кожен рендер. Приклад — `use-contacts-t.ts`
- * модуля B1: `loadEn` — динамічний імпорт `en.json` модуля.
+ * сторінками модуля, інші мови — окремими чанками (`loaders`). Набір — один на об'єкт `strings`,
+ * тож i18next отримує рядки раз, а не на кожен рендер. Приклад — `use-contacts-t.ts` модуля B1.
  */
 export function moduleResources<M extends object>(
   uk: M,
-  loadEn: () => Promise<M>,
+  loaders: ModuleLoaders<M>,
 ): (strings: ModuleStrings<M>) => NamespaceResources {
+  const byLanguage: LanguageLoaders<M> =
+    typeof loaders === "function" ? { en: loaders } : loaders
   const cache = new WeakMap<object, NamespaceResources>()
   return (strings) => {
     let resources = cache.get(strings)
     if (!resources) {
-      resources = {
-        uk: mergeMessages(uk, strings.uk),
-        en: () => loadEn().then((en) => mergeMessages(en, strings.en)),
+      const lazy: { [L in LazyLanguage]?: () => Promise<object> } = {}
+      for (const language of LAZY_LANGUAGES) {
+        const load = byLanguage[language]
+        if (load)
+          lazy[language] = () =>
+            load().then((messages) =>
+              mergeMessages(messages, strings[language]),
+            )
       }
+      resources = { ...lazy, uk: mergeMessages(uk, strings.uk) }
       cache.set(strings, resources)
     }
     return resources
@@ -92,19 +117,19 @@ const NO_STRINGS: ModuleStrings<object> = {}
 /**
  * Хук перекладу рядків модуля для сторінок і секцій (ADR-0085): рядки приходять разом зі сторінками
  * модуля (ADR-0025), перевизначення — `strings` розширення з хука модуля (`createModuleContext` з
- * `lib/module`) на кожен рендер. `loadEn` — динамічний імпорт `en.json` модуля.
+ * `lib/module`) на кожен рендер. `loaders` — рядки інших мов (`ModuleLoaders`).
  *
- *   export const useContactsT = createModuleT<ContactsMessages>("B1-contacts", uk, loadEn, useContactsModule)
+ *   export const useContactsT = createModuleT<ContactsMessages>("B1-contacts", uk, loaders, useContactsModule)
  */
 export function createModuleT<M extends object>(
   namespace: string,
   uk: M,
-  loadEn: () => Promise<M>,
+  loaders: ModuleLoaders<M>,
   useModule: () => {
     readonly extension: { readonly strings?: ModuleStrings<M> | undefined }
   },
 ): () => ReturnType<typeof useNamespaceT<M>> {
-  const resourcesFor = moduleResources<M>(uk, loadEn)
+  const resourcesFor = moduleResources<M>(uk, loaders)
   return function useModuleT() {
     const { strings = NO_STRINGS } = useModule().extension
     useNamespaceResources(namespace, resourcesFor(strings))
@@ -133,17 +158,17 @@ export interface ModuleSheetT<M> {
  * з мовою аркуша (`usePrintLanguage`) і передає `t` в аркуш: другий виклик в аркуші почав би своє
  * завантаження. Аргументи — ті самі, що в `createModuleT`.
  *
- *   export const useSalesSheetT = createModuleSheetT<SalesMessages>("B3-sales", uk, loadEn, useSalesModule)
+ *   export const useSalesSheetT = createModuleSheetT<SalesMessages>("B3-sales", uk, loaders, useSalesModule)
  */
 export function createModuleSheetT<M extends object>(
   namespace: string,
   uk: M,
-  loadEn: () => Promise<M>,
+  loaders: ModuleLoaders<M>,
   useModule: () => {
     readonly extension: { readonly strings?: ModuleStrings<M> | undefined }
   },
 ): (language: Language) => ModuleSheetT<M> {
-  const resourcesFor = moduleResources<M>(uk, loadEn)
+  const resourcesFor = moduleResources<M>(uk, loaders)
   return function useModuleSheetT(language) {
     const { strings = NO_STRINGS } = useModule().extension
     const resources = resourcesFor(strings)

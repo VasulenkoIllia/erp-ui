@@ -137,32 +137,47 @@ const NAV: Readonly<
   >
 > = {
   taxes: {
-    label: { uk: "Податки", en: "Taxes" },
+    label: { uk: "Податки", en: "Taxes", ru: "Налоги", de: "Steuern" },
     icon: PercentIcon,
     resource: TAXES,
   },
   units: {
-    label: { uk: "Одиниці виміру", en: "Units" },
+    label: {
+      uk: "Одиниці виміру",
+      en: "Units",
+      ru: "Единицы измерения",
+      de: "Maßeinheiten",
+    },
     icon: RulerIcon,
     resource: UNITS,
   },
   paymentTerms: {
-    label: { uk: "Умови оплати", en: "Payment terms" },
+    label: {
+      uk: "Умови оплати",
+      en: "Payment terms",
+      ru: "Условия оплаты",
+      de: "Zahlungsbedingungen",
+    },
     icon: CalendarClockIcon,
     resource: PAYMENT_TERMS,
   },
   tags: {
-    label: { uk: "Теги", en: "Tags" },
+    label: { uk: "Теги", en: "Tags", ru: "Теги", de: "Labels" },
     icon: TagIcon,
     resource: TAGS,
   },
   reasons: {
-    label: { uk: "Причини", en: "Reasons" },
+    label: { uk: "Причини", en: "Reasons", ru: "Причины", de: "Gründe" },
     icon: MessageSquareWarningIcon,
     resource: REASONS,
   },
   defaults: {
-    label: { uk: "Типові значення", en: "Default values" },
+    label: {
+      uk: "Типові значення",
+      en: "Default values",
+      ru: "Значения по умолчанию",
+      de: "Standardwerte",
+    },
     icon: SlidersHorizontalIcon,
     resource: DICTIONARY_DEFAULTS,
   },

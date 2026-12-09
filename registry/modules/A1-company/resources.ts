@@ -14,17 +14,22 @@ export type CompanyResource = ModuleResourceWithActions
 export const COMPANY_RESOURCES: readonly CompanyResource[] = [
   {
     name: COMPANY,
-    label: { uk: "Компанія", en: "Company" },
+    label: { uk: "Компанія", en: "Company", ru: "Компания", de: "Unternehmen" },
     actions: ["update"],
   },
   {
     name: CURRENCIES,
-    label: { uk: "Валюти", en: "Currencies" },
+    label: { uk: "Валюти", en: "Currencies", ru: "Валюты", de: "Währungen" },
     actions: ["read", "create", "update"],
   },
   {
     name: EXCHANGE_RATES,
-    label: { uk: "Курси валют", en: "Exchange rates" },
+    label: {
+      uk: "Курси валют",
+      en: "Exchange rates",
+      ru: "Курсы валют",
+      de: "Wechselkurse",
+    },
     actions: ["read", "create", "update", "delete"],
   },
 ]

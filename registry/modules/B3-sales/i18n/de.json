@@ -1,0 +1,350 @@
+{
+  "quotes": {
+    "title": "Angebote",
+    "lead": "Angebote an Kunden: Entwürfe, gesendete Angebote und Antworten der Kunden. Ein Angebot erhält seine Nummer beim Senden.",
+    "create": "Angebot erstellen",
+    "createDenied": "Keine Berechtigung zum Erstellen von Angeboten",
+    "search": "Nummer oder Kunde",
+    "tabsLabel": "Angebotsstatus",
+    "tableLabel": "Angebote",
+    "count_one": "{{value}} Angebot",
+    "count_other": "{{value}} Angebote",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "number": "Nummer",
+      "client": "Kunde",
+      "status": "Status",
+      "date": "Datum",
+      "validUntil": "Gültig bis",
+      "total": "Betrag"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "date": "Datum"
+    },
+    "empty": {
+      "title": "Noch keine Angebote",
+      "description": "Erstellen Sie das erste Angebot für einen Kunden: Positionen, Rabatte und Summen, danach senden Sie es."
+    },
+    "bulk": {
+      "rowLabel": "Angebot {{number}}",
+      "rowLabelDraft": "Entwurf für {{client}} vom {{date}}",
+      "submit": {
+        "title_one": "{{value}} Angebot senden?",
+        "title_other": "{{value}} Angebote senden?",
+        "description": "Gesendet werden nur Entwürfe: Jeder erhält eine Nummer und lässt sich danach nicht mehr ändern. Angebote in anderen Status bleiben unverändert, der Bericht zeigt sie mit dem Grund an.",
+        "confirm_one": "{{value}} Angebot senden",
+        "confirm_other": "{{value}} Angebote senden",
+        "denied": "Keine Berechtigung zum Senden von Angeboten",
+        "progress": "Angebote werden gesendet",
+        "done": "Angebote gesendet: {{value}}",
+        "partial": "Gesendet: {{done}} von {{total}}, nicht gesendet: {{failed}}",
+        "notAllowed": "Nur ein Entwurf kann gesendet werden"
+      },
+      "cancel": {
+        "title_one": "{{value}} Angebot stornieren?",
+        "title_other": "{{value}} Angebote stornieren?",
+        "description": "Die Angebote werden ungültig, bleiben aber in der Liste. Der Grund gilt für alle und ist im Verlauf jedes Angebots sichtbar. Entwürfe werden nicht storniert, sondern gelöscht.",
+        "confirm_one": "{{value}} Angebot stornieren",
+        "confirm_other": "{{value}} Angebote stornieren",
+        "denied": "Keine Berechtigung zum Stornieren von Angeboten",
+        "progress": "Angebote werden storniert",
+        "done": "Angebote storniert: {{value}}",
+        "partial": "Storniert: {{done}} von {{total}}, nicht storniert: {{failed}}",
+        "notAllowed": "Nur ein gesendetes Angebot kann storniert werden: Ein Entwurf wird gelöscht, ein storniertes ist bereits storniert"
+      },
+      "delete": {
+        "button": "Löschen",
+        "title_one": "{{value}} Angebot löschen?",
+        "title_other": "{{value}} Angebote löschen?",
+        "description": "Endgültig gelöscht werden nur Entwürfe ohne Nummer. Ein gesendetes Angebot wird nicht gelöscht, sondern storniert: Solche Angebote bleiben, der Bericht zeigt sie mit dem Grund an.",
+        "descriptionTrash": "In den Papierkorb kommen nur Entwürfe ohne Nummer. Ein gesendetes Angebot wird nicht gelöscht, sondern storniert: Solche Angebote bleiben, der Bericht zeigt sie mit dem Grund an.",
+        "confirm_one": "{{value}} Angebot löschen",
+        "confirm_other": "{{value}} Angebote löschen",
+        "progress": "Entwürfe werden gelöscht",
+        "done": "Entwürfe gelöscht: {{value}}",
+        "partial": "Gelöscht: {{done}} von {{total}}, nicht gelöscht: {{failed}}"
+      }
+    },
+    "trash": {
+      "row": "Angebot {{number}}",
+      "rowDraft": "Entwurf für {{client}} vom {{date}}"
+    }
+  },
+  "quote": {
+    "title": "Angebot",
+    "flow": "Angebot",
+    "titleNumber": "Angebot {{number}}",
+    "titleDraft": "Angebot ohne Nummer",
+    "back": "Zurück zu den Angeboten",
+    "statuses": {
+      "draft": "Entwurf",
+      "sent": "Gesendet",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "cancelled": "Storniert"
+    },
+    "actions": {
+      "submit": "Senden",
+      "accept": "Kunde hat angenommen",
+      "decline": "Kunde hat abgelehnt",
+      "order": "Auftrag erstellen"
+    },
+    "order": {
+      "open": "Auftrag öffnen",
+      "exists": "Aus diesem Angebot wurde bereits ein Auftrag erstellt"
+    },
+    "confirm": {
+      "submit": {
+        "title": "Angebot senden?",
+        "description": "Das Angebot erhält eine Nummer und lässt sich danach nicht mehr ändern. Fehler werden durch Stornieren und eine neue Kopie korrigiert.",
+        "action": "Angebot senden"
+      },
+      "decline": {
+        "title": "Hat der Kunde das Angebot abgelehnt?",
+        "description": "Das Angebot wird als abgelehnt markiert. Sie können den Grund angeben, um ihn später nachzulesen.",
+        "action": "Als abgelehnt markieren"
+      }
+    },
+    "fields": {
+      "client": "Kunde",
+      "date": "Datum",
+      "validUntil": "Gültig bis",
+      "total": "Betrag",
+      "status": "Status"
+    },
+    "expired": "Abgelaufen",
+    "edit": "Bearbeiten",
+    "copy": "Kopieren",
+    "editDenied": "Keine Berechtigung zum Bearbeiten von Angeboten",
+    "locked": {
+      "submitted": "Ein gesendetes Angebot wird nicht geändert: Stornieren Sie es und legen Sie eine korrigierte Kopie an",
+      "cancelled": "Ein storniertes Angebot wird nicht geändert: Legen Sie eine korrigierte Kopie an",
+      "linked": "Aus dem Angebot wurde ein Auftrag erstellt: Stornieren oder löschen Sie ihn zuerst"
+    },
+    "delete": {
+      "button": "Entwurf löschen",
+      "denied": "Keine Berechtigung zum Löschen von Angeboten",
+      "title": "Entwurf löschen?",
+      "description": "Der Entwurf wird mit seinen Positionen endgültig gelöscht. Er hat noch keine Nummer, daher ändert sich die Nummerierung nicht.",
+      "descriptionAmended": "Der Entwurf wird mit seinen Positionen endgültig gelöscht. Das stornierte Angebot, aus dem er erstellt wurde, lässt sich danach erneut korrigieren.",
+      "confirm": "Entwurf löschen",
+      "done": "Entwurf gelöscht",
+      "trashed": "Entwurf in den Papierkorb verschoben",
+      "locked": {
+        "submitted": "Ein gesendetes Angebot wird nicht gelöscht: Stornieren Sie es",
+        "cancelled": "Ein storniertes Angebot wird nicht gelöscht: Es bleibt im Verlauf"
+      }
+    },
+    "print": "Drucken",
+    "printTitle": "Druck: {{title}}",
+    "sheet": {
+      "title": "Angebot",
+      "due": "Angebot gültig bis {{date}}"
+    },
+    "steps": "Angebotsphasen",
+    "sections": {
+      "lines": "Positionen",
+      "flow": "Dokumentenfluss"
+    },
+    "history": "Verlauf",
+    "linesInvalid": "Die Positionen des Angebots konnten nicht angezeigt werden"
+  },
+  "form": {
+    "createTitle": "Neues Angebot",
+    "copyOf": "Kopie des Dokuments „{{title}}“. Das neue Angebot wird nach „Speichern“ angelegt.",
+    "editTitle": "Bearbeitung: {{title}}",
+    "back": "Zurück zum Angebot",
+    "fields": {
+      "clientId": "Kunde",
+      "date": "Datum",
+      "validUntil": "Gültig bis"
+    },
+    "clientSearch": "Name oder Code des Kunden",
+    "clientMissing": "Kunde nicht verfügbar",
+    "validUntilBefore": "Nicht vor dem Angebotsdatum",
+    "created": "Angebot erstellt",
+    "saved": "Änderungen gespeichert",
+    "linesCount_one": "{{count}} Position",
+    "linesCount_other": "{{count}} Positionen"
+  },
+  "orders": {
+    "title": "Aufträge",
+    "lead": "Kundenaufträge: Entwürfe, bestätigte und erledigte Aufträge. Ein Auftrag erhält seine Nummer bei der Bestätigung.",
+    "create": "Auftrag erstellen",
+    "createDenied": "Keine Berechtigung zum Erstellen von Aufträgen",
+    "search": "Nummer oder Kunde",
+    "tabsLabel": "Auftragsstatus",
+    "tableLabel": "Aufträge",
+    "count_one": "{{value}} Auftrag",
+    "count_other": "{{value}} Aufträge",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "number": "Nummer",
+      "client": "Kunde",
+      "status": "Status",
+      "date": "Datum",
+      "dueDate": "Ausführung bis",
+      "total": "Betrag"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "date": "Datum"
+    },
+    "empty": {
+      "title": "Noch keine Aufträge",
+      "description": "Erstellen Sie den ersten Kundenauftrag: Positionen, Rabatte und Summen, danach bestätigen Sie ihn."
+    },
+    "bulk": {
+      "rowLabel": "Auftrag {{number}}",
+      "rowLabelDraft": "Entwurf für {{client}} vom {{date}}",
+      "submit": {
+        "title_one": "{{value}} Auftrag bestätigen?",
+        "title_other": "{{value}} Aufträge bestätigen?",
+        "description": "Bestätigt werden nur Entwürfe: Jeder erhält eine Nummer und lässt sich danach nicht mehr ändern. Aufträge in anderen Status bleiben unverändert, der Bericht zeigt sie mit dem Grund an.",
+        "confirm_one": "{{value}} Auftrag bestätigen",
+        "confirm_other": "{{value}} Aufträge bestätigen",
+        "denied": "Keine Berechtigung zum Bestätigen von Aufträgen",
+        "progress": "Aufträge werden bestätigt",
+        "done": "Aufträge bestätigt: {{value}}",
+        "partial": "Bestätigt: {{done}} von {{total}}, nicht bestätigt: {{failed}}",
+        "notAllowed": "Nur ein Entwurf kann bestätigt werden"
+      },
+      "complete": {
+        "title_one": "{{value}} Auftrag als erledigt markieren?",
+        "title_other": "{{value}} Aufträge als erledigt markieren?",
+        "description": "Als erledigt markiert werden nur bestätigte Aufträge. Entwürfe, erledigte und stornierte Aufträge bleiben unverändert, der Bericht zeigt sie mit dem Grund an.",
+        "confirm_one": "{{value}} Auftrag als erledigt markieren",
+        "confirm_other": "{{value}} Aufträge als erledigt markieren",
+        "denied": "Keine Berechtigung, Aufträge als erledigt zu markieren",
+        "progress": "Aufträge werden als erledigt markiert",
+        "done": "Aufträge erledigt: {{value}}",
+        "partial": "Markiert: {{done}} von {{total}}, nicht markiert: {{failed}}",
+        "notAllowed": "Nur ein bestätigter Auftrag kann als erledigt markiert werden"
+      },
+      "cancel": {
+        "title_one": "{{value}} Auftrag stornieren?",
+        "title_other": "{{value}} Aufträge stornieren?",
+        "description": "Die Aufträge werden ungültig, bleiben aber in der Liste. Der Grund gilt für alle und ist im Verlauf jedes Auftrags sichtbar. Entwürfe werden nicht storniert, sondern gelöscht.",
+        "confirm_one": "{{value}} Auftrag stornieren",
+        "confirm_other": "{{value}} Aufträge stornieren",
+        "denied": "Keine Berechtigung zum Stornieren von Aufträgen",
+        "progress": "Aufträge werden storniert",
+        "done": "Aufträge storniert: {{value}}",
+        "partial": "Storniert: {{done}} von {{total}}, nicht storniert: {{failed}}",
+        "notAllowed": "Nur ein bestätigter oder erledigter Auftrag kann storniert werden: Ein Entwurf wird gelöscht, ein stornierter ist bereits storniert"
+      },
+      "delete": {
+        "button": "Löschen",
+        "title_one": "{{value}} Auftrag löschen?",
+        "title_other": "{{value}} Aufträge löschen?",
+        "description": "Endgültig gelöscht werden nur Entwürfe ohne Nummer. Ein bestätigter Auftrag wird nicht gelöscht, sondern storniert: Solche Aufträge bleiben, der Bericht zeigt sie mit dem Grund an.",
+        "descriptionTrash": "In den Papierkorb kommen nur Entwürfe ohne Nummer. Ein bestätigter Auftrag wird nicht gelöscht, sondern storniert: Solche Aufträge bleiben, der Bericht zeigt sie mit dem Grund an.",
+        "confirm_one": "{{value}} Auftrag löschen",
+        "confirm_other": "{{value}} Aufträge löschen",
+        "progress": "Entwürfe werden gelöscht",
+        "done": "Entwürfe gelöscht: {{value}}",
+        "partial": "Gelöscht: {{done}} von {{total}}, nicht gelöscht: {{failed}}"
+      }
+    },
+    "trash": {
+      "row": "Auftrag {{number}}",
+      "rowDraft": "Entwurf für {{client}} vom {{date}}"
+    }
+  },
+  "order": {
+    "title": "Auftrag",
+    "flow": "Auftrag",
+    "titleNumber": "Auftrag {{number}}",
+    "titleDraft": "Auftrag ohne Nummer",
+    "back": "Zurück zu den Aufträgen",
+    "statuses": {
+      "draft": "Entwurf",
+      "confirmed": "Bestätigt",
+      "completed": "Erledigt",
+      "cancelled": "Storniert"
+    },
+    "actions": {
+      "submit": "Bestätigen",
+      "complete": "Als erledigt markieren",
+      "invoice": "Rechnung erstellen"
+    },
+    "confirm": {
+      "submit": {
+        "title": "Auftrag bestätigen?",
+        "description": "Der Auftrag erhält eine Nummer und lässt sich danach nicht mehr ändern. Fehler werden durch Stornieren und eine neue Kopie korrigiert.",
+        "action": "Auftrag bestätigen"
+      }
+    },
+    "invoice": {
+      "open": "Rechnung öffnen",
+      "exists": "Zu diesem Auftrag wurde bereits eine Rechnung erstellt",
+      "flow": "Rechnung"
+    },
+    "fields": {
+      "client": "Kunde",
+      "date": "Datum",
+      "dueDate": "Ausführung bis",
+      "total": "Betrag",
+      "status": "Status"
+    },
+    "overdue": "Überfällig",
+    "edit": "Bearbeiten",
+    "copy": "Kopieren",
+    "editDenied": "Keine Berechtigung zum Bearbeiten von Aufträgen",
+    "locked": {
+      "submitted": "Ein bestätigter Auftrag wird nicht geändert: Stornieren Sie ihn und legen Sie eine korrigierte Kopie an",
+      "cancelled": "Ein stornierter Auftrag wird nicht geändert: Legen Sie eine korrigierte Kopie an",
+      "linked": "Aus dem Auftrag wurden gebuchte Dokumente erstellt: Stornieren Sie diese zuerst"
+    },
+    "delete": {
+      "button": "Entwurf löschen",
+      "denied": "Keine Berechtigung zum Löschen von Aufträgen",
+      "title": "Entwurf löschen?",
+      "description": "Der Entwurf wird mit seinen Positionen endgültig gelöscht. Er hat noch keine Nummer, daher ändert sich die Nummerierung nicht.",
+      "descriptionAmended": "Der Entwurf wird mit seinen Positionen endgültig gelöscht. Der stornierte Auftrag, aus dem er erstellt wurde, lässt sich danach erneut korrigieren.",
+      "confirm": "Entwurf löschen",
+      "done": "Entwurf gelöscht",
+      "trashed": "Entwurf in den Papierkorb verschoben",
+      "locked": {
+        "submitted": "Ein bestätigter Auftrag wird nicht gelöscht: Stornieren Sie ihn",
+        "cancelled": "Ein stornierter Auftrag wird nicht gelöscht: Er bleibt im Verlauf"
+      }
+    },
+    "print": "Drucken",
+    "printTitle": "Druck: {{title}}",
+    "sheet": {
+      "title": "Kundenauftrag",
+      "due": "Ausführung bis {{date}}"
+    },
+    "steps": "Auftragsphasen",
+    "sections": {
+      "lines": "Positionen",
+      "flow": "Dokumentenfluss"
+    },
+    "history": "Verlauf",
+    "linesInvalid": "Die Positionen des Auftrags konnten nicht angezeigt werden"
+  },
+  "orderForm": {
+    "createTitle": "Neuer Auftrag",
+    "copyOf": "Kopie des Dokuments „{{title}}“. Der neue Auftrag wird nach „Speichern“ angelegt.",
+    "editTitle": "Bearbeitung: {{title}}",
+    "back": "Zurück zum Auftrag",
+    "fields": {
+      "clientId": "Kunde",
+      "date": "Datum",
+      "dueDate": "Ausführung bis"
+    },
+    "clientSearch": "Name oder Code des Kunden",
+    "clientMissing": "Kunde nicht verfügbar",
+    "dueDateBefore": "Nicht vor dem Auftragsdatum",
+    "created": "Auftrag erstellt",
+    "saved": "Änderungen gespeichert",
+    "linesCount_one": "{{count}} Position",
+    "linesCount_other": "{{count}} Positionen"
+  }
+}
