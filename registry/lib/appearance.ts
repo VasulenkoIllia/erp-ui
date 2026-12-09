@@ -21,7 +21,13 @@ import {
   type Sidebar,
   type ThemeMode,
 } from "@/registry/lib/appearance-core"
-import { DEFAULT_LANGUAGE, LANGUAGES, type Language } from "@/registry/lib/i18n"
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  projectLanguagesOf,
+  projectLanguage,
+  type Language,
+} from "@/registry/lib/i18n"
 
 // Значення вигляду без DOM — у `lib/appearance-core` (ADR-0093); проект бере їх і звідси, як раніше.
 export {
@@ -224,7 +230,9 @@ export function initAppearance(
 /**
  * Мова з вподобань → i18next: зміна в меню користувача одразу перемикає інтерфейс. Рядки мови
  * можуть довантажуватись (lib/i18n), тому звіряємо з останньою запитаною мовою, а не з поточною:
- * швидке «English → Українська» не лишить англійську, коли її рядки прийдуть пізніше.
+ * швидке «English → Українська» не лишить англійську, коли її рядки прийдуть пізніше. Мова поза
+ * мовами проекту (`createI18n({ languages })`) — українська, а вибір у вподобаннях лишається
+ * (ADR-0110, доповнення).
  */
 export function syncLanguage(instance: i18n): () => void {
   let requested = instance.language
@@ -234,8 +242,12 @@ export function syncLanguage(instance: i18n): () => void {
   }
   instance.on("languageChanged", onChanged)
   const update = () => {
-    if (requested === current.language) return
-    requested = current.language
+    const shown = projectLanguage(
+      current.language,
+      projectLanguagesOf(instance),
+    )
+    if (requested === shown) return
+    requested = shown
     void instance.changeLanguage(requested)
   }
   update()

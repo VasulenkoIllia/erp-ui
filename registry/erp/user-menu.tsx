@@ -9,7 +9,12 @@ import {
   type Palette,
   type ThemeMode,
 } from "@/registry/lib/appearance"
-import { LANGUAGES, useErpUiT, type Language } from "@/registry/lib/i18n"
+import {
+  projectLanguage,
+  useErpUiT,
+  useProjectLanguages,
+  type Language,
+} from "@/registry/lib/i18n"
 import { SHELL_ICONS } from "@/registry/lib/icons"
 import { LANGUAGE_NAMES } from "@/registry/lib/language-names"
 import { Avatar, AvatarFallback, AvatarImage } from "@/registry/ui/avatar"
@@ -36,6 +41,7 @@ import {
  * `children` — пункти проекту (профіль, налаштування) між вподобаннями й виходом.
  * `showPalette`, `showDensity` — проект ховає пункт, якого йому не треба (за замовчуванням видно);
  * `onLanguageChange` — мова, щойно людина обрала в меню іншу (зберегти на сервері проекту).
+ * Мови — мови проекту (`createI18n({ languages })`, ADR-0110, доповнення); одна мова — пункту «Мова» немає.
  */
 
 export interface MenuUser {
@@ -79,6 +85,9 @@ export function UserMenu({
 }: UserMenuProps) {
   const t = useErpUiT()
   const [appearance, setAppearance] = useAppearance()
+  const languages = useProjectLanguages()
+  // Збережена мова, якої немає серед мов проекту, показується українською (ADR-0110, доповнення).
+  const language = projectLanguage(appearance.language, languages)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -181,36 +190,36 @@ export function UserMenu({
           </DropdownMenuSub>
         ) : null}
 
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <SHELL_ICONS.language aria-hidden />
-            {t("appearance.language")}
-            <span className="ml-auto text-muted-foreground">
-              {LANGUAGE_NAMES[appearance.language]}
-            </span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
-            <DropdownMenuRadioGroup
-              value={appearance.language}
-              onValueChange={(language: Language) => {
-                // Радіопункт Base UI повідомляє й про вже обрану мову: проекту — лише зміну.
-                if (language === appearance.language) return
-                setAppearance({ language })
-                onLanguageChange?.(language)
-              }}
-            >
-              {LANGUAGES.map((language) => (
-                <DropdownMenuRadioItem
-                  key={language}
-                  value={language}
-                  lang={language}
-                >
-                  {LANGUAGE_NAMES[language]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        {languages.length > 1 ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SHELL_ICONS.language aria-hidden />
+              {t("appearance.language")}
+              <span lang={language} className="ml-auto text-muted-foreground">
+                {LANGUAGE_NAMES[language]}
+              </span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-44">
+              <DropdownMenuRadioGroup
+                value={language}
+                onValueChange={(next: Language) => {
+                  // Радіопункт Base UI повідомляє й про вже обрану мову: проекту — лише зміну. Порівнюємо зі
+                  // збереженим вибором, а не з показаною мовою: клік людини по «Українська», коли збережена мова
+                  // поза мовами проекту, і є її новий вибір.
+                  if (next === appearance.language) return
+                  setAppearance({ language: next })
+                  onLanguageChange?.(next)
+                }}
+              >
+                {languages.map((item) => (
+                  <DropdownMenuRadioItem key={item} value={item} lang={item}>
+                    {LANGUAGE_NAMES[item]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
 
         <DropdownMenuCheckboxItem
           checked={appearance.sidebar === "dark"}

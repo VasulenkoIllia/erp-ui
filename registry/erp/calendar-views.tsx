@@ -373,7 +373,10 @@ const CALENDAR_CODES: Record<Language, string> = {
   de: "de-DE",
 }
 
-/** Мова FullCalendar з рядків кіта: тиждень з понеділка, «ще N», підказки посилань дня. */
+/**
+ * Мова FullCalendar з рядків кіта: тиждень з понеділка, «ще N», підказки посилань дня. Файлів мов FullCalendar кіт не
+ * бере, тож кожен рядок, який він показує чи читає скрінрідеру, має бути тут, інакше він англійський.
+ */
 function useCalendarLocale(language: Language): LocaleInput {
   const t = useErpUiT(ukCalendar)
   return React.useMemo(
@@ -384,6 +387,9 @@ function useCalendarLocale(language: Language): LocaleInput {
       navLinkHint: (dateText: string) =>
         t("calendar.dayLink", { date: dateText }),
       closeHint: t("calendar.close"),
+      // Заголовок рядків з часом у тижні й дні та назва списку подій дня в агенді: їх чує лише скрінрідер.
+      timedText: t("calendar.timed"),
+      eventsHint: t("calendar.dayEvents"),
     }),
     [language, t],
   )
