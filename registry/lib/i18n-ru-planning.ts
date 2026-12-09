@@ -90,6 +90,8 @@ export const ruPlanning = {
       agenda: "Следующая неделя",
     },
     allDay: "Весь день",
+    timed: "События со временем",
+    dayEvents: "События дня",
     more_one: "ещё {{count}}",
     more_few: "ещё {{count}}",
     more_many: "ещё {{count}}",

@@ -84,6 +84,8 @@ export const dePlanning = {
       agenda: "Nächste Woche",
     },
     allDay: "Ganztägig",
+    timed: "Termine mit Uhrzeit",
+    dayEvents: "Termine des Tages",
     more_one: "{{count}} weiterer",
     more_other: "{{count}} weitere",
     moreHint_one: "{{count}} weiterer Termin",
