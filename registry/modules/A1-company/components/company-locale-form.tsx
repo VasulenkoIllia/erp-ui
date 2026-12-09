@@ -28,7 +28,12 @@ import {
   type CompanyUpdate,
 } from "@/lib/company"
 import { currencyName } from "@/lib/currencies"
-import { isLanguage, LANGUAGES, useErpUiT, useLanguage } from "@/lib/i18n"
+import {
+  isLanguage,
+  useErpUiT,
+  useLanguage,
+  useProjectLanguages,
+} from "@/lib/i18n"
 import { LANGUAGE_NAMES } from "@/lib/language-names"
 
 import { CURRENCIES, EXCHANGE_RATES } from "../contract"
@@ -145,6 +150,7 @@ function LocaleFields({ profile }: { profile: CompanyProfile }) {
   const queryClient = useQueryClient()
   const errorMessage = useApiErrorMessage()
   const months = useMonthItems()
+  const projectLanguages = useProjectLanguages()
   const [failure, setFailure] = useState<string | null>(null)
   const schema = useMemo(
     () =>
@@ -162,8 +168,9 @@ function LocaleFields({ profile }: { profile: CompanyProfile }) {
     values: valuesOf(profile),
     resetOptions: { keepDirtyValues: true },
   })
+  // Мови проекту (ADR-0110, доповнення) і мова, яка вже стоїть у компанії, навіть якщо проект її прибрав.
   const languages = [
-    ...new Set<string>([...LANGUAGES, valuesOf(profile).language]),
+    ...new Set<string>([...projectLanguages, valuesOf(profile).language]),
   ].map((language) => ({ value: language, label: languageName(language) }))
   const { dirtyFields, isDirty, isSubmitting } = form.formState
 

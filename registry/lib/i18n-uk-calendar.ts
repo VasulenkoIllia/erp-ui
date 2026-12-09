@@ -26,6 +26,8 @@ export const ukCalendar = {
       agenda: "Наступний тиждень",
     },
     allDay: "Весь день",
+    timed: "Події з часом",
+    dayEvents: "Події дня",
     more_one: "ще {{count}}",
     more_few: "ще {{count}}",
     more_many: "ще {{count}}",

@@ -85,7 +85,11 @@ import {
   setAppearance,
   THEME_MODES,
 } from "@/registry/lib/appearance"
-import { LANGUAGES, useErpUiT, useLanguage } from "@/registry/lib/i18n"
+import {
+  useErpUiT,
+  useLanguage,
+  useProjectLanguages,
+} from "@/registry/lib/i18n"
 import { ukModules } from "@/registry/lib/i18n-uk-modules"
 import { ukShortcuts } from "@/registry/lib/i18n-uk-shortcuts"
 import { LANGUAGE_NAMES } from "@/registry/lib/language-names"
@@ -459,6 +463,7 @@ function Shell({
     [t, kitT, language, permissions],
   )
 
+  const languages = useProjectLanguages()
   const commands = useMemo<PaletteCommand[]>(() => {
     const pages = nav.flatMap((group) =>
       group.items.map((item) => ({
@@ -525,7 +530,8 @@ function Shell({
           setAppearance({ density })
         },
       })),
-      ...LANGUAGES.map((language) => ({
+      // Одна мова проекту — команд мови немає, як і пункту «Мова» в меню користувача.
+      ...(languages.length > 1 ? languages : []).map((language) => ({
         id: `language-${language}`,
         label: t("commands.language", { name: LANGUAGE_NAMES[language] }),
         group: t("commands.appearance"),
@@ -537,7 +543,7 @@ function Shell({
       })),
     ]
     return [...pages, ...actions, ...appearance]
-  }, [nav, t, kitT, navigate, openHelp])
+  }, [nav, t, kitT, navigate, openHelp, languages])
 
   // Картка запису — частина своєї сторінки-списку («Дані й моки», «Організації»): та сама
   // позначка в навігації.

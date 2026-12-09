@@ -21,7 +21,9 @@ import type {
 } from "@/registry/lib/calendar-events"
 import { addDays, instantIn, isoWeekday, todayIn } from "@/registry/lib/dates"
 import { formatDate, formatDateRange } from "@/registry/lib/format-core"
+import { whenI18nReady } from "@/registry/lib/i18n"
 
+import { createDemoI18n } from "@/i18n"
 import { waitForDialogFocus } from "@/test/dialog-focus"
 
 /** Крок UI08 (ADR-0105): календар — види за шириною, легенда, меню події й «Перенести…» з клавіатури. */
@@ -184,6 +186,30 @@ describe("EventCalendar", () => {
       formatDateRange(monday, addDays(monday, 6), "long", "uk"),
     )
   })
+
+  it.each([
+    ["uk", "Вигляд календаря", "Події дня", "Події з часом"],
+    ["en", "Calendar view", "Events of the day", "Timed events"],
+    ["ru", "Вид календаря", "События дня", "События со временем"],
+    ["de", "Kalenderansicht", "Termine des Tages", "Termine mit Uhrzeit"],
+  ] as const)(
+    "%s: список подій дня й рядки з часом названо мовою інтерфейсу, а не англійською FullCalendar",
+    async (language, viewsLabel, dayEvents, timed) => {
+      await whenI18nReady(createDemoI18n(language))
+      width = 300
+      const user = userEvent.setup()
+      renderCalendar()
+      expect(
+        (await screen.findAllByRole("list", { name: dayEvents })).length,
+      ).toBeGreaterThan(0)
+      const views = screen.getByRole("group", { name: viewsLabel })
+      const [, day] = within(views).getAllByRole("button")
+      if (day) await user.click(day)
+      expect(
+        await screen.findByRole("rowheader", { name: timed }),
+      ).toBeInTheDocument()
+    },
+  )
 
   it("Enter на події — меню з фокусом на першому пункті; «Перенести…» — дата й час, тривалість та сама", async () => {
     width = 300
