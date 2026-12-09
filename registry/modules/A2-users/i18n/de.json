@@ -1,0 +1,75 @@
+{
+  "users": {
+    "title": "Benutzer",
+    "lead": "Personen im Unternehmen: Rollen, Zugriff, Sitzungen und Änderungsverlauf. Neue Teammitglieder erscheinen hier, sobald sie die Einladung angenommen haben.",
+    "search": "Suche nach Name oder E-Mail",
+    "tableLabel": "Benutzer",
+    "tabsLabel": "Benutzerstatus",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "name": "Name",
+      "email": "E-Mail",
+      "position": "Position",
+      "status": "Status",
+      "roles": "Rollen",
+      "twoFactor": "2FA",
+      "lastSignInAt": "Letzte Anmeldung"
+    },
+    "filters": {
+      "roles": "Rolle",
+      "twoFactor": "2FA"
+    },
+    "empty": {
+      "title": "Noch keine Benutzer",
+      "description": "Teammitglieder erscheinen hier, sobald sie die Einladung angenommen haben."
+    },
+    "count_one": "{{value}} Benutzer",
+    "count_other": "{{value}} Benutzer"
+  },
+  "user": {
+    "title": "Benutzer",
+    "back": "Zurück zu den Benutzern",
+    "tabsLabel": "Bereiche der Benutzerseite",
+    "history": "Verlauf",
+    "self": "Das sind Sie",
+    "impersonateDenied": "Keine Berechtigung, sich als andere Personen anzumelden",
+    "impersonateAdministrator": "Sie können sich nicht als anderer Administrator anmelden",
+    "impersonateBeyondCeiling": "Diese Person hat Berechtigungen, die Sie nicht haben",
+    "sections": {
+      "access": "Zugriff",
+      "roles": "Rollen",
+      "sessions": "Sitzungen"
+    },
+    "fields": {
+      "email": "E-Mail",
+      "position": "Position",
+      "roles": "Rollen",
+      "lastSignInAt": "Letzte Anmeldung"
+    },
+    "selfAccess": "Ihren eigenen Zugriff ändern Sie in den Sicherheitseinstellungen, nicht hier.",
+    "rolesReadOnly": "Rollen ändern kann, wer die Berechtigung hat, den Zugriff von Benutzern zu verwalten.",
+    "rolesNoCatalog": "Um Rollen zu ändern, benötigen Sie zusätzlich die Berechtigung, die Rollen des Unternehmens anzusehen.",
+    "rolesImpersonating": "Während Sie im Namen einer anderen Person arbeiten, lassen sich Rollen und Zugriff nicht ändern.",
+    "selfRoles": "Ihre eigenen Rollen ändern Sie nicht selbst: Das macht ein anderer Administrator des Unternehmens."
+  },
+  "roles": {
+    "title": "Rollen und Berechtigungen",
+    "lead": "Was jede Rolle im Unternehmen darf. Die Berechtigungen einer Person ergeben sich aus allen ihren Rollen, und einer Rolle können Sie nur Berechtigungen geben, die Sie selbst haben."
+  },
+  "invitations": {
+    "title": "Einladungen",
+    "lead": "Wer eine Einladung noch nicht angenommen hat: erneut senden, widerrufen oder ein Teammitglied einladen. Die Person legt Name und Passwort selbst über den Link in der E-Mail fest, der Link ist 7 Tage gültig."
+  },
+  "statuses": {
+    "active": "Aktiv",
+    "blocked": "Gesperrt"
+  },
+  "twoFactor": {
+    "on": "Aktiviert",
+    "off": "Deaktiviert"
+  },
+  "neverSignedIn": "Noch nie angemeldet",
+  "noRoles": "Keine Rollen"
+}

@@ -18,32 +18,47 @@ const DICTIONARY_ACTIONS = ["read", "create", "update"] as const
 export const DICTIONARY_RESOURCES: readonly DictionaryResource[] = [
   {
     name: TAXES,
-    label: { uk: "Податки", en: "Taxes" },
+    label: { uk: "Податки", en: "Taxes", ru: "Налоги", de: "Steuern" },
     actions: DICTIONARY_ACTIONS,
   },
   {
     name: UNITS,
-    label: { uk: "Одиниці виміру", en: "Units" },
+    label: {
+      uk: "Одиниці виміру",
+      en: "Units",
+      ru: "Единицы измерения",
+      de: "Maßeinheiten",
+    },
     actions: DICTIONARY_ACTIONS,
   },
   {
     name: PAYMENT_TERMS,
-    label: { uk: "Умови оплати", en: "Payment terms" },
+    label: {
+      uk: "Умови оплати",
+      en: "Payment terms",
+      ru: "Условия оплаты",
+      de: "Zahlungsbedingungen",
+    },
     actions: DICTIONARY_ACTIONS,
   },
   {
     name: TAGS,
-    label: { uk: "Теги", en: "Tags" },
+    label: { uk: "Теги", en: "Tags", ru: "Теги", de: "Labels" },
     actions: DICTIONARY_ACTIONS,
   },
   {
     name: REASONS,
-    label: { uk: "Причини", en: "Reasons" },
+    label: { uk: "Причини", en: "Reasons", ru: "Причины", de: "Gründe" },
     actions: DICTIONARY_ACTIONS,
   },
   {
     name: DICTIONARY_DEFAULTS,
-    label: { uk: "Типові значення", en: "Default values" },
+    label: {
+      uk: "Типові значення",
+      en: "Default values",
+      ru: "Значения по умолчанию",
+      de: "Standardwerte",
+    },
     actions: ["read", "update"],
   },
 ]

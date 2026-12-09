@@ -21,7 +21,12 @@ export type SalesResource = ModuleResourceWithActions
 export const SALES_RESOURCES: readonly SalesResource[] = [
   {
     name: QUOTES,
-    label: { uk: "Пропозиції", en: "Quotes" },
+    label: {
+      uk: "Пропозиції",
+      en: "Quotes",
+      ru: "Предложения",
+      de: "Angebote",
+    },
     actions: [
       "read",
       "create",
@@ -38,7 +43,7 @@ export const SALES_RESOURCES: readonly SalesResource[] = [
   },
   {
     name: ORDERS,
-    label: { uk: "Замовлення", en: "Orders" },
+    label: { uk: "Замовлення", en: "Orders", ru: "Заказы", de: "Aufträge" },
     actions: [
       "read",
       "create",

@@ -1,0 +1,167 @@
+{
+  "company": {
+    "title": "Unternehmen",
+    "tabsLabel": "Unternehmensbereiche",
+    "history": "Verlauf",
+    "sections": {
+      "details": "Stammdaten",
+      "images": "Logo und Stempel",
+      "branches": "Niederlassungen",
+      "locale": "Lokalisierung"
+    },
+    "fields": {
+      "vatYes": "Ja",
+      "vatNo": "Nein",
+      "baseCurrency": "Basiswährung",
+      "branches": "Niederlassungen"
+    },
+    "palette": {
+      "addBranch": "Niederlassung hinzufügen",
+      "denied": "Keine Berechtigung zum Ändern des Unternehmens"
+    }
+  },
+  "locale": {
+    "baseCurrency": "Basiswährung",
+    "baseCurrencyHint": "Die Kurse in der Tabelle beziehen sich auf sie. Eine Änderung rechnet bestehende Kurse nicht um.",
+    "language": "Dokumentsprache",
+    "languageHint": "In welcher Sprache das Unternehmen Dokumente druckt und E-Mails sendet.",
+    "timezone": "Zeitzone",
+    "timezoneHint": "Danach bestimmt das Unternehmen die Tagesgrenzen in Berichten.",
+    "fiscalStart": "Beginn des Geschäftsjahres",
+    "fiscalStartHint": "Der Monat, ab dem das Unternehmen sein Jahr zählt.",
+    "save": "Lokalisierung speichern",
+    "saved": "Lokalisierung gespeichert",
+    "invalid": "Prüfen Sie diesen Wert",
+    "readOnly": "Die Lokalisierung kann nur ändern, wer die Berechtigung für die Unternehmenseinstellungen hat."
+  },
+  "currencies": {
+    "title": "Währungen",
+    "lead": "Währungen, mit denen das Unternehmen arbeitet. Basiswährung: {{base}}.",
+    "search": "Nach Code suchen",
+    "create": "Währung hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Währungen",
+    "tableLabel": "Währungen des Unternehmens",
+    "base": "Basis",
+    "noRate": "Noch kein Kurs",
+    "listLoading": "Die Währungsliste wird noch geladen",
+    "listFailed": "Die Währungsliste konnte nicht abgerufen werden",
+    "listDenied": "Keine Berechtigung zum Anzeigen von Währungen",
+    "disable": "Deaktivieren",
+    "enable": "Aktivieren",
+    "disableFor": "{{code}} deaktivieren",
+    "enableFor": "{{code}} aktivieren",
+    "disabled": "Währung {{code}} deaktiviert",
+    "enabled": "Währung {{code}} aktiviert",
+    "conflict": "Jemand anderes hat diese Währung gerade geändert. Prüfen Sie die Liste und versuchen Sie es erneut.",
+    "columns": {
+      "code": "Währung",
+      "status": "Status",
+      "latestRate": "Kurs, {{base}}",
+      "latestRateDate": "Stand",
+      "actions": "Aktionen"
+    },
+    "status": {
+      "active": "Aktiv",
+      "disabled": "Deaktiviert"
+    },
+    "empty": {
+      "title": "Noch keine Währungen",
+      "description": "Das Unternehmen arbeitet nur in {{base}}. Fügen Sie eine Währung hinzu, um ihren Kurs zu führen."
+    },
+    "form": {
+      "title": "Neue Währung",
+      "code": "Währung",
+      "submit": "Währung hinzufügen",
+      "created": "Währung {{code}} hinzugefügt"
+    },
+    "count_one": "{{value}} Währung",
+    "count_other": "{{value}} Währungen"
+  },
+  "rates": {
+    "title": "Wechselkurse",
+    "lead": "Wie viel {{base}} eine Währungseinheit zum jeweiligen Datum kostet. Neueste Kurse zuerst.",
+    "create": "Kurs hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Kursen",
+    "noCurrencies": "Fügen Sie zuerst eine Währung hinzu",
+    "tableLabel": "Wechselkurse",
+    "edit": "Bearbeiten",
+    "editFor": "Kurs {{currency}} zum {{date}} bearbeiten",
+    "delete": "Löschen",
+    "deleteFor": "Kurs {{currency}} zum {{date}} löschen",
+    "deleteTitle": "Kurs {{currency}} zum {{date}} löschen?",
+    "deleteDescription": "Dokumente, die diesen Kurs bereits verwendet haben, bleiben unverändert.",
+    "deleteConfirm": "Kurs löschen",
+    "deleted": "Kurs {{currency}} zum {{date}} gelöscht",
+    "sourceLocked": "Ein Kurs aus der Quelle „{{source}}“ wird vom Server aktualisiert",
+    "columns": {
+      "date": "Datum",
+      "currency": "Währung",
+      "rate": "Kurs, {{base}}",
+      "source": "Quelle",
+      "actions": "Aktionen"
+    },
+    "filters": {
+      "currency": "Währung",
+      "date": "Datum",
+      "source": "Quelle"
+    },
+    "sources": {
+      "manual": "Manuell",
+      "nbu": "NBU"
+    },
+    "empty": {
+      "title": "Noch keine Kurse",
+      "description": "Fügen Sie einen Wechselkurs für das gewünschte Datum hinzu."
+    },
+    "form": {
+      "createTitle": "Neuer Kurs",
+      "editTitle": "Kurs bearbeiten",
+      "currency": "Währung",
+      "date": "Datum",
+      "rate": "Kurs: {{base}} für 1 {{currency}}",
+      "tooLow": "Der Kurs muss größer als null sein",
+      "created": "Kurs {{currency}} hinzugefügt",
+      "saved": "Kurs {{currency}} gespeichert"
+    },
+    "count_one": "{{value}} Kurs",
+    "count_other": "{{value}} Kurse"
+  },
+  "setup": {
+    "title": "Unternehmen einrichten",
+    "lead": "Ein paar Schritte bis zum Start. All das können Sie später auf der Unternehmensseite ändern.",
+    "exit": "Assistenten überspringen",
+    "finish": "Einrichtung abschließen",
+    "finished": "Das Unternehmen ist eingerichtet",
+    "finishedPartly": "Gespeichert. Die Stammdaten sind noch nicht ausgefüllt",
+    "steps": {
+      "requisites": "Stammdaten",
+      "requisitesHint": "Diese Angaben erscheinen auf Rechnungen und Dokumenten.",
+      "brand": "Logo und Farbpalette",
+      "brandHint": "So sehen Kollegen und Kunden Ihr Unternehmen. Bilder werden sofort gespeichert.",
+      "team": "Team",
+      "teamHint": "Laden Sie die Personen ein, die mit Ihnen zusammenarbeiten werden.",
+      "review": "Übersicht",
+      "reviewHint": "Prüfen Sie das Ergebnis. Alles ist bereits gespeichert."
+    },
+    "review": {
+      "logo": "Logo",
+      "logoSet": "Hochgeladen",
+      "stamp": "Stempel",
+      "palette": "Farbpalette",
+      "invitations": "Offene Einladungen"
+    },
+    "checklist": {
+      "description": "Ein paar Schritte, damit Ihr Unternehmen startklar ist.",
+      "requisites": "Stammdaten ausfüllen",
+      "requisitesHint": "Name und Code für Rechnungen und Dokumente.",
+      "fill": "Ausfüllen",
+      "logo": "Logo hinzufügen",
+      "logoHint": "Es erscheint in der Anwendung und auf Dokumenten.",
+      "upload": "Hochladen",
+      "team": "Teammitglieder einladen",
+      "teamHint": "Jede Person erhält eine Einladung per E-Mail.",
+      "invite": "Einladen",
+      "startWizard": "Assistenten starten"
+    }
+  }
+}

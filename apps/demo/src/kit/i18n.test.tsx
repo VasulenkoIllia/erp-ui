@@ -24,20 +24,6 @@ import { de as kitDe } from "@/registry/lib/i18n-de"
 import { en as kitEn } from "@/registry/lib/i18n-en"
 import { ru as kitRu } from "@/registry/lib/i18n-ru"
 import { uk as kitUk } from "@/registry/lib/i18n-uk"
-import companyEn from "@/registry/modules/A1-company/i18n/en.json"
-import companyUk from "@/registry/modules/A1-company/i18n/uk.json"
-import importExportEn from "@/registry/modules/A4-import-export/i18n/en.json"
-import importExportUk from "@/registry/modules/A4-import-export/i18n/uk.json"
-import auditEn from "@/registry/modules/A5-audit/i18n/en.json"
-import auditUk from "@/registry/modules/A5-audit/i18n/uk.json"
-import dictionariesEn from "@/registry/modules/A6-dictionaries/i18n/en.json"
-import dictionariesUk from "@/registry/modules/A6-dictionaries/i18n/uk.json"
-import notificationsEn from "@/registry/modules/N5-notifications/i18n/en.json"
-import notificationsUk from "@/registry/modules/N5-notifications/i18n/uk.json"
-import contactsEn from "@/registry/modules/B1-contacts/i18n/en.json"
-import contactsUk from "@/registry/modules/B1-contacts/i18n/uk.json"
-import usersEn from "@/registry/modules/A2-users/i18n/en.json"
-import usersUk from "@/registry/modules/A2-users/i18n/uk.json"
 import { Spinner } from "@/registry/ui/spinner"
 
 import { createDemoI18n, DEMO_NAMESPACE } from "@/i18n"
@@ -55,6 +41,27 @@ const demoUk = Object.values(demoPages).reduce<Tree>(
 
 type Tree = { [key: string]: string | Tree }
 
+// Glob, а не перелік: рядки нового модуля потрапляють у перевірку самі.
+const moduleFiles = import.meta.glob<{ default: Tree }>(
+  "../../../../registry/modules/*/i18n/*.json",
+  { eager: true },
+)
+
+/** Рядки модулів кіта за мовами: `K2-invoices` → { uk, en, ru, de }. */
+const moduleStrings = new Map<string, Partial<Record<string, Tree>>>()
+for (const [file, bundle] of Object.entries(moduleFiles)) {
+  const [, name, lng] =
+    /modules\/([^/]+)\/i18n\/([^/]+)\.json$/.exec(file) ?? []
+  if (!name || !lng) continue
+  moduleStrings.set(name, { ...moduleStrings.get(name), [lng]: bundle.default })
+}
+
+// Хуки перекладу модулів текстом: файл мови в теці без завантажувача в хуку показав би запасну українську.
+const moduleTranslators = import.meta.glob<string>(
+  "../../../../registry/modules/*/use-*-t.ts",
+  { query: "?raw", import: "default", eager: true },
+)
+
 function leaves(tree: Tree, prefix = ""): string[] {
   return Object.entries(tree).flatMap(([key, value]) =>
     typeof value === "string"
@@ -68,7 +75,7 @@ const SUFFIX = /_(zero|one|two|few|many|other)$/
 /**
  * Ключі без форм множини мають збігатися між мовами, а кожен ключ із множиною — мати рівно ті форми, яких
  * вимагає Intl.PluralRules мови (uk і ru: one/few/many/other, en і de: one/other). Перевіряються передані мови:
- * рядки кіта — усіма, модулі й демо — українською й англійською (ADR-0110).
+ * рядки кіта й модулів — усіма, демо — українською й англійською, крім сторінки «Мови й формати» (ADR-0110).
  */
 function checkParity(
   byLanguage: { uk: Tree } & Partial<Record<Language, Tree>>,
@@ -108,6 +115,55 @@ function checkParity(
   return problems
 }
 
+// `{{- name}}` — та сама змінна без екранування.
+const PLACEHOLDER = /\{\{-?\s*([^\s},]+)[^}]*\}\}/g
+
+const placeholders = (text: string) =>
+  new Set([...text.matchAll(PLACEHOLDER)].map((m) => m[1] ?? ""))
+
+/**
+ * Змінні рядка (`{{date}}`) мають бути ті самі, що в українському: інакше переклад покаже сирий `{{…}}`
+ * чи загубить значення. Форма множини може обійтися без `{{count}}` («Eine Datei»).
+ */
+function checkPlaceholders(
+  byLanguage: { uk: Tree } & Partial<Record<Language, Tree>>,
+) {
+  const reference = new Map<string, Set<string>>()
+  for (const [key, text] of entries(byLanguage.uk)) {
+    const base = key.replace(SUFFIX, "")
+    reference.set(
+      base,
+      new Set([...(reference.get(base) ?? []), ...placeholders(text)]),
+    )
+  }
+  const problems: string[] = []
+  for (const lng of LANGUAGES) {
+    const tree = byLanguage[lng]
+    if (!tree || lng === "uk") continue
+    for (const [key, text] of entries(tree)) {
+      const base = key.replace(SUFFIX, "")
+      const expected = reference.get(base)
+      if (!expected) continue
+      const own = placeholders(text)
+      for (const name of expected)
+        if (!own.has(name) && !(name === "count" && SUFFIX.test(key)))
+          problems.push(`${lng}: ${key} без {{${name}}}`)
+      for (const name of own)
+        if (!expected.has(name))
+          problems.push(`${lng}: ${key} із зайвою {{${name}}}`)
+    }
+  }
+  return problems
+}
+
+function entries(tree: Tree, prefix = ""): [string, string][] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : entries(value, `${prefix}${key}.`),
+  )
+}
+
 describe("паритет рядків", () => {
   it("рядки кіта: усі мови LANGUAGES", () => {
     // Повний перелік: мова кіта без рядків — помилка компіляції, а не пропуск у checkParity.
@@ -118,6 +174,7 @@ describe("паритет рядків", () => {
       de: kitDe,
     }
     expect(checkParity(kit)).toEqual([])
+    expect(checkPlaceholders(kit)).toEqual([])
   })
 
   it("рядки демо", () => {
@@ -134,31 +191,51 @@ describe("паритет рядків", () => {
     ).toEqual([])
   })
 
-  it("рядки модуля B1", () => {
-    expect(checkParity({ uk: contactsUk, en: contactsEn })).toEqual([])
-  })
+  it.each([...moduleStrings])(
+    "рядки модуля %s: усі мови LANGUAGES",
+    (_name, byLanguage) => {
+      expect(Object.keys(byLanguage).sort()).toEqual([...LANGUAGES].sort())
+      const { uk } = byLanguage
+      if (!uk) throw new Error("немає uk.json")
+      expect(checkParity({ ...byLanguage, uk })).toEqual([])
+      expect(checkPlaceholders({ ...byLanguage, uk })).toEqual([])
+    },
+  )
 
-  it("рядки модуля A2", () => {
-    expect(checkParity({ uk: usersUk, en: usersEn })).toEqual([])
-  })
+  it.each(Object.entries(moduleTranslators))(
+    "%s підключає рядки всіх мов LANGUAGES",
+    (_file, source) => {
+      for (const lng of LANGUAGES)
+        expect(source).toContain(`./i18n/${lng}.json`)
+    },
+  )
 
-  it("рядки модуля A1", () => {
-    expect(checkParity({ uk: companyUk, en: companyEn })).toEqual([])
-  })
-
-  it("рядки модуля A5", () => {
-    expect(checkParity({ uk: auditUk, en: auditEn })).toEqual([])
-  })
-
-  it("рядки модуля A6", () => {
-    expect(checkParity({ uk: dictionariesUk, en: dictionariesEn })).toEqual([])
-    expect(checkParity({ uk: importExportUk, en: importExportEn })).toEqual([])
-  })
-
-  it("рядки модуля N5", () => {
-    expect(checkParity({ uk: notificationsUk, en: notificationsEn })).toEqual(
-      [],
+  it("перевірка бачить рядки всіх модулів", () => {
+    expect(Object.keys(moduleTranslators)).toHaveLength(moduleStrings.size)
+    expect([...moduleStrings.keys()]).toEqual(
+      expect.arrayContaining([
+        "A1-company",
+        "A2-users",
+        "A4-import-export",
+        "A5-audit",
+        "A6-dictionaries",
+        "B1-contacts",
+        "B3-sales",
+        "K2-invoices",
+        "K4-payments",
+        "N1-timeline",
+        "N5-notifications",
+      ]),
     )
+  })
+
+  it("перевірка ловить загублену й чужу змінну рядка", () => {
+    expect(
+      checkPlaceholders({
+        uk: { due: "До {{date}}", files_one: "{{count}} файл" },
+        de: { due: "Bis {{datum}}", files_one: "Eine Datei" },
+      }),
+    ).toEqual(["de: due без {{date}}", "de: due із зайвою {{datum}}"])
   })
 
   it("перевірка ловить пропущену форму множини", () => {
@@ -445,4 +522,34 @@ describe("рядки модуля у своєму просторі імен (ADR
     })
     expect(await screen.findByRole("heading", { name: "People" })).toBeVisible()
   })
+
+  it.each([
+    ["ru", "Люди (ru)"],
+    ["de", "Personen"],
+  ] as const)(
+    "застосунок стартує мовою %s — сторінка модуля одразу з її рядками",
+    async (language, title) => {
+      const namespace = `test-module-${language}`
+      const own: NamespaceResources = {
+        uk: { title: "Люди" },
+        [language]: () => Promise.resolve({ title }),
+      }
+      function Title() {
+        useNamespaceResources(namespace, own)
+        const t = useNamespaceT<{ title: string }>(namespace)
+        return <h1>{t("title")}</h1>
+      }
+      const i18n = createI18n({ language })
+      await whenI18nReady(i18n)
+      await act(async () => {
+        render(
+          <Suspense fallback={<Spinner />}>
+            <Title />
+          </Suspense>,
+        )
+        await Promise.resolve()
+      })
+      expect(await screen.findByRole("heading", { name: title })).toBeVisible()
+    },
+  )
 })

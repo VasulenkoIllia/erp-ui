@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createI18n } from "@/registry/lib/i18n"
 import {
   createModuleT,
+  moduleResources,
   type ModuleStrings,
 } from "@/registry/lib/i18n-namespaces"
 import type { PreloadableComponent } from "@/registry/lib/lazy"
@@ -185,6 +186,38 @@ describe("createModuleT", () => {
     expect(
       screen.getByRole("heading", { name: "Нотатки: Мої нотатки" }),
     ).toBeTruthy()
+  })
+})
+
+describe("moduleResources", () => {
+  const uk: NotesMessages = { title: "Нотатки", lead: "Усі нотатки" }
+  const en: NotesMessages = { title: "Notes", lead: "All notes" }
+
+  it("кожна мова своїм завантажувачем, з перевизначеннями `strings` цієї мови", async () => {
+    const resources = moduleResources<NotesMessages>(uk, {
+      en: () => Promise.resolve(en),
+      ru: () => Promise.resolve({ title: "Заметки", lead: "Все заметки" }),
+    })({ ru: { lead: "Мои заметки" } })
+    expect(resources.uk).toEqual(uk)
+    await expect(resources.ru?.()).resolves.toEqual({
+      title: "Заметки",
+      lead: "Мои заметки",
+    })
+    await expect(resources.en?.()).resolves.toEqual(en)
+    // Мова без завантажувача показує запасну українську.
+    expect(resources.de).toBeUndefined()
+  })
+
+  it("одна функція замість переліку — лише англійська, як до перекладу модулів", async () => {
+    const resources = moduleResources<NotesMessages>(uk, () =>
+      Promise.resolve(en),
+    )({ en: { lead: "My notes" } })
+    await expect(resources.en?.()).resolves.toEqual({
+      title: "Notes",
+      lead: "My notes",
+    })
+    expect(resources.ru).toBeUndefined()
+    expect(resources.de).toBeUndefined()
   })
 })
 
