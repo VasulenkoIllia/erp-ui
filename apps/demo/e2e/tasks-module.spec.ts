@@ -226,9 +226,13 @@ test.describe("I1: календар, повтор і віхи", () => {
     await expectNoA11yViolations(page)
     await milestone.focus()
     await page.keyboard.press("Enter")
-    const move = page.getByRole("menu").getByRole("menuitem", {
-      name: "Перенести…",
-    })
+    // У задачі є картка: меню починається з «Відкрити», «Перенести…» — наступний пункт.
+    const menu = page.getByRole("menu")
+    await expect(
+      menu.getByRole("menuitem", { name: "Відкрити", exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    const move = menu.getByRole("menuitem", { name: "Перенести…" })
     await expect(move).toBeFocused()
     await move.press("Enter")
     const dialog = page.getByRole("dialog", { name: "Перенести подію" })
@@ -280,7 +284,10 @@ test.describe("I1: календар, повтор і віхи", () => {
       .click()
     await page.getByRole("option", { name: "Щотижня", exact: true }).click()
     await form.getByRole("button", { name: "Створити", exact: true }).click()
-    await expect(form.getByText("Для повтору вкажіть строк")).toBeVisible()
+    // Помилка біля строку; той самий текст і в зведенні помилок («Строк: …»).
+    await expect(
+      form.getByText("Для повтору вкажіть строк", { exact: true }),
+    ).toBeVisible()
     await expect(form).toBeVisible()
   })
 
