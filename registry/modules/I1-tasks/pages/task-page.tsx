@@ -31,11 +31,13 @@ import {
 } from "@/lib/extensions"
 
 import { DueDate } from "../components/due-date"
+import { NextTaskLink } from "../components/next-task"
 import { TasksDeleteAction } from "../components/record-delete"
 import { useRecordFields } from "../components/record-fields"
 import { useTaskStatuses } from "../components/statuses"
 import { taskTitle } from "../components/task-columns"
 import { TaskFormDialog } from "../components/task-form"
+import { TaskRecurrenceText } from "../components/task-recurrence"
 import { useLeaveIfHidden } from "../components/visibility"
 import { isPersonalTask, TASKS, type Task } from "../contract"
 import type { TaskActionId, TaskFieldId, TaskSectionId } from "../extension"
@@ -43,8 +45,8 @@ import { useTasksModule } from "../module-context"
 import { useTasksT } from "../use-tasks-t"
 
 /**
- * Картка задачі на шаблоні Object Page (SPEC §7; ADR-0019): етап, проект, відповідальний і строк у
- * шапці, «Опис», секції розширення; праворуч — стрічка зі слота `aside` (нотатки й справи, ADR-0054),
+ * Картка задачі на шаблоні Object Page (SPEC §7; ADR-0019): етап, «Віха», проект, відповідальний, строк,
+ * повтор і наступна задача повтору (ADR-0115) у шапці, «Опис», секції розширення; праворуч — стрічка зі слота `aside` (нотатки й справи, ADR-0054),
  * без неї — «Історія» з журналу аудиту. «Змінити» — форма в діалозі (ADR-0026) з блокуванням (ADR-0051).
  */
 export function TaskPage() {
@@ -144,7 +146,10 @@ function TaskCard({ id }: { id: string }) {
   )
 }
 
-/** Шапка: назва, етап, «Особиста», проект, відповідальний, строк і поля розширення. */
+/**
+ * Шапка: назва, етап, «Особиста», «Віха», проект, відповідальний, строк, повтор, наступна задача й поля
+ * розширення. «Повтор» і «Наступна задача» — лише коли вони є.
+ */
 function useTaskHeader(
   task: Task | undefined,
   slotActions: KeyedChanges<ObjectPageAction, TaskActionId> | undefined,
@@ -174,6 +179,24 @@ function useTaskHeader(
         <DueDate dueDate={task.dueDate} status={task.status} today={today} />
       ),
     },
+    ...(task.recurrence
+      ? [
+          {
+            id: "recurrence" as const,
+            label: t("task.fields.recurrence"),
+            value: <TaskRecurrenceText recurrence={task.recurrence} />,
+          },
+        ]
+      : []),
+    ...(task.nextTaskId
+      ? [
+          {
+            id: "nextTaskId" as const,
+            label: t("task.fields.nextTaskId"),
+            value: <NextTaskLink id={task.nextTaskId} />,
+          },
+        ]
+      : []),
   ]
   const actions: (ObjectPageAction & { id: TaskActionId })[] = [
     {
@@ -223,6 +246,9 @@ function useTaskHeader(
         <StatusBadge status={statuses.byId.get(task.status) ?? task.status} />
         {isPersonalTask(task) ? (
           <Badge variant="outline">{t("task.personal")}</Badge>
+        ) : null}
+        {task.milestone ? (
+          <Badge variant="outline">{t("task.milestone")}</Badge>
         ) : null}
       </span>
     ),

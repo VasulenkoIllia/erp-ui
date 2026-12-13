@@ -29,17 +29,25 @@ import type ukMessages from "./i18n/uk.json"
 
 export type TaskColumnId =
   "pin" | "title" | "status" | "projectId" | "responsibleId" | "dueDate"
-export type TaskFilterId = "projectId" | "responsibleId"
+export type TaskFilterId = "projectId" | "responsibleId" | "milestone"
 /** Вкладки списку задач: «Відкриті», «Мої», «Особисті» (без проекту), «Усі». */
 export type TaskTabId = "open" | "mine" | "personal" | "all"
-/** Ключові поля шапки картки задачі. */
-export type TaskFieldId = "projectId" | "responsibleId" | "dueDate"
+/** Ключові поля шапки картки задачі; «Повтор» і «Наступна задача» — лише в задачі з повтором (ADR-0115). */
+export type TaskFieldId =
+  "projectId" | "responsibleId" | "dueDate" | "recurrence" | "nextTaskId"
 /** Секції картки задачі. */
 export type TaskSectionId = "description"
 export type TaskActionId = "edit" | "pin" | "delete"
 /** Поля форми задачі (ключ — ім'я поля запису). */
 export type TaskFormFieldId =
-  "title" | "projectId" | "status" | "dueDate" | "description" | "responsibleId"
+  | "title"
+  | "projectId"
+  | "milestone"
+  | "status"
+  | "dueDate"
+  | "recurrence"
+  | "description"
+  | "responsibleId"
 
 export type ProjectColumnId =
   "pin" | "name" | "status" | "responsibleId" | "dueDate"
@@ -47,8 +55,8 @@ export type ProjectFilterId = "responsibleId"
 /** Вкладки списку проектів: «Усі» і статуси; статус розширення — теж вкладка з його ключем. */
 export type ProjectTabId = "all" | ProjectStatus | (string & {})
 export type ProjectFieldId = "responsibleId" | "dueDate"
-/** Секції картки проекту. */
-export type ProjectSectionId = "tasks" | "description"
+/** Секції картки проекту: «Віхи» (ADR-0115), «Задачі», «Опис». */
+export type ProjectSectionId = "milestones" | "tasks" | "description"
 export type ProjectActionId = "edit" | "pin" | "delete"
 export type ProjectFormFieldId =
   "name" | "status" | "dueDate" | "description" | "responsibleId"

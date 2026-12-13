@@ -51,7 +51,8 @@ type OpenForm = "project" | "task" | null
 
 /**
  * Картка проекту на шаблоні Object Page (SPEC §7; ADR-0019): статус, відповідальний і строк у шапці,
- * «Задачі» проекту з «Створити задачу» й переходом до списку з дошкою, «Опис», секції розширення;
+ * «Віхи» (задачі-віхи за строком, ADR-0115), «Задачі» проекту з «Створити задачу» й переходом до списку з
+ * дошкою, «Опис», секції розширення;
  * праворуч — стрічка зі слота `aside`, без неї — «Історія». «Змінити» — форма в діалозі з блокуванням.
  */
 export function ProjectPage() {
@@ -99,6 +100,11 @@ function ProjectCard({ id }: { id: string }) {
   })
   const sections: (ObjectPageSectionItem & { id: ProjectSectionId })[] = project
     ? [
+        {
+          id: "milestones",
+          title: t("project.sections.milestones"),
+          content: <ProjectTasks project={project} milestones />,
+        },
         {
           id: "tasks",
           title: t("project.sections.tasks"),

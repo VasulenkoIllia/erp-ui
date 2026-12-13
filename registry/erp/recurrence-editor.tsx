@@ -228,6 +228,8 @@ function RecurrenceEditor<
   return (
     <FieldSet
       data-slot="recurrence-editor"
+      // Зведення помилок форми переходить до поля за `data-field-name`: до першого невалідного підполя.
+      data-field-name={name}
       aria-describedby={description ? descriptionId : undefined}
       className={cn("@container/recurrence min-w-0", className)}
     >

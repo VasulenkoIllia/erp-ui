@@ -188,7 +188,8 @@ export interface MockResourceOptions<T extends MockRecord> {
   ) => Record<string, string> | undefined
   /**
    * Після запису з запиту (`POST`, `PATCH`, `DELETE`): що ще пише сервер. `next` — збережений запис,
-   * для видалення — `undefined`. Закриті періоди: зміна за винятком — у журнал.
+   * для видалення — `undefined`. Закриті періоди: зміна за винятком — у журнал. Зміна самого запису тут
+   * (`db.patch` поля з `serverFields`, наступна задача повтору) — у відповіді `POST` і `PATCH` з новою версією.
    */
   afterWrite?: (next: T | undefined, write: MockWrite<T>) => void
   /**
@@ -196,6 +197,11 @@ export interface MockResourceOptions<T extends MockRecord> {
    * їх не беруть, а дії сервера (`db.insert`, `db.patch`) — беруть.
    */
   serverFields?: readonly (keyof T & string)[]
+}
+
+/** `db.insert` мок-ресурсу: `asServer` — запис створює сервер, а не людина з запиту. */
+export interface MockInsertOptions {
+  readonly asServer?: boolean
 }
 
 /** Хто й де пише запис із запиту: для `validateWrite` і `afterWrite`. */
@@ -309,6 +315,9 @@ export function createResourceHandlers<T extends MockRecord>({
     typeof data === "function" ? data() : structuredClone(data)
   let stored: T[] | null = null
   const all = () => (stored ??= withoutTrashSeeds(resource, seed(), trash))
+  /** Запис, яким його лишив `afterWrite`: сервер міг змінити його після запису з запиту. */
+  const saved = (record: T) =>
+    all().find(({ id }) => id === record.id) ?? record
   registerMockRecords(resource, {
     // Назву особистого запису журнал інших ресурсів не показує: лише `id` (ADR-0114).
     find: (id) => {
@@ -480,15 +489,19 @@ export function createResourceHandlers<T extends MockRecord>({
     return { record }
   }
 
-  /** Новий запис без збереження: схема, унікальність, відповідальний. */
+  /**
+   * Новий запис без збереження: схема, унікальність, відповідальний. `asServer` — запис створює сам сервер
+   * (наступна задача повтору): відповідальний як у тілі, без автора за замовчуванням і без перевірки передачі.
+   */
   const prepare = (
     body: Record<string, unknown>,
     companyId: string | null,
     user: MockUser,
+    { asServer = false }: MockInsertOptions = {},
   ): { record: T } | { fieldErrors: Record<string, string> } => {
     // Компанію, як `id` і `version`, задає сервер: запис — компанії запиту.
     const input = {
-      ...withMockResponsible(body, responsibleField, user),
+      ...(asServer ? body : withMockResponsible(body, responsibleField, user)),
       id: newId(),
       version: 1,
       companyId,
@@ -499,7 +512,7 @@ export function createResourceHandlers<T extends MockRecord>({
     const record = withCompany(parsed.data, companyId ?? undefined)
     const invalid =
       duplicateFields(all(), record, unique) ??
-      responsibleErrors(record, user.id)
+      (asServer ? undefined : responsibleErrors(record, user.id))
     return invalid ? { fieldErrors: invalid } : { record }
   }
 
@@ -600,7 +613,7 @@ export function createResourceHandlers<T extends MockRecord>({
       replace([record, ...all()])
       changed("created", record)
       afterWrite?.(record, write)
-      return json(withMockDeniedActions(access.rules, full(record)), {
+      return json(withMockDeniedActions(access.rules, full(saved(record))), {
         status: 201,
       })
     }),
@@ -639,7 +652,9 @@ export function createResourceHandlers<T extends MockRecord>({
       if (!result) return notFound()
       if ("fieldErrors" in result) return validationError(result.fieldErrors)
       afterWrite?.(result.record, write)
-      return json(withMockDeniedActions(access.rules, full(result.record)))
+      return json(
+        withMockDeniedActions(access.rules, full(saved(result.record))),
+      )
     }),
 
     on(RESOURCE_ENDPOINTS.remove, async ({ params, request }) => {
@@ -713,13 +728,17 @@ export function createResourceHandlers<T extends MockRecord>({
       },
       /** Перевірити новий запис, нічого не зберігаючи: для `import/check`. */
       prepare,
-      /** Новий запис із журналом і подією — як POST (імпорт, lib/mock-imports). */
+      /**
+       * Новий запис із журналом і подією — як POST (імпорт, lib/mock-imports); `asServer` — запис створює сервер
+       * (наступна задача повтору, ADR-0115).
+       */
       insert: (
         body: Record<string, unknown>,
         companyId: string | null,
         user: MockUser,
+        options?: MockInsertOptions,
       ) => {
-        const prepared = prepare(body, companyId, user)
+        const prepared = prepare(body, companyId, user, options)
         if ("record" in prepared) {
           replace([prepared.record, ...all()])
           changed("created", prepared.record)

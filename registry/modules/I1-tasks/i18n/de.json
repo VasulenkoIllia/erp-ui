@@ -16,7 +16,8 @@
     },
     "layouts": {
       "board": "Board",
-      "table": "Tabelle"
+      "table": "Tabelle",
+      "calendar": "Kalender"
     },
     "columns": {
       "title": "Aufgabe",
@@ -64,20 +65,34 @@
         "projectId": "Projekt",
         "status": "Phase",
         "dueDate": "Frist",
-        "description": "Beschreibung"
+        "description": "Beschreibung",
+        "milestone": "Meilenstein",
+        "recurrence": "Wiederholung"
       },
       "projectHint": "Ohne Projekt ist die Aufgabe privat: Nur die verantwortliche Person sieht sie.",
       "created": "Aufgabe erstellt: {{name}}",
-      "saved": "Änderungen gespeichert: {{name}}"
+      "saved": "Änderungen gespeichert: {{name}}",
+      "milestoneHint": "Wichtiger Projekttermin: als Meilenstein markiert auf dem Board, im Kalender und auf der Projektkarte.",
+      "recurrenceHint": "Die nächste Aufgabe erscheint von selbst, wenn diese geschlossen wird: Erledigt oder Abgebrochen.",
+      "recurrenceNeedsDue": "Für eine Wiederholung ein Fälligkeitsdatum angeben"
     },
     "fields": {
       "projectId": "Projekt",
-      "dueDate": "Frist"
+      "dueDate": "Frist",
+      "recurrence": "Wiederholung",
+      "nextTaskId": "Nächste Aufgabe"
     },
     "sections": {
       "description": "Beschreibung"
     },
-    "noDescription": "Keine Beschreibung."
+    "noDescription": "Keine Beschreibung.",
+    "milestone": "Meilenstein",
+    "milestoneTitle": "Meilenstein: {{title}}",
+    "recurring": "Wiederholung",
+    "recurrenceNone": "Keine Wiederholung",
+    "nextCreated": "Nächste Aufgabe fällig am {{date}}",
+    "nextCreatedUndated": "Die nächste Aufgabe wurde angelegt",
+    "nextCreatedMany": "Nächste Aufgaben angelegt: {{total}}"
   },
   "due": {
     "none": "Ohne Frist",
@@ -145,13 +160,18 @@
     },
     "sections": {
       "tasks": "Aufgaben",
-      "description": "Beschreibung"
+      "description": "Beschreibung",
+      "milestones": "Meilensteine"
     },
     "tasks": {
       "tableLabel": "Aufgaben des Projekts {{name}}",
       "all": "Alle Aufgaben des Projekts",
       "create": "Aufgabe erstellen",
       "empty": "Das Projekt hat noch keine Aufgaben."
+    },
+    "milestones": {
+      "tableLabel": "Meilensteine des Projekts {{name}}",
+      "empty": "Das Projekt hat noch keine Meilensteine. Markieren Sie eine Aufgabe in ihrem Formular als Meilenstein."
     }
   },
   "responsible": {

@@ -22,6 +22,7 @@ import { isPinned } from "@/lib/pins"
 import { useRecordFields } from "../components/record-fields"
 import { useTaskStatuses } from "../components/statuses"
 import { projectOfFilter, TaskBoard } from "../components/task-board"
+import { TaskCalendar } from "../components/task-calendar"
 import { useTaskColumns } from "../components/task-columns"
 import { TaskFormDialog } from "../components/task-form"
 import { useAnnounceHidden } from "../components/visibility"
@@ -49,8 +50,8 @@ const LOCKED_COLUMNS: readonly TaskColumnId[] = ["title"]
 
 /**
  * Список задач на шаблоні List Report сторінками (SPEC §7; ADR-0022, ADR-0091): подання «Дошка» (етапи
- * колонками, UI07) і «Таблиця», вкладки «Відкриті», «Мої», «Особисті» (без проекту, ADR-0114), «Усі»,
- * фільтри «Проект» і «Відповідальний», пошук за назвою, закріплення вгорі. «Створити задачу» — форма в
+ * колонками, UI07), «Таблиця» і «Календар» (строки, ADR-0115), вкладки «Відкриті», «Мої», «Особисті» (без
+ * проекту, ADR-0114), «Усі», фільтри «Проект», «Відповідальний» і «Віха», пошук за назвою, закріплення вгорі. «Створити задачу» — форма в
  * діалозі (ADR-0026) з проектом із фільтра, після створення — картка нової задачі.
  */
 export function TasksListPage() {
@@ -154,10 +155,10 @@ function TaskList() {
   const [searchParams, setSearchParams] = useSearchParams()
   const statuses = useTaskStatuses()
   const columns = useTaskColumns(statuses)
-  const { project, responsible } = useRecordFields()
+  const { project, responsible, milestone } = useRecordFields()
   const filters = useMemo(
-    () => [project.filter, responsible.filter],
-    [project, responsible],
+    () => [project.filter, responsible.filter, milestone.filter],
+    [project, responsible, milestone],
   )
   // Усі відомі етапи, і сховані розширенням: їхні задачі лишаються у «Відкритих» (у таблиці; колонки
   // на дошці схований етап не має, щоб у нього не переносили).
@@ -178,6 +179,12 @@ function TaskList() {
         id: "table",
         label: t("tasks.layouts.table"),
         icon: LAYOUT_ICONS.table,
+      },
+      {
+        id: "calendar",
+        label: t("tasks.layouts.calendar"),
+        icon: LAYOUT_ICONS.calendar,
+        component: TaskCalendar,
       },
     ],
     [t],

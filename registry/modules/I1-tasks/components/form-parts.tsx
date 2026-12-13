@@ -17,6 +17,8 @@ import type { ResolvedStatuses } from "@/lib/statuses"
 
 import {
   DESCRIPTION_MAX_LENGTH,
+  MILESTONE,
+  milestoneExtensionField,
   PROJECT_ID,
   projectExtensionField,
   RESPONSIBLE_ID,
@@ -187,8 +189,9 @@ export function useCommonItems<V extends CommonFormValues>(
 }
 
 /**
- * Поля-записи форми (проект задачі й відповідальний) як поля розширення, якщо розширення їх не
- * сховало: схема, значення, вибір і порівняння при конфлікті — ті самі, що в поля розширення.
+ * Поля-записи форми (проект задачі й відповідальний) і віха задачі (так/ні, ADR-0115) як поля
+ * розширення, якщо розширення їх не сховало: схема, значення, вибір і порівняння при конфлікті — ті
+ * самі, що в поля розширення.
  */
 export function useRecordFormFields<K extends string>(
   fields: readonly ExtensionField[] | undefined,
@@ -199,6 +202,7 @@ export function useRecordFormFields<K extends string>(
     isPersonal = false,
     responsibleAfter,
     projectAfter,
+    milestoneAfter,
   }: {
     /** Ресурс форми: обсяг права читання вирішує, чи зникне запис після передачі. */
     resource: string
@@ -209,6 +213,8 @@ export function useRecordFormFields<K extends string>(
     responsibleAfter: K
     /** Поле форми, після якого стоїть проект; без нього — проекту у формі немає. */
     projectAfter?: K
+    /** Поле форми, після якого стоїть «Віха»; без нього — віхи у формі немає. */
+    milestoneAfter?: K
   },
 ): {
   fields: readonly ExtensionField[] | undefined
@@ -228,6 +234,8 @@ export function useRecordFormFields<K extends string>(
       ? t("responsible.transferHint")
       : undefined
   const projectHint = t("task.form.projectHint")
+  const milestoneLabel = t("task.form.fields.milestone")
+  const milestoneHint = t("task.form.milestoneHint")
   return useMemo(() => {
     const hidden: readonly string[] = changes?.hide ?? []
     const added = [
@@ -239,6 +247,18 @@ export function useRecordFormFields<K extends string>(
                 id: PROJECT_ID,
                 place: { after: projectAfter },
                 description: projectHint,
+              },
+            },
+          ]
+        : []),
+      ...(milestoneAfter !== undefined && !hidden.includes(MILESTONE)
+        ? [
+            {
+              field: milestoneExtensionField(milestoneLabel),
+              item: {
+                id: MILESTONE,
+                place: { after: milestoneAfter },
+                description: milestoneHint,
               },
             },
           ]
@@ -268,9 +288,12 @@ export function useRecordFormFields<K extends string>(
     fields,
     changes,
     projectAfter,
+    milestoneAfter,
     responsibleAfter,
     projectLabel,
     projectHint,
+    milestoneLabel,
+    milestoneHint,
     responsibleLabel,
     responsibleHint,
   ])

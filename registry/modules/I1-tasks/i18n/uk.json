@@ -16,7 +16,8 @@
     },
     "layouts": {
       "board": "Дошка",
-      "table": "Таблиця"
+      "table": "Таблиця",
+      "calendar": "Календар"
     },
     "columns": {
       "title": "Задача",
@@ -66,20 +67,34 @@
         "projectId": "Проект",
         "status": "Етап",
         "dueDate": "Строк",
-        "description": "Опис"
+        "description": "Опис",
+        "milestone": "Віха",
+        "recurrence": "Повтор"
       },
       "projectHint": "Без проекту задача особиста: її бачитиме лише відповідальний.",
       "created": "Задачу створено: {{name}}",
-      "saved": "Зміни збережено: {{name}}"
+      "saved": "Зміни збережено: {{name}}",
+      "milestoneHint": "Ключова дата проекту: позначка «Віха» на дошці, у календарі й на картці проекту.",
+      "recurrenceHint": "Наступна задача з'явиться сама, коли цю закриють: «Готово» чи «Скасовано».",
+      "recurrenceNeedsDue": "Для повтору вкажіть строк"
     },
     "fields": {
       "projectId": "Проект",
-      "dueDate": "Строк"
+      "dueDate": "Строк",
+      "recurrence": "Повтор",
+      "nextTaskId": "Наступна задача"
     },
     "sections": {
       "description": "Опис"
     },
-    "noDescription": "Опису немає."
+    "noDescription": "Опису немає.",
+    "milestone": "Віха",
+    "milestoneTitle": "Віха: {{title}}",
+    "recurring": "Повтор",
+    "recurrenceNone": "Не повторюється",
+    "nextCreated": "Наступна задача на {{date}}",
+    "nextCreatedUndated": "Створено наступну задачу",
+    "nextCreatedMany": "Створено наступних задач: {{total}}"
   },
   "due": {
     "none": "Без строку",
@@ -149,13 +164,18 @@
     },
     "sections": {
       "tasks": "Задачі",
-      "description": "Опис"
+      "description": "Опис",
+      "milestones": "Віхи"
     },
     "tasks": {
       "tableLabel": "Задачі проекту {{name}}",
       "all": "Усі задачі проекту",
       "create": "Створити задачу",
       "empty": "У проекті ще немає задач."
+    },
+    "milestones": {
+      "tableLabel": "Віхи проекту {{name}}",
+      "empty": "У проекту ще немає віх. Позначте задачу віхою в її формі."
     }
   },
   "responsible": {

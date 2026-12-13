@@ -16,7 +16,8 @@
     },
     "layouts": {
       "board": "Board",
-      "table": "Table"
+      "table": "Table",
+      "calendar": "Calendar"
     },
     "columns": {
       "title": "Task",
@@ -64,20 +65,34 @@
         "projectId": "Project",
         "status": "Stage",
         "dueDate": "Due date",
-        "description": "Description"
+        "description": "Description",
+        "milestone": "Milestone",
+        "recurrence": "Repeat"
       },
       "projectHint": "Without a project the task is personal: only the responsible person will see it.",
       "created": "Task created: {{name}}",
-      "saved": "Changes saved: {{name}}"
+      "saved": "Changes saved: {{name}}",
+      "milestoneHint": "A key project date: marked as a milestone on the board, in the calendar and on the project card.",
+      "recurrenceHint": "The next task appears by itself when this one is closed: Done or Cancelled.",
+      "recurrenceNeedsDue": "Set a due date to repeat the task"
     },
     "fields": {
       "projectId": "Project",
-      "dueDate": "Due date"
+      "dueDate": "Due date",
+      "recurrence": "Repeat",
+      "nextTaskId": "Next task"
     },
     "sections": {
       "description": "Description"
     },
-    "noDescription": "No description."
+    "noDescription": "No description.",
+    "milestone": "Milestone",
+    "milestoneTitle": "Milestone: {{title}}",
+    "recurring": "Repeats",
+    "recurrenceNone": "Does not repeat",
+    "nextCreated": "Next task is due on {{date}}",
+    "nextCreatedUndated": "The next task is created",
+    "nextCreatedMany": "Next tasks created: {{total}}"
   },
   "due": {
     "none": "No due date",
@@ -145,13 +160,18 @@
     },
     "sections": {
       "tasks": "Tasks",
-      "description": "Description"
+      "description": "Description",
+      "milestones": "Milestones"
     },
     "tasks": {
       "tableLabel": "Tasks of the project {{name}}",
       "all": "All project tasks",
       "create": "Create task",
       "empty": "The project has no tasks yet."
+    },
+    "milestones": {
+      "tableLabel": "Milestones of project {{name}}",
+      "empty": "The project has no milestones yet. Mark a task as a milestone in its form."
     }
   },
   "responsible": {
