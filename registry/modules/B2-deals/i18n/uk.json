@@ -1,0 +1,188 @@
+{
+  "deals": {
+    "title": "Угоди",
+    "lead": "Воронка продажів: угоди за стадіями, дошкою чи таблицею. Суми у валюті компанії.",
+    "search": "Пошук за назвою угоди",
+    "create": "Створити угоду",
+    "createDenied": "Немає права створювати угоди",
+    "moveDenied": "Немає права змінювати угоди",
+    "tableLabel": "Угоди",
+    "tabsLabel": "Які угоди",
+    "tabs": {
+      "open": "Відкриті",
+      "mine": "Мої",
+      "won": "Виграні",
+      "lost": "Програні",
+      "all": "Усі"
+    },
+    "layouts": {
+      "board": "Дошка",
+      "table": "Таблиця"
+    },
+    "columns": {
+      "title": "Угода",
+      "status": "Стадія",
+      "clientId": "Клієнт",
+      "amount": "Сума",
+      "closeDate": "Закриття"
+    },
+    "quickCreateLabel": "Назва угоди",
+    "empty": {
+      "title": "Угод ще немає",
+      "description": "Створіть першу угоду кнопкою вгорі чи просто в колонці дошки."
+    },
+    "count_one": "{{value}} угода",
+    "count_few": "{{value}} угоди",
+    "count_many": "{{value}} угод",
+    "count_other": "{{value}} угоди"
+  },
+  "deal": {
+    "title": "Угода",
+    "back": "До угод",
+    "history": "Історія",
+    "edit": "Змінити",
+    "editDenied": "Немає права змінювати угоди",
+    "transferred": "Угода тепер не ваша, тому її немає у вашому списку.",
+    "statuses": {
+      "new": "Нова",
+      "negotiation": "Переговори",
+      "proposal": "Пропозиція",
+      "won": "Виграно",
+      "lost": "Програно"
+    },
+    "delete": {
+      "button": "Видалити",
+      "denied": "Немає права видаляти угоди",
+      "title": "Видалити угоду?",
+      "description": "Угоду буде видалено назавжди.",
+      "confirm": "Видалити угоду",
+      "done": "Угоду видалено",
+      "trashed": "Угоду перенесено в кошик"
+    },
+    "form": {
+      "createTitle": "Нова угода",
+      "editTitle": "Змінити угоду",
+      "fields": {
+        "title": "Назва",
+        "clientId": "Клієнт",
+        "status": "Стадія",
+        "amount": "Сума",
+        "closeDate": "Очікуване закриття",
+        "description": "Опис"
+      },
+      "amountHint": "У валюті компанії. Порожньо, якщо сума ще невідома.",
+      "created": "Угоду створено: {{name}}",
+      "saved": "Зміни збережено: {{name}}"
+    },
+    "fields": {
+      "clientId": "Клієнт",
+      "amount": "Сума",
+      "closeDate": "Очікуване закриття"
+    },
+    "sections": {
+      "description": "Опис"
+    },
+    "noDescription": "Опису немає.",
+    "noAmount": "Не вказано"
+  },
+  "close": {
+    "none": "Не вказано",
+    "overdue": "Прострочено",
+    "today": "Сьогодні"
+  },
+  "leads": {
+    "title": "Ліди",
+    "lead": "Звернення, які ще треба перевірити: хто, звідки й що далі.",
+    "search": "Пошук за іменем чи компанією",
+    "create": "Створити лід",
+    "createDenied": "Немає права створювати ліди",
+    "tableLabel": "Ліди",
+    "tabsLabel": "Які ліди",
+    "tabs": {
+      "open": "Відкриті",
+      "mine": "Мої",
+      "qualified": "Кваліфіковані",
+      "disqualified": "Відхилені",
+      "all": "Усі"
+    },
+    "columns": {
+      "name": "Лід",
+      "organizationName": "Компанія",
+      "status": "Стан",
+      "source": "Джерело"
+    },
+    "empty": {
+      "title": "Лідів ще немає",
+      "description": "Додайте перше звернення кнопкою вгорі."
+    },
+    "count_one": "{{value}} лід",
+    "count_few": "{{value}} ліди",
+    "count_many": "{{value}} лідів",
+    "count_other": "{{value}} ліда"
+  },
+  "lead": {
+    "title": "Лід",
+    "back": "До лідів",
+    "history": "Історія",
+    "edit": "Змінити",
+    "editDenied": "Немає права змінювати ліди",
+    "transferred": "Лід тепер не ваш, тому його немає у вашому списку.",
+    "statuses": {
+      "new": "Новий",
+      "in_progress": "В роботі",
+      "qualified": "Кваліфікований",
+      "disqualified": "Відхилений"
+    },
+    "sources": {
+      "website": "Сайт",
+      "referral": "Рекомендація",
+      "call": "Дзвінок",
+      "email": "Лист",
+      "social": "Соцмережі",
+      "event": "Захід",
+      "other": "Інше"
+    },
+    "delete": {
+      "button": "Видалити",
+      "denied": "Немає права видаляти ліди",
+      "title": "Видалити лід?",
+      "description": "Лід буде видалено назавжди.",
+      "confirm": "Видалити лід",
+      "done": "Лід видалено",
+      "trashed": "Лід перенесено в кошик"
+    },
+    "form": {
+      "createTitle": "Новий лід",
+      "editTitle": "Змінити лід",
+      "fields": {
+        "name": "Ім'я",
+        "organizationName": "Компанія",
+        "phone": "Телефон",
+        "email": "Email",
+        "source": "Джерело",
+        "status": "Стан",
+        "description": "Нотатки"
+      },
+      "created": "Лід створено: {{name}}",
+      "saved": "Зміни збережено: {{name}}"
+    },
+    "fields": {
+      "organizationName": "Компанія",
+      "phone": "Телефон",
+      "email": "Email",
+      "source": "Джерело"
+    },
+    "sections": {
+      "description": "Нотатки"
+    },
+    "noDescription": "Нотаток немає."
+  },
+  "responsible": {
+    "label": "Відповідальний",
+    "createHint": "Якщо не вибрати, відповідальним станете ви.",
+    "transferHint": "Якщо передасте запис колезі, він більше не буде вашим."
+  },
+  "form": {
+    "tooLong": "Не довше {{max}} символів"
+  }
+}

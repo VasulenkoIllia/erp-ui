@@ -128,6 +128,9 @@ const SHOT_PAGES = {
   tasks: "/#/m/I1/tasks",
   tasksTask: "/#/m/I1/tasks/tsk-001",
   tasksProject: "/#/m/I1/projects/prj-001",
+  // Модуль B2 (крок B2a, ADR-0116): воронка угод дошкою й картка угоди.
+  deals: "/#/m/B2/deals",
+  dealsDeal: "/#/m/B2/deals/deal-001",
   inbox: "/#/notifications",
 } as const
 /** Екрани входу — для гостя, решта — під бухгалтером. */
@@ -272,15 +275,15 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
     await expect(
       page.getByText(/^(Кошик порожній|The trash is empty)$/),
     ).toBeVisible()
-  // Модуль I1: картки дошки, шапка картки задачі й таблиці картки проекту вже з сервера, а не скелетони.
-  if (pageId === "tasks") {
+  // Модулі I1 і B2: картки дошки, шапка картки задачі й угоди, таблиці картки проекту вже з сервера, а не скелетони.
+  if (pageId === "tasks" || pageId === "deals") {
     await expect(page.locator("[data-kanban-card]").first()).toBeVisible()
     await expect(page.locator('[data-slot="kanban"]')).toHaveAttribute(
       "aria-busy",
       "false",
     )
   }
-  if (pageId === "tasksTask")
+  if (pageId === "tasksTask" || pageId === "dealsDeal")
     await expect(
       page.getByRole("button", { name: /^(Змінити|Edit)$/ }),
     ).toHaveAttribute("aria-disabled", "false")

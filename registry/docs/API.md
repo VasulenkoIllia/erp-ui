@@ -359,6 +359,13 @@
 | `organizations` | `read`, `create`, `update`, `delete` |
 | `segments` | `read`, `create`, `update`, `delete` |
 
+### B2-deals
+
+| Ресурс | Дії права |
+| --- | --- |
+| `deals` | `read`, `create`, `update`, `delete` |
+| `leads` | `read`, `create`, `update`, `delete` |
+
 ### B3-sales
 
 | Ресурс | Дії права |

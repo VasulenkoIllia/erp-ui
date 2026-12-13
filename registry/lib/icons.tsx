@@ -488,6 +488,8 @@ export const SHELL_ICONS = {
   segments: Tags,
   /** Задачі: список задач модуля проектів і задач (I1); проекти — іконка модуля. */
   tasks: ListTodo,
+  /** Ліди: заявки модуля лідів і угод (B2); угоди — іконка модуля. */
+  leads: UserSearch,
   signIn: LogIn,
   signOut: LogOut,
   palette: Palette,

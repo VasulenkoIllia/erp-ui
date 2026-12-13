@@ -51,6 +51,16 @@ export const dePlanning = {
       lockedReason: "{{name}} bearbeitet die Karte gerade",
       noRight: "Keine Berechtigung, Karten zu verschieben",
     },
+    conflict: {
+      title: "Ein anderer Benutzer hat die Karte geändert",
+      description:
+        "Während Sie „{{label}}“ verschoben haben, wurde sie anders gespeichert. Vergleichen Sie und wählen Sie, was bleibt.",
+      mine: "Sie haben verschoben",
+      theirs: "Jetzt gespeichert",
+      overwrite: "Nach „{{column}}“ verschieben",
+      reload: "So lassen",
+      version: "Version",
+    },
     bulk: {
       moved_one: "{{count}} Karte in die Spalte „{{column}}“ verschoben",
       moved_other: "{{count}} Karten in die Spalte „{{column}}“ verschoben",

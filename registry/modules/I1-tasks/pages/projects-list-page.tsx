@@ -17,8 +17,8 @@ import { MODULE_ICONS } from "@/lib/icons"
 import type { ListDefaults } from "@/lib/list-state"
 import { isPinned } from "@/lib/pins"
 
+import { ProjectFormDialog, usePreloadForm } from "../components/form-dialogs"
 import { useProjectColumns } from "../components/project-columns"
-import { ProjectFormDialog } from "../components/project-form"
 import { useRecordFields } from "../components/record-fields"
 import { useProjectStatuses } from "../components/statuses"
 import { useAnnounceHidden } from "../components/visibility"
@@ -50,6 +50,7 @@ export function ProjectsListPage() {
   const heading = usePageHeading(t("projects.title"))
   const [isCreating, setCreating] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
+  usePreloadForm("project", "create")
   const actions: (ListReportAction & { id: "trash" | "create" })[] = [
     {
       id: "trash",

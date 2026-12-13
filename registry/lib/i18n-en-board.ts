@@ -41,6 +41,16 @@ export const enBoard = {
       lockedReason: "{{name}} is editing this card",
       noRight: "You can't move cards",
     },
+    conflict: {
+      title: "Someone else changed this card",
+      description:
+        "While you were moving “{{label}}”, it was saved differently. Compare and choose what to keep.",
+      mine: "You were moving",
+      theirs: "Saved now",
+      overwrite: "Move to “{{column}}”",
+      reload: "Keep as is",
+      version: "Version",
+    },
     bulk: {
       moved_one: "Moved {{count}} card to “{{column}}”",
       moved_other: "Moved {{count}} cards to “{{column}}”",
