@@ -8,6 +8,10 @@ import { announce } from "@/registry/lib/announce"
 import { isApiError } from "@/registry/lib/api"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukBoard } from "@/registry/lib/i18n-uk-board"
+import {
+  conflictCurrent,
+  type BoardConflictState,
+} from "@/registry/templates/board-conflict"
 import type { PendingMove } from "@/registry/templates/board-data"
 
 /**
@@ -19,8 +23,9 @@ import type { PendingMove } from "@/registry/templates/board-data"
  *   кожну картку окремо. Після відповіді дошка й лічильники вкладок оновлюються (ключі ресурсу), скрінрідер
  *   чує «… тепер у колонці …», а фокус іде на меню картки на новому місці; картки там не видно (колонка
  *   згорнута, інша на телефоні, поза завантаженими) — на назву колонки (WCAG 2.4.3).
- * - Відкат: 409 (картку змінив інший) — картка повертається, повідомлення й оновлена дошка; 404 (картку
- *   видалили) — так само з причиною; інша помилка — картка повертається на місце з причиною.
+ * - Відкат: 409 (картку змінив інший) — картка повертається, повідомлення й оновлена дошка; з `onConflict` і
+ *   записом `current` цієї картки у відповіді одне перенесення замість повідомлення віддає конфлікт дошці —
+ *   порівняння (ADR-0116), а поки воно відкрите, наступний конфлікт — повідомленням; 404 (картку видалили) — так само з причиною; інша помилка — картка повертається на місце з причиною.
  * - Кілька карток (панель вибраного, перетягування вибраної): кожна зі своєю версією; підсумок «Перенесено
  *   N з M» і перша причина, неперенесені повертаються. Фокус лишається, де був.
  * - Кілька перенесень одночасно: кожна картка зайнята до своєї відповіді. Фокус веде останнє перенесення;
@@ -58,6 +63,11 @@ export interface BoardActionsOptions<T extends RaRecord> {
   container: React.RefObject<HTMLElement | null>
   /** Колонка на дошці; `undefined` — її не видно (вкладка ховає), чекати на неї не треба. */
   columnOf: (column: string) => ColumnTimes | undefined
+  /**
+   * 409 одного перенесення із записом `current`: порівняння замість повідомлення (ADR-0116). `false` — порівняння
+   * не показано (діалог зайнятий іншим конфліктом), тоді повідомлення.
+   */
+  onConflict?: (conflict: BoardConflictState<T>) => boolean
 }
 
 export function useBoardActions<T extends RaRecord>({
@@ -69,6 +79,7 @@ export function useBoardActions<T extends RaRecord>({
   move,
   container,
   columnOf,
+  onConflict,
 }: BoardActionsOptions<T>) {
   const t = useErpUiT(ukBoard)
   const dataProvider = useDataProvider()
@@ -84,7 +95,8 @@ export function useBoardActions<T extends RaRecord>({
     if (!target || !isSettled(columnOf(target.column), target.after)) return
     focusTarget.current = null
     // Людина вже пішла деінде (поле, інша картка) — фокус не перехоплюємо.
-    if (isFocusFree(target.id)) focusCard(container.current, target)
+    if (isFocusFree(target.id))
+      cardFocusTarget(container.current, target)?.focus()
   })
 
   const labelOf = (column: string) =>
@@ -182,7 +194,12 @@ export function useBoardActions<T extends RaRecord>({
       return
     }
     const failure = outcome.failures[0]
-    if (!failure) {
+    const current =
+      failure && onConflict
+        ? conflictCurrent<T>(failure.error, single, field)
+        : undefined
+    // Колега вже переніс картку туди ж: людина хотіла саме цього, порівнювати нічого.
+    if (!failure || (current && String(current[field]) === to)) {
       announce(
         t("board.card.moved", {
           label: cardLabel(single),
@@ -192,7 +209,11 @@ export function useBoardActions<T extends RaRecord>({
       follow({ id, column: to, fallback: from, after })
       return
     }
-    toast.error(failureText(failure, true))
+    // Діалог уже показує інший конфлікт — цей лише повідомленням, а не мовчки.
+    const isCompared =
+      current !== undefined &&
+      onConflict?.({ wanted: { ...single, [field]: to }, current, to }) === true
+    if (!isCompared) toast.error(failureText(failure, true))
     // Картка повернулась: фокус на неї в старій колонці (після оновлення, якщо воно було).
     follow({
       id,
@@ -350,8 +371,11 @@ const isSettled = (column: ColumnTimes | undefined, after: number) =>
  * Меню картки в колонці `column`, інакше назва `column` (згорнута — її кнопка «розгорнути»), далі так само
  * в колонці `fallback`.
  */
-function focusCard(root: HTMLElement | null, target: FocusTarget) {
-  if (!root) return
+export function cardFocusTarget(
+  root: HTMLElement | null,
+  target: Omit<FocusTarget, "after">,
+): HTMLElement | null {
+  if (!root) return null
   const id = CSS.escape(target.id)
   const inColumn = (column: string) =>
     `[data-kanban-cards="${CSS.escape(column)}"] [data-kanban-card="${id}"] [data-kanban-card-menu]`
@@ -368,9 +392,7 @@ function focusCard(root: HTMLElement | null, target: FocusTarget) {
     toggle(target.fallback),
   ]) {
     const element = root.querySelector<HTMLElement>(selector)
-    if (element) {
-      element.focus()
-      return
-    }
+    if (element) return element
   }
+  return null
 }

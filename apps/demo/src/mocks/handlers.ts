@@ -122,15 +122,19 @@ import {
   PERMISSION_RESOURCES,
   ROLES,
 } from "./team"
+import { createDemoDeals } from "./deals"
 import { createDemoTasks } from "./tasks"
 import { createDemoTrash } from "./trash"
 import { MOCK_INVITES, MOCK_USERS } from "./users"
 
-/** Кошик (PF16, ADR-0095): видалене в модулях B1, B3, K2, I1 і товари сторінки «Кошик». */
+/** Кошик (PF16, ADR-0095): видалене в модулях B1, B2, B3, K2, I1 і товари сторінки «Кошик». */
 const trash = createDemoTrash()
 
 /** Модуль I1 «Проекти й задачі» (ADR-0114): проекти, задачі й особисті задачі команди демо. */
 const tasks = createDemoTasks(trash.bin)
+
+/** Модуль B2 «Ліди й угоди» (ADR-0116): воронка угод і ліди команди демо. */
+const deals = createDemoDeals(trash.bin)
 
 // Рахунки з полями розширення проекту (ADR-0020): схема їх пропускає, фікстури їх мають.
 export const invoices = createResourceHandlers({
@@ -588,7 +592,7 @@ const documentFlow = createDocumentFlowHandlers({
   ],
 })
 
-/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1, пропозиції B3, задачі й проекти I1, «Мої справи» бухгалтера демо. */
+/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1, пропозиції B3, задачі й проекти I1, угоди й ліди B2, «Мої справи» бухгалтера демо. */
 const timeline = createTimelineMocks({
   targets: [
     timelineTargetMock({
@@ -621,6 +625,16 @@ const timeline = createTimelineMocks({
       db: tasks.db.projects,
       title: (project) => project.name,
     }),
+    timelineTargetMock({
+      resource: "deals",
+      db: deals.db.deals,
+      title: (deal) => deal.title,
+    }),
+    timelineTargetMock({
+      resource: "leads",
+      db: deals.db.leads,
+      title: (lead) => lead.name,
+    }),
   ],
   seeds: { ...MY_ACTIVITY_SEEDS, ...TIMELINE_SEEDS },
 })
@@ -647,6 +661,8 @@ export const handlers = [
       segments: { uk: "Сегменти", en: "Segments" },
       tasks: { uk: "Задачі", en: "Tasks" },
       projects: { uk: "Проекти", en: "Projects" },
+      deals: { uk: "Угоди", en: "Deals" },
+      leads: { uk: "Ліди", en: "Leads" },
       users: { uk: "Користувачі", en: "Users" },
       currencies: { uk: "Валюти", en: "Currencies" },
       "exchange-rates": { uk: "Курси валют", en: "Exchange rates" },
@@ -698,6 +714,7 @@ export const handlers = [
   ...periodLock.handlers,
   ...contacts.handlers,
   ...tasks.handlers,
+  ...deals.handlers,
   ...users.handlers,
   ...company.handlers,
   ...dictionaries.handlers,

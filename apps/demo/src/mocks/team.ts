@@ -34,6 +34,8 @@ export const ROLES: MockRole[] = [
       "contacts:*",
       "projects:*",
       "tasks:*",
+      "deals:*",
+      "leads:*",
       "segments:*",
       "currencies:*",
       "exchange-rates:*",
@@ -129,6 +131,15 @@ export const ROLES: MockRole[] = [
       "tasks:create",
       "tasks:update:own",
       "tasks:delete:own",
+      // Воронка: лише свої угоди й ліди (ADR-0039), створює нові; чужих не бачить.
+      "deals:read:own",
+      "deals:create",
+      "deals:update:own",
+      "deals:delete:own",
+      "leads:read:own",
+      "leads:create",
+      "leads:update:own",
+      "leads:delete:own",
       "import-runs:read:own",
       "segments:read",
       "currencies:read",
@@ -182,6 +193,9 @@ export const ROLES: MockRole[] = [
       // Задачі лише для перегляду: дошка без перенесення; особистих задач колег не видно (ADR-0114).
       "projects:read",
       "tasks:read",
+      // Воронка лише для перегляду: дошка угод без перенесення, «Змінити» неактивна з причиною.
+      "deals:read",
+      "leads:read",
       "users:read",
       "roles:read",
       "currencies:read",
@@ -359,6 +373,19 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
     group: WORK,
     actions: ["read", "create", "update", "delete"],
     // «Свої / Усі»: задачі, де людина відповідальна; особисту задачу бачить лише вона (ADR-0114).
+    own: ["read", "update", "delete"],
+  },
+  deals: {
+    label: { uk: "Угоди", en: "Deals" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete"],
+    // «Свої / Усі» (ADR-0038): угоди, де людина відповідальна.
+    own: ["read", "update", "delete"],
+  },
+  leads: {
+    label: { uk: "Ліди", en: "Leads" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete"],
     own: ["read", "update", "delete"],
   },
   users: {

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useCanAccess, type RaRecord } from "@/registry/lib/ra-core"
 
+import type { ConflictField } from "@/registry/erp/conflict-dialog"
 import { SelectionProvider } from "@/registry/erp/data-table-selection"
 import {
   Kanban,
@@ -15,6 +16,7 @@ import { useCollapsedColumns } from "@/registry/hooks/use-list-settings"
 import type { RecordDenialText } from "@/registry/hooks/use-record-access"
 import { errorStateKind } from "@/registry/lib/api"
 import {
+  cardFocusTarget,
   useBoardActions,
   type BoardActions,
 } from "@/registry/templates/board-actions"
@@ -33,6 +35,11 @@ import {
   useLoadMore,
 } from "@/registry/templates/board-status"
 import type { ListReportContentProps } from "@/registry/templates/list-report-layouts"
+import {
+  BoardConflict,
+  useBoardConflict,
+  type BoardConflictApi,
+} from "@/registry/templates/board-conflict"
 import {
   boardColumnsFor,
   useBoardColumns,
@@ -57,7 +64,9 @@ import {
  *   колонки з `collapsed: true`.
  * - «Перемістити в…» — зміна поля `field` з версією запису (409 — картку змінив інший, дошка оновлюється)
  *   чи своя дія модуля (`move`: перехід статусу). Без права `update`, з позначкою запису (`deniedActions`)
- *   чи коли картку редагує інша людина (`lockedBy`) — причина замість колонок (SPEC §8.4).
+ *   чи коли картку редагує інша людина (`lockedBy`) — причина замість колонок (SPEC §8.4). З `compare` 409
+ *   одного перенесення показує порівняння з «Перемістити в «…»» і «Залишити як є» (templates/board-conflict,
+ *   ADR-0116).
  * - Швидке створення в колонці — з правом `create`: назва в `quickCreate.field`, колонка в `field`.
  * - Стани (SPEC §8.1): скелетон, оновлення з видимими картками, «Показати ще», порожньо (пояснення над
  *   колонками, швидке створення лишається), нічого не знайдено зі скиданням фільтрів, помилка з повтором,
@@ -103,6 +112,13 @@ export interface BoardOptions<T extends RaRecord> {
   }
   /** Своє перенесення (перехід статусу); за замовчуванням — зміна `field` з версією. */
   move?: (record: T, column: string) => Promise<unknown>
+  /**
+   * Порівняння на 409 одного перенесення (ADR-0116): рядки полів, що відрізняються, словами модуля — що людина
+   * хотіла (картка з новою колонкою) і що збережено зараз. Відповідь без `current` цієї картки — повідомлення;
+   * колега вже переніс картку в ту саму колонку — перенесено, без діалогу. Без опції — повідомлення, як раніше
+   * (ADR-0103).
+   */
+  compare?: (wanted: T, current: T) => ConflictField[]
   /** Хто зараз редагує картку (SPEC §8.1, стан 15). */
   lockedBy?: (record: T) => string | undefined
   /** Причина без права `update`: «Переносити угоди може менеджер з продажу». */
@@ -194,6 +210,7 @@ type BoardBodyProps<T extends RaRecord> = Omit<BoardProps<T>, "columns"> & {
 function BoardBody<T extends RaRecord>(props: BoardBodyProps<T>) {
   const { isFiltered, onResetFilters, data, resource, selection } = props
   const update = useCanAccess({ resource, action: "update" })
+  const conflict = useBoardConflict<T>()
   const actions = useBoardActions<T>({
     resource,
     field: props.field,
@@ -203,6 +220,7 @@ function BoardBody<T extends RaRecord>(props: BoardBodyProps<T>) {
     move: props.move,
     container: props.container,
     columnOf: (column) => data.find(({ id }) => id === column),
+    onConflict: props.compare ? conflict.open : undefined,
   })
   const reasonOf = useMoveReason(props, update.canAccess === true)
   const canMove = update.canAccess === true
@@ -272,7 +290,54 @@ function BoardBody<T extends RaRecord>(props: BoardBodyProps<T>) {
           isAccessPending={update.isPending}
         />
       </div>
+      {props.compare ? (
+        <BoardCompare
+          {...props}
+          compare={props.compare}
+          conflict={conflict}
+          actions={actions}
+          reasonOf={reasonOf}
+        />
+      ) : null}
     </SelectionProvider>
+  )
+}
+
+/** Порівняння на 409 (опція `compare`): «Перемістити в «…»» повторює перенесення з версією `current`. */
+function BoardCompare<T extends RaRecord>({
+  conflict,
+  actions,
+  reasonOf,
+  ...props
+}: BoardBodyProps<T> & {
+  compare: NonNullable<BoardBodyProps<T>["compare"]>
+  conflict: BoardConflictApi<T>
+  actions: BoardActions<T>
+  reasonOf: (record: T) => string | undefined
+}) {
+  return (
+    <BoardConflict
+      conflict={conflict.state}
+      cardLabel={props.cardLabel}
+      columnLabel={(column) =>
+        props.allColumns.find(({ id }) => id === column)?.label ?? column
+      }
+      compare={props.compare}
+      // Картка, що переїжджає, уже стоїть у новій колонці (`pending`): фокус на неї там, далі його веде дошка.
+      finalFocus={({ current, to }, isOverwrite) => {
+        const column = String(current[props.field])
+        return cardFocusTarget(props.container.current, {
+          id: String(current.id),
+          column: isOverwrite ? to : column,
+          fallback: column,
+        })
+      }}
+      onOverwrite={({ current, to }) => {
+        conflict.close()
+        void actions.moveCards([current], to, { reasonOf })
+      }}
+      onClose={conflict.close}
+    />
   )
 }
 

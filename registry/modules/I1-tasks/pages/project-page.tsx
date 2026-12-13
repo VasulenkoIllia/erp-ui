@@ -30,12 +30,15 @@ import {
 
 import { DueDate } from "../components/due-date"
 import { projectName } from "../components/project-columns"
-import { ProjectFormDialog } from "../components/project-form"
+import {
+  ProjectFormDialog,
+  TaskFormDialog,
+  usePreloadForm,
+} from "../components/form-dialogs"
 import { ProjectTasks, ProjectTasksLink } from "../components/project-tasks"
 import { TasksDeleteAction } from "../components/record-delete"
 import { useRecordFields } from "../components/record-fields"
 import { useProjectStatuses } from "../components/statuses"
-import { TaskFormDialog } from "../components/task-form"
 import { useAnnounceHidden, useLeaveIfHidden } from "../components/visibility"
 import { PROJECTS, TASKS, type Project } from "../contract"
 import type {
@@ -87,6 +90,8 @@ function ProjectCard({ id }: { id: string }) {
   })
   const [form, setForm] = useState<OpenForm>(null)
   const opener = useRef<HTMLElement | null>(null)
+  usePreloadForm("project", "update")
+  usePreloadForm("task", "create")
   const lock = useEditLock({
     resource: PROJECTS,
     id,

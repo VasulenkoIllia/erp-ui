@@ -64,6 +64,7 @@ describe("тексти інтерфейсу без довгих тире", () =>
       "A5-audit",
       "A6-dictionaries",
       "B1-contacts",
+      "B2-deals",
       "B3-sales",
       "I1-tasks",
       "K2-invoices",

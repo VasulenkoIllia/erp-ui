@@ -31,12 +31,12 @@ import {
 } from "@/lib/extensions"
 
 import { DueDate } from "../components/due-date"
+import { TaskFormDialog, usePreloadForm } from "../components/form-dialogs"
 import { NextTaskLink } from "../components/next-task"
 import { TasksDeleteAction } from "../components/record-delete"
 import { useRecordFields } from "../components/record-fields"
 import { useTaskStatuses } from "../components/statuses"
 import { taskTitle } from "../components/task-columns"
-import { TaskFormDialog } from "../components/task-form"
 import { TaskRecurrenceText } from "../components/task-recurrence"
 import { useLeaveIfHidden } from "../components/visibility"
 import { isPersonalTask, TASKS, type Task } from "../contract"
@@ -76,6 +76,7 @@ function TaskCard({ id }: { id: string }) {
   })
   const [isEditing, setEditing] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
+  usePreloadForm("task", "update")
   const lock = useEditLock({
     resource: TASKS,
     id,

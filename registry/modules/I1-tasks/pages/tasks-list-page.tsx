@@ -19,12 +19,12 @@ import { LAYOUT_ICONS, SHELL_ICONS } from "@/lib/icons"
 import type { ListDefaults, ListTab } from "@/lib/list-state"
 import { isPinned } from "@/lib/pins"
 
+import { TaskFormDialog, usePreloadForm } from "../components/form-dialogs"
 import { useRecordFields } from "../components/record-fields"
 import { useTaskStatuses } from "../components/statuses"
 import { projectOfFilter, TaskBoard } from "../components/task-board"
 import { TaskCalendar } from "../components/task-calendar"
 import { useTaskColumns } from "../components/task-columns"
-import { TaskFormDialog } from "../components/task-form"
 import { useAnnounceHidden } from "../components/visibility"
 import {
   isOpenTaskStatus,
@@ -67,6 +67,7 @@ export function TasksListPage() {
   const heading = usePageHeading(t("tasks.title"))
   const [isCreating, setCreating] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
+  usePreloadForm("task", "create")
   const actions: (ListReportAction & { id: "trash" | "create" })[] = [
     {
       id: "trash",

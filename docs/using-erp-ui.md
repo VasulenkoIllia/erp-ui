@@ -319,7 +319,7 @@ node scripts/erp-ui-kit.mjs update v1.8.0 --add erp/form,erp/date-input,erp/numb
 - Сума — `MoneyInput` зі значенням `Money` (цілі копійки й валюта) або `null`; число — `NumberInput` (за замовчуванням ціле: кома й дріб не вводяться, під полем спливає «Лише ціле число»; дріб — `decimalScale`). Сума прописом для документів — `amountInWords(money, "uk")` з `lib/amount-in-words`.
 - Підтвердження: зворотна дія — `useUndoToast()`; видалення — `ConfirmDialog` з кнопкою, що називає наслідок; критична дія — ще й `confirmWord`.
 - Календар (react-day-picker і date-fns) і react-hook-form важать помітно: вантажте сторінки з формами окремим чанком (`lazyWithPreload` з `@/lib/lazy`).
-- Форма запису ресурсу (створення й зміна) — `RecordFormDialog` з `erp/record-form` і `useRecordForm` з `hooks/use-record-form` (ADR-0026): `const state = useRecordForm({ resource, record, schema, defaultValues, recordSchema, toPayload, toValues, onSaved })` створює форму з налаштуваннями вище (`state.form`), `POST` усіх полів, `PATCH` лише змінених з `version`, 409 — порівняння змінених полів («Зберегти мої зміни», «Взяти збережене»; `current` розбирає `recordSchema` — схема контракту з полями розширення), 422 — біля полів і в зведенні (поле, якого у формі немає, — над формою), «Закрити без збереження?» для зміненої форми. `finalFocus` — кнопка, що відкрила форму (Safari кнопку кліком не фокусує); форма поверх іншої форми — `nested`. Поля — `RecordFormItem` (`{ id, label, description?, wide?, render, text? }`, ключ — ім'я поля форми), вибір зі списку — `FormSelect` з `erp/form-select`. Діалог монтуйте, лише поки він відкритий (`{editing ? <Форма /> : null}`); `onSaved` викликається після рендера зі скинутою формою, тож перехід на картку нового запису в ньому не зупиняє `UnsavedChangesGuard`. Форма тягне react-hook-form і поля вводу: у сторінку її ставте лінивим чанком (`lazyWithPreload`, попереднє завантаження через `whenIdle`), поки чанк вантажиться чи не завантажився — діалог із назвою форми, спінером чи «Спробувати ще» (так у B1, `components/form-dialogs.tsx`).
+- Форма запису ресурсу (створення й зміна) — `RecordFormDialog` з `erp/record-form` і `useRecordForm` з `hooks/use-record-form` (ADR-0026): `const state = useRecordForm({ resource, record, schema, defaultValues, recordSchema, toPayload, toValues, onSaved })` створює форму з налаштуваннями вище (`state.form`), `POST` усіх полів, `PATCH` лише змінених з `version`, 409 — порівняння змінених полів («Зберегти мої зміни», «Взяти збережене»; `current` розбирає `recordSchema` — схема контракту з полями розширення), 422 — біля полів і в зведенні (поле, якого у формі немає, — над формою), «Закрити без збереження?» для зміненої форми. `finalFocus` — кнопка, що відкрила форму (Safari кнопку кліком не фокусує); форма поверх іншої форми — `nested`. Поля — `RecordFormItem` (`{ id, label, description?, wide?, render, text? }`, ключ — ім'я поля форми), вибір зі списку — `FormSelect` з `erp/form-select`. Діалог монтуйте, лише поки він відкритий (`{editing ? <Форма /> : null}`); `onSaved` викликається після рендера зі скинутою формою, тож перехід на картку нового запису в ньому не зупиняє `UnsavedChangesGuard`. Форма тягне react-hook-form і поля вводу: у сторінку її ставте лінивим чанком (`lazyWithPreload`, попереднє завантаження через `whenIdle`), поки чанк вантажиться чи не завантажився — діалог із назвою форми, спінером чи «Спробувати ще»: `LazyFormDialog` з `erp/lazy-form-dialog`, а попереднє завантаження з правом — `usePreloadForm(Форма, { resource, action })` звідти ж (так у B1, B2 і I1, `components/form-dialogs.tsx`).
 - Повторювані рядки — `RepeatingRows` з `erp/repeating-rows` (ADR-0047): `control`, `name`, `label`, `rowLabel`, `addLabel`, `newRow`, `renderRow`, за потреби `minRows`, `maxRows`, `canReorder`. Поля рядка — `FormField` з іменем `` `${name}.${index}.поле` ``, `rowLabel` підписує рядок і його кнопки для скрінрідера. Порядок міняють кнопки, перетягування кіт не дає. Помилку всієї групи (сума частин) пишіть у `superRefine` схеми масиву, вона стане під рядками.
 - Пари «назва, значення» — `KeyValueField` з `erp/key-value-field`: значення форми — масив рядків, `keyValueRows` і `keyValueRecord` з `lib/key-value` перетворюють його на об'єкт API й назад, `keyValueSchema` дає перевірку.
 - Повтор (задача, рахунок, подія) — `RecurrenceEditor` з `erp/recurrence-editor` (ADR-0104): `control`, `name` поля з `RecurrenceDraft`, `start` — поле першого дня форми (`"2026-12-05"` чи `"2026-12-05T09:00"`), `timeZone` — пояс компанії (без нього — користувача), `label`. У форму — `recurrenceDraft(recurrence, start)` з `lib/recurrence-draft`, на сервер — `recurrenceFromDraft(values.recurrence, { start, timeZone })` (`null` — без повтору). Схема — `recurrenceDraftSchema(messages)`, де `messages = useRecurrenceMessages()` з того самого файла, а в `superRefine` форми — `isRecurrenceUntilBeforeStart(values.recurrence, start)` з текстом `messages.untilBeforeStart(start)` (шлях `[поле, "until"]`); зміна першого дня перевіряє й поле кінця, коли на ньому помилка (`trigger("recurrence.until")`). `defaultValues` повтору — завжди з `recurrenceDraft`, без `shouldUnregister`: поля, яких зараз не видно, лишаються в чернетці. Значення на сервері — `{ start, rule, timeZone }`, правило — рядок RRULE з RFC 5545 (підмножина: щодня, щотижня в дні, щомісяця в число чи `-1`, щороку, `INTERVAL`, `UNTIL` або `COUNT`); наступні дати рахує сервер, моки й сервер на TypeScript — `recurrenceOccurrences` і `recurrenceSchema` з `lib/recurrence`. Правило поза підмножиною редактор показує текстом і повертає без змін. Повтор на картці чи в списку — `RecurrenceSummary` з `erp/recurrence-summary` (`preview={0}` — без найближчих дат) чи рядок `useRecurrenceText` з `lib/recurrence-text`. Зразок — `apps/demo/src/pages/RecurrencePage.tsx`.
@@ -567,7 +567,7 @@ interface ImportMetaEnv {
   }
   ```
 
-  Перенесення за замовчуванням — `update` поля колонки з версією запису (409 — повідомлення й оновлена дошка); перехід статусу через свою дію — `move: (record, column) => …`. Без права `update` (свій текст причини — `moveDenied`), з `deniedActions.update` запису чи коли картку редагує інша людина меню показує причину замість колонок. Згорнуті колонки людина вибирає сама, вибір зберігається в `/me/list-settings/<ресурс>` (`collapsedColumns`); `collapsed` у колонках — лише за замовчуванням. Бекенд без `sumOf` теж працює: сума — лише в колонці, завантаженій повністю; сервер, що вважає кожен невідомий параметр фільтром, оновлює розбір (`fromSearchParams` кіта) чи дошка йде без `sum`. Колонки покривають усі значення поля: «усі за фільтром» у масових діях бере фільтр списку без колонки. Без `templates/board` (легкий набір) — `erp/kanban` з власними даними. Зразок — `src/pages/BoardPage.tsx` демо.
+  Перенесення за замовчуванням — `update` поля колонки з версією запису (409 — повідомлення й оновлена дошка; з `compare: (wanted, current) => ConflictField[]` і `current` у відповіді — порівняння «Ви переносили» й «Збережено зараз» з «Перемістити в «…»» і «Залишити як є», ADR-0116; колега вже переніс картку туди ж — перенесено без діалогу); перехід статусу через свою дію — `move: (record, column) => …`. Без права `update` (свій текст причини — `moveDenied`), з `deniedActions.update` запису чи коли картку редагує інша людина меню показує причину замість колонок. Згорнуті колонки людина вибирає сама, вибір зберігається в `/me/list-settings/<ресурс>` (`collapsedColumns`); `collapsed` у колонках — лише за замовчуванням. Бекенд без `sumOf` теж працює: сума — лише в колонці, завантаженій повністю; сервер, що вважає кожен невідомий параметр фільтром, оновлює розбір (`fromSearchParams` кіта) чи дошка йде без `sum`. Колонки покривають усі значення поля: «усі за фільтром» у масових діях бере фільтр списку без колонки. Без `templates/board` (легкий набір) — `erp/kanban` з власними даними. Зразок — `src/pages/BoardPage.tsx` демо.
 
   Календар (ADR-0105) — подання з `templates/list-calendar`: записи за видимим періодом одним запитом (фільтр списку плюс період, до `MAX_PER_PAGE` записів), місяць, тиждень, день і список тижня; на контейнері вужчому за 40rem — список і день. Колір — людина події з легендою, на події ім'я чи ініціали. Подію перетягують мишею цілою, з клавіатури — меню події «Перенести…» (дата й час початку, тривалість та сама); подія з часом лишається з часом, на весь день — на весь день. FullCalendar 7 вантажиться окремим чанком з першим показом календаря.
 
@@ -1765,6 +1765,35 @@ const tasks = createTasksMocks({ companyOf, responsibleOf, trash: { bin: trash.b
 - Віха — позначка задачі `milestone`: слово «Віха» біля назви, «Віха: <назва>» у календарі, секція «Віхи» на картці проекту
   (ключ секції `milestones`), фільтр «Віха». Календар — подання «Календар» списку задач: задача на дні строку без кольорів,
   перенесення змінює строк.
+
+### Модуль B2 «Ліди й угоди» (ADR-0116)
+
+Воронка угод дошкою (колонки — стадії «Нова», «Переговори», «Пропозиція», «Виграно», «Програно», дві останні згорнуті) чи
+таблицею, ліди зі станами й джерелами, картки обох і кошик. Воронка одна; стадія — поле `status` угоди, перехід — `PATCH` з версією,
+дозволених переходів немає.
+
+```ts
+// src/modules.ts
+import { createDealsModule } from "@/modules/B2-deals"
+export const dealsModule = createDealsModule({
+  basePath: "/sales",
+  extension: dealsExtension,
+  // Клієнт угоди — запис ресурсу клієнтів проекту; без опції — `organizations` модуля B1 без посилання.
+  clients: { resource: "organizations", labelField: "name", href: contactsModule.paths.organization },
+})
+
+// src/mocks/handlers.ts — моки після кошика застосунку
+const deals = createDealsMocks({ companyOf, responsibleOf, clientOf, trash: { bin: trash.bin } })
+```
+
+- Права: `deals` і `leads` з `read`, `create`, `update`, `delete`, обидва з «Свої» (ADR-0039). Менеджеру, що веде лише свої
+  угоди й ліди, — `deals:read:own`, `deals:create`, `deals:update:own`, `deals:delete:own` і так само для `leads`.
+- Сума угоди — у базовій валюті компанії (`baseCurrency` профілю), ціле число мінорних одиниць чи `null`; поля валюти немає.
+  Сума колонки дошки — `sumOf=amount` (ADR-0100). Очікуване закриття — календарний день, «Прострочено» днем компанії (ADR-0112).
+- Угоду тим часом змінив інший: дошка показує порівняння з «Перемістити в «…»» і «Залишити як є» (опція `compare` шаблону
+  `templates/board`), форма — порівняння змінених полів. Для цього бекенд на 409 віддає `current`.
+- Бекенду: `clientId` — запис ресурсу клієнтів компанії запиту, інакше 422 `clientId: invalid` (лише нове значення); сума з
+  дробовою частиною чи від'ємна — 422. Повний контракт — `README.md` модуля. Конвертація ліда в угоду — наступний крок модуля.
 
 ### Перелік адрес і довідник API (ADR-0109)
 

@@ -1,21 +1,8 @@
-import { useCanAccess } from "@/lib/ra-core"
 import {
-  Suspense,
-  useEffect,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react"
-
-import { ErrorBoundary } from "@/components/erp/error-boundary"
-import { LoadingFallback } from "@/components/erp/page-state"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { lazyWithPreload, whenIdle } from "@/lib/lazy"
+  LazyFormDialog,
+  usePreloadForm as usePreloadChunk,
+} from "@/components/erp/lazy-form-dialog"
+import { lazyWithPreload } from "@/lib/lazy"
 
 import { CONTACTS, ORGANIZATIONS, SEGMENTS } from "../contract"
 import { useContactsT } from "../use-contacts-t"
@@ -26,7 +13,7 @@ import type { OrganizationFormDialogProps } from "./organization-form"
 import type { SegmentFormDialogProps } from "./segment-form"
 
 // Форми тягнуть react-hook-form, резолвер zod і поля вводу: окремими чанками, а не в сторінці
-// списку чи картки (ADR-0009, ADR-0026).
+// списку чи картки (ADR-0009, ADR-0026, ADR-0116).
 const OrganizationForm = lazyWithPreload(() =>
   import("./organization-form").then((m) => m.OrganizationFormDialog),
 )
@@ -61,23 +48,14 @@ export function usePreloadForm(
   action: "create" | "update",
 ) {
   const { component, resource } = FORMS[form]
-  const { canAccess } = useCanAccess({ resource, action })
-  useEffect(
-    () =>
-      canAccess
-        ? whenIdle(() => {
-            void component.preload()
-          })
-        : undefined,
-    [component, canAccess],
-  )
+  usePreloadChunk(component, { resource, action })
 }
 
 /** Діалог змонтований, лише поки відкритий: `{editing ? <OrganizationFormDialog … /> : null}`. */
 export function OrganizationFormDialog(props: OrganizationFormDialogProps) {
   const t = useContactsT()
   return (
-    <FormChunkBoundary
+    <LazyFormDialog
       title={t(
         props.organization
           ? "organization.form.editTitle"
@@ -87,7 +65,7 @@ export function OrganizationFormDialog(props: OrganizationFormDialogProps) {
       finalFocus={props.finalFocus}
     >
       <OrganizationForm {...props} />
-    </FormChunkBoundary>
+    </LazyFormDialog>
   )
 }
 
@@ -95,7 +73,7 @@ export function OrganizationFormDialog(props: OrganizationFormDialogProps) {
 export function ContactFormDialog(props: ContactFormDialogProps) {
   const t = useContactsT()
   return (
-    <FormChunkBoundary
+    <LazyFormDialog
       title={t(
         props.contact ? "contact.form.editTitle" : "contact.form.createTitle",
       )}
@@ -103,7 +81,7 @@ export function ContactFormDialog(props: ContactFormDialogProps) {
       finalFocus={props.finalFocus}
     >
       <ContactForm {...props} />
-    </FormChunkBoundary>
+    </LazyFormDialog>
   )
 }
 
@@ -111,7 +89,7 @@ export function ContactFormDialog(props: ContactFormDialogProps) {
 export function SegmentFormDialog(props: SegmentFormDialogProps) {
   const t = useContactsT()
   return (
-    <FormChunkBoundary
+    <LazyFormDialog
       title={t(
         props.segment ? "segments.form.editTitle" : "segments.form.createTitle",
       )}
@@ -119,7 +97,7 @@ export function SegmentFormDialog(props: SegmentFormDialogProps) {
       finalFocus={props.finalFocus}
     >
       <SegmentForm {...props} />
-    </FormChunkBoundary>
+    </LazyFormDialog>
   )
 }
 
@@ -127,7 +105,7 @@ export function SegmentFormDialog(props: SegmentFormDialogProps) {
 export function AddressFormDialog(props: AddressFormDialogProps) {
   const t = useContactsT()
   return (
-    <FormChunkBoundary
+    <LazyFormDialog
       title={t(
         props.address
           ? "organization.addresses.form.editTitle"
@@ -137,7 +115,7 @@ export function AddressFormDialog(props: AddressFormDialogProps) {
       finalFocus={props.finalFocus}
     >
       <AddressForm {...props} />
-    </FormChunkBoundary>
+    </LazyFormDialog>
   )
 }
 
@@ -145,7 +123,7 @@ export function AddressFormDialog(props: AddressFormDialogProps) {
 export function BankAccountFormDialog(props: BankAccountFormDialogProps) {
   const t = useContactsT()
   return (
-    <FormChunkBoundary
+    <LazyFormDialog
       title={t(
         props.account
           ? "organization.bankAccounts.form.editTitle"
@@ -155,55 +133,6 @@ export function BankAccountFormDialog(props: BankAccountFormDialogProps) {
       finalFocus={props.finalFocus}
     >
       <BankAccountForm {...props} />
-    </FormChunkBoundary>
-  )
-}
-
-/**
- * Поки чанк форми вантажиться чи не завантажився — діалог із назвою форми: спінер або стан помилки
- * межі («Оновити сторінку» й «Спробувати ще»). Esc і «Закрити» його
- * закривають. Коли форму замінює справжній діалог, фокус не повертається на кнопку під ним:
- * інакше він на мить стрибав би з діалогу.
- */
-function FormChunkBoundary({
-  title,
-  onClose,
-  finalFocus,
-  children,
-}: {
-  title: string
-  onClose: () => void
-  finalFocus: RefObject<HTMLElement | null> | undefined
-  children: ReactNode
-}) {
-  const isClosingRef = useRef(false)
-  const shell = (body: ReactNode) => (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (open) return
-        isClosingRef.current = true
-        onClose()
-      }}
-    >
-      <DialogContent
-        className="sm:max-w-2xl"
-        finalFocus={() =>
-          isClosingRef.current ? (finalFocus?.current ?? true) : false
-        }
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        {body}
-      </DialogContent>
-    </Dialog>
-  )
-  return (
-    <ErrorBoundary frame={shell} className="min-h-0 border-0">
-      <Suspense fallback={shell(<LoadingFallback className="h-24" />)}>
-        {children}
-      </Suspense>
-    </ErrorBoundary>
+    </LazyFormDialog>
   )
 }
