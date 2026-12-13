@@ -131,6 +131,12 @@ function NoteCard({ resource, id }: { resource: string; id: string }) {
   )
 }
 
+/**
+ * Через стільки мс sonner прибирає закрите сповіщення таймером, якого розмонтування `Toaster` не скасовує
+ * (`TIME_BEFORE_UNMOUNT` у sonner 2.0.8).
+ */
+const SONNER_REMOVE_DELAY_MS = 200
+
 /** Кнопка в сповіщенні — клавішею: sonner на pointerdown бере `setPointerCapture`, якого jsdom не має. */
 async function pressToastButton(
   user: ReturnType<typeof userEvent.setup>,
@@ -216,7 +222,11 @@ afterEach(() => {
   setCompanyId(null)
   vi.restoreAllMocks()
 })
-afterAll(() => {
+afterAll(async () => {
+  // Останні тести закривають сповіщення («Скасувати»). Таймер sonner, що спрацює вже після зняття
+  // jsdom, викличе setState, React прочитає `window`, якого немає, і Vitest зарахує необроблену
+  // помилку. Наш таймер з тією самою затримкою поставлено пізніше, тож він спрацює після них.
+  await new Promise((resolve) => setTimeout(resolve, SONNER_REMOVE_DELAY_MS))
   server.close()
 })
 
