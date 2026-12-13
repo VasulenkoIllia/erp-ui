@@ -1062,7 +1062,7 @@ node scripts/erp-ui-kit.mjs update v1.8.0 --add erp/realtime-sync,erp/edit-lock-
 ```tsx
 const lock = useEditLock({ resource: "contacts", id })
 <ObjectPage notice={<EditLockNotice holder={lock.holder} />} … />
-<AccessAction lockReason={lock.reason} busy={lock.isAcquiring} onClick={() => void start()} … />  // чи DeniedAction з lock.reason
+<AccessButton lockReason={lock.reason} busy={lock.isAcquiring} onClick={() => void start()} … />  // чи DeniedAction з lock.reason
 const start = async () => { if (await lock.acquire()) setEditing(true) }
 // форма закрилась: lock.release()
 ```
@@ -1725,6 +1725,38 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
   рахунку — `paidTotal`, статус `paid`, `deniedActions` `has_payments`. Повернення — ті самі запити `/sales-refunds`,
   рахунки з переплатою — `GET /sales-refunds/overpaid-invoices?clientId=`, у картці рахунку — `refundedTotal`. Повний контракт —
   `README.md` модуля.
+
+### Модуль I1 «Проекти й задачі» (ADR-0114)
+
+Задачі команди дошкою (колонки — етапи «Нова», «В роботі», «Готово», «Скасовано») чи таблицею, проекти з карткою й задачами
+проекту, кошик обох. Задача без проекту особиста: її бачить і змінює лише відповідальний, і керівник із правом на всі задачі її не
+бачить. Окремого модуля особистих задач немає: це вкладка «Особисті».
+
+```ts
+// src/modules.ts
+import { createTasksModule } from "@/modules/I1-tasks"
+export const tasksModule = createTasksModule({ basePath: "/work", extension: tasksExtension })
+
+// src/extensions/I1-tasks.ts — стрічка на картках задачі й проекту
+export const tasksExtension: TasksExtension = {
+  tasks: { aside: timelineModule.aside },
+  projects: { aside: timelineModule.aside },
+}
+
+// src/mocks/handlers.ts — моки після кошика застосунку
+const tasks = createTasksMocks({ companyOf, responsibleOf, trash: { bin: trash.bin } })
+```
+
+- Права: `projects` і `tasks` з `read`, `create`, `update`, `delete`, обидва з «Свої» (ADR-0039). Менеджеру, що веде лише свої
+  задачі, — `tasks:read:own`, `tasks:create`, `tasks:update:own`, `tasks:delete:own` і `projects:read`. Учасників проекту немає.
+- Задачі проекту — `tasksModule.paths.projectTasks(id)`: список із фільтром «Проект» і дошкою. Нова задача бере проект із
+  фільтра, лише коли він один; без нього, з кількома чи на вкладці «Особисті» — особиста задача.
+- Строк — календарний день; «Прострочено» рахується днем компанії (ADR-0112). Пріоритету й ручного порядку карток немає: порядок
+  за строком.
+- Бекенду: особиста задача (`projectId: null`) — 404 усім, крім відповідального, на всіх шляхах читання й зміни; `PATCH`, що
+  лишає її без відповідального, — 422 `responsibleId: required`, а задача, що стає особистою, перевіряє відповідального, як
+  при передачі (422 `invalid`); проект задачі — проект компанії запиту, інакше 422
+  `projectId: invalid`; журнал аудиту й вебхук особистої задачі — без назви й змін. Повний контракт — `README.md` модуля.
 
 ### Перелік адрес і довідник API (ADR-0109)
 

@@ -124,6 +124,10 @@ const SHOT_PAGES = {
   // Кошик (крок PF16, ADR-0095): видалення зі «Скасувати», рядки зі строками, бекенд без кошика.
   trash: "/#/trash",
   contactsTrash: "/#/m/B1/contacts/trash",
+  // Модуль I1 (крок I1a, ADR-0114): дошка задач, картка задачі й картка проекту з його задачами.
+  tasks: "/#/m/I1/tasks",
+  tasksTask: "/#/m/I1/tasks/tsk-001",
+  tasksProject: "/#/m/I1/projects/prj-001",
   inbox: "/#/notifications",
 } as const
 /** Екрани входу — для гостя, решта — під бухгалтером. */
@@ -268,6 +272,20 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
     await expect(
       page.getByText(/^(Кошик порожній|The trash is empty)$/),
     ).toBeVisible()
+  // Модуль I1: картки дошки, шапка картки задачі й таблиця задач проекту вже з сервера, а не скелетони.
+  if (pageId === "tasks") {
+    await expect(page.locator("[data-kanban-card]").first()).toBeVisible()
+    await expect(page.locator('[data-slot="kanban"]')).toHaveAttribute(
+      "aria-busy",
+      "false",
+    )
+  }
+  if (pageId === "tasksTask")
+    await expect(
+      page.getByRole("button", { name: /^(Змінити|Edit)$/ }),
+    ).toHaveAttribute("aria-disabled", "false")
+  if (pageId === "tasksProject")
+    await expect(listStatus(page)).toHaveText(/\d (задач|task)/)
   // Закриті періоди: запис, винятки й документ уже з сервера, а не скелетони.
   if (pageId === "periodLock") {
     await expect(

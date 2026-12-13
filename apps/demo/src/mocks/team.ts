@@ -32,6 +32,8 @@ export const ROLES: MockRole[] = [
       "meetings:*",
       "organizations:*",
       "contacts:*",
+      "projects:*",
+      "tasks:*",
       "segments:*",
       "currencies:*",
       "exchange-rates:*",
@@ -122,6 +124,11 @@ export const ROLES: MockRole[] = [
       "contacts:read:own",
       "contacts:create",
       "contacts:update:own",
+      "projects:read",
+      "tasks:read:own",
+      "tasks:create",
+      "tasks:update:own",
+      "tasks:delete:own",
       "import-runs:read:own",
       "segments:read",
       "currencies:read",
@@ -172,6 +179,9 @@ export const ROLES: MockRole[] = [
       "organizations:read",
       "contacts:read",
       "segments:read",
+      // Задачі лише для перегляду: дошка без перенесення; особистих задач колег не видно (ADR-0114).
+      "projects:read",
+      "tasks:read",
       "users:read",
       "roles:read",
       "currencies:read",
@@ -202,6 +212,7 @@ export const ROLES: MockRole[] = [
 const SALES: LocalizedText = { uk: "Продажі", en: "Sales" }
 const ADMIN: LocalizedText = { uk: "Адміністрування", en: "Administration" }
 const DICTIONARIES: LocalizedText = { uk: "Довідники", en: "Dictionaries" }
+const WORK: LocalizedText = { uk: "Проекти й задачі", en: "Projects & tasks" }
 const DICTIONARY_ACTIONS = ["read", "create", "update"]
 
 export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
@@ -335,6 +346,20 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
     label: { uk: "Сегменти", en: "Segments" },
     group: SALES,
     actions: ["read", "create", "update", "delete"],
+  },
+  projects: {
+    label: { uk: "Проекти", en: "Projects" },
+    group: WORK,
+    actions: ["read", "create", "update", "delete"],
+    // «Свої / Усі» (ADR-0038): проекти, де людина відповідальна.
+    own: ["read", "update", "delete"],
+  },
+  tasks: {
+    label: { uk: "Задачі", en: "Tasks" },
+    group: WORK,
+    actions: ["read", "create", "update", "delete"],
+    // «Свої / Усі»: задачі, де людина відповідальна; особисту задачу бачить лише вона (ADR-0114).
+    own: ["read", "update", "delete"],
   },
   users: {
     label: { uk: "Користувачі", en: "Users" },

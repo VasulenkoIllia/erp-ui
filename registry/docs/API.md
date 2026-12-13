@@ -366,6 +366,13 @@
 | `quotes` | `read`, `create`, `update`, `delete`, `submit`, `accept`, `decline`, `order`, `cancel`, `amend` |
 | `orders` | `read`, `create`, `update`, `delete`, `submit`, `complete`, `invoice`, `cancel`, `amend` |
 
+### I1-tasks
+
+| Ресурс | Дії права |
+| --- | --- |
+| `tasks` | `read`, `create`, `update`, `delete` |
+| `projects` | `read`, `create`, `update`, `delete` |
+
 ### K2-invoices
 
 | Ресурс | Дії права |

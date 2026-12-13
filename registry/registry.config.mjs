@@ -795,6 +795,14 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§17"],
   },
+  "lib/mock-resource-audit": {
+    title: "Журнал змін мок-ресурсу",
+    description:
+      "Кожна зміна запису мок-ресурсу — подія журналу аудиту з «було → стало» й подія на шині (вебхуки, реальний час) для createResourceHandlers. Особистий запис (ADR-0114, задача без проекту) — у журналі компанії без назви й змін, на шині — лише id і версія.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
   "hooks/use-palette-actions": {
     title: "usePaletteActions",
     description:
@@ -3540,6 +3548,14 @@ export const CODE_ITEMS = {
     demo: "invoicesModule",
     spec: ["§8.4", "§10", "A2"],
   },
+  "erp/access-button": {
+    title: "Кнопка дії з правом",
+    description:
+      "AccessButton: кнопка, що відкриває форму в діалозі, з правом <ресурс>:<дія> («Створити задачу», «Змінити»); без права чи з позначкою сервера на записі (словами модуля через moduleText) — неактивна з причиною (SPEC §8.4); поки запис редагує інша людина — та сама кнопка неактивна з причиною, тож фокус не губиться; поки права невідомі — нічого (ADR-0014, ADR-0037, ADR-0051).",
+    status: "beta",
+    demo: "tasksModule",
+    spec: ["§8.4", "§10", "A2"],
+  },
   "erp/document-delete-action": {
     title: "«Видалити чернетку»",
     description:
@@ -4395,6 +4411,20 @@ export const MODULE_ITEMS = {
       "1) createUsersModule({ basePath, extension, homePath }) з @/modules/A2-users: routes — у роутер, nav — у навігацію (пункт з access — лише тому, хто має це право).",
       "2) Моки: createUsersMocks({ extension }) з @/modules/A2-users/mocks — handlers у setupWorker після createPlatformHandlers; колеги для демо — createUsersFixtures({ company, roles }) з @/modules/A2-users/fixtures у users і accountSeeds createPlatformHandlers.",
       "3) Права ролей: users (read, create, update, impersonate), roles (read, update). Докладно — src/modules/A2-users/README.md.",
+    ].join("\n"),
+  },
+  "modules/I1-tasks": {
+    title: "Проекти й задачі (I1)",
+    description:
+      "Модуль: проекти й задачі. Список задач на List Report з поданнями «Дошка» (етапи колонками, перенесення, швидке створення, «Скасовано» згорнута) і «Таблиця», вкладки «Відкриті», «Мої», «Особисті», «Усі», фільтри «Проект» і «Відповідальний»; картки задачі й проекту на Object Page зі стрічкою зі слота aside; задачі проекту в його картці; форми в діалозі з полями розширення й конфліктом 409; кошик задач і проектів. Особиста задача — без проекту: її бачить і змінює лише відповідальний, і сервер нікому іншому її не віддає; прострочення — за днем компанії. Контракт, моки зі сценаріями, фікстури uk/en, рядки uk, en, ru, de; фабрика createTasksModule, тип розширення TasksExtension (ADR-0020, ADR-0039, ADR-0095, ADR-0114).",
+    status: "beta",
+    demo: "tasksModule",
+    spec: ["§7", "§14", "§17", "I1", "N6", "UI07"],
+    docs: [
+      "Модуль I1 встановлено в src/modules/I1-tasks. Файли модуля не правте: зміни під клієнта — у src/extensions/I1-tasks.ts (тип TasksExtension).",
+      "1) createTasksModule({ basePath, extension }) з @/modules/I1-tasks: routes — у роутер, nav — у навігацію.",
+      "2) Моки: createTasksMocks({ extension, trash }) з @/modules/I1-tasks/mocks — handlers у setupWorker; trash: { bin } — кошик застосунку (createTrashMocks з @/lib/mock-trash).",
+      "3) Права ролей: tasks, projects (read, create, update, delete; :own — лише свої). Особисту задачу (без проекту) сервер віддає лише відповідальному. Докладно — src/modules/I1-tasks/README.md.",
     ].join("\n"),
   },
   "modules/B1-contacts": {

@@ -93,6 +93,11 @@ export interface MockRecordRules<T> {
   readonly responsibleField?: string
   /** Свої заборони проекту: `createResourceHandlers` дає їм запис, як у картці. */
   readonly deniedActions?: MockDeniedRule<T>
+  /**
+   * Особистий запис (ADR-0114: задача без проекту): бачить і змінює лише відповідальний, хоч би яка
+   * роль; потрібне `responsibleField`.
+   */
+  readonly personal?: (record: T) => boolean
 }
 
 /** Хто питає про записи ресурсу: його права в компанії запиту й правила ресурсу. */
@@ -115,6 +120,12 @@ const isOwnRecord = <T extends MockScopedRecord>(
   access.responsibleField !== undefined &&
   (record as Record<string, unknown>)[access.responsibleField] ===
     access.actor.id
+
+/** Особистий запис іншої людини (ADR-0114): його не видно й з правом на всі записи. */
+const isForeignPersonal = <T extends MockScopedRecord>(
+  access: MockRecordAccess<T>,
+  record: T,
+) => access.personal?.(record) === true && !isOwnRecord(access, record)
 
 /**
  * Чи дає роль дію над записами ресурсу: усі записи чи свої, коли ресурс знає відповідального; без
@@ -140,6 +151,7 @@ export function mockSeesRecord<T extends MockScopedRecord>(
   record: T,
 ) {
   const scope = scopeOf(access, "read")
+  if (isForeignPersonal(access, record)) return false
   return scope === "all" || (scope === "own" && isOwnRecord(access, record))
 }
 
@@ -151,6 +163,8 @@ function kitDenial<T extends MockScopedRecord>(
 ) {
   if (isMockSharedLocked(access.actor, record.companyId))
     return RECORD_DENIAL_REASONS.shared
+  // Чужий особистий запис прихований (404); код потрібен тим, хто бачить запис іншим шляхом (кошик).
+  if (isForeignPersonal(access, record)) return RECORD_DENIAL_REASONS.own
   return scopeOf(access, action) === "own" && !isOwnRecord(access, record)
     ? RECORD_DENIAL_REASONS.own
     : undefined

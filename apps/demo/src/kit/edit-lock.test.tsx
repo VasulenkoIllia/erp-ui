@@ -19,7 +19,7 @@ import {
   type EditLockState,
 } from "@/registry/lib/edit-lock"
 import { connectRealtime, getRealtimeStatus } from "@/registry/lib/realtime"
-import { AccessAction } from "@/registry/modules/B1-contacts/components/access-action"
+import { AccessButton } from "@/registry/erp/access-button"
 
 const ME = { id: "u-me", name: "Я" } as Me
 const OTHER = { id: "u-other", name: "Марта Шевчук" }
@@ -387,14 +387,14 @@ describe("useEditLock: канал відкрито", () => {
   })
 })
 
-describe("AccessAction: блокування", () => {
+describe("AccessButton: блокування", () => {
   function action(lockReason?: string) {
     const authProvider = {
       getMe: vi.fn(() => Promise.resolve(ME)),
     } as unknown as ErpAuthProvider
     return (
       <CoreAdminContext authProvider={authProvider}>
-        <AccessAction
+        <AccessButton
           resource="contacts"
           action="update"
           icon="edit"

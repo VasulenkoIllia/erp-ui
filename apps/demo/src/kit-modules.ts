@@ -19,6 +19,7 @@ import { importExportModule } from "@/import-export-module"
 import { timelineModule } from "@/timeline-module"
 import { invoicesModule } from "@/invoices-module"
 import { paymentsModule } from "@/payments-module"
+import { tasksModule } from "@/tasks-module"
 
 /**
  * Модулі кіта в демо (ADR-0025): так проект ставить модуль — фабрика з адресою й розширенням
@@ -37,9 +38,10 @@ export const KIT_MODULES = {
   timelineModule,
   invoicesModule,
   paymentsModule,
+  tasksModule,
 } as const satisfies Record<KitModuleKey, ErpModule>
 
-/** Модуль кіта на місці заглушки розділу (`/m/B1`, `/m/B3`, `/m/K2`, `/m/K4`, `/m/A2`, `/m/A1`, `/m/A5`, `/m/N5`, `/m/A6`, `/m/A4`, `/m/N1`); інший розділ — заглушка. */
+/** Модуль кіта на місці заглушки розділу (`/m/B1`, `/m/B3`, `/m/K2`, `/m/K4`, `/m/A2`, `/m/A1`, `/m/A5`, `/m/N5`, `/m/A6`, `/m/A4`, `/m/N1`, `/m/I1`); інший розділ — заглушка. */
 export function kitModuleOf(id: ModuleId): ErpModule | undefined {
   return Object.values(KIT_MODULES).find((module) => module.id === id)
 }

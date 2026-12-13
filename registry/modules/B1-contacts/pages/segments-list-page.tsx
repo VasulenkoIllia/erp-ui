@@ -2,6 +2,7 @@ import { useAuthenticated, useCanAccess } from "@/lib/ra-core"
 import { useCallback, useMemo, useState, type MouseEvent } from "react"
 import { useSearchParams } from "react-router"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { PageHeader } from "@/components/erp/page-header"
 import { PageSkeleton, PageState } from "@/components/erp/page-state"
 import { DeniedAction } from "@/components/erp/permission-gate"
@@ -17,7 +18,7 @@ import type { DataTableColumn } from "@/lib/data-table-core"
 import { ACTION_ICONS, SHELL_ICONS } from "@/lib/icons"
 import type { ListDefaults } from "@/lib/list-state"
 
-import { AccessAction, useOpener } from "../components/access-action"
+import { useOpener } from "../components/access-action"
 import { SegmentFormDialog, usePreloadForm } from "../components/form-dialogs"
 import { SEGMENTS, type Segment } from "../contract"
 import { useContactsT } from "../use-contacts-t"
@@ -50,7 +51,7 @@ export function SegmentsListPage() {
     {
       id: "create",
       node: (
-        <AccessAction
+        <AccessButton
           resource={SEGMENTS}
           action="create"
           icon="create"
