@@ -39,9 +39,12 @@ test.describe("I1: дошка задач", () => {
   test("вкладка «Відкриті» — лише колонки відкритих етапів", async ({
     page,
   }) => {
-    await expect(page.locator("[data-kanban-cards]")).toHaveCount(2)
+    await expect(page.locator("[data-kanban-column]")).toHaveCount(2)
     await page.getByRole("tab", { name: /^Усі/ }).click()
-    await expect(page.locator("[data-kanban-cards]")).toHaveCount(4)
+    await expect(page.locator("[data-kanban-column]")).toHaveCount(4)
+    // «Скасовано» — згорнута колонка: кнопка, а не список карток.
+    await expect(page.locator("[data-kanban-cards]")).toHaveCount(3)
+    await expect(page.locator('[data-kanban-toggle="cancelled"]')).toBeVisible()
   })
 
   test("«Перемістити в…»: задача в колонці «В роботі», оголошення", async ({
@@ -134,8 +137,8 @@ test.describe("I1: проекти й кошик", () => {
     page,
   }) => {
     await openWith(page, {}, `${PROJECTS}/prj-001`)
-    const name = (await heading(page).textContent()) ?? ""
-    const table = page.getByRole("grid", { name: `Задачі проекту ${name}` })
+    // Назва проекту — із запису: заголовок до завантаження показує загальне «Проект».
+    const table = page.getByRole("grid", { name: /^Задачі проекту / })
     await expect(
       table.getByRole("row").filter({ has: page.getByRole("gridcell") }),
     ).not.toHaveCount(0)
@@ -178,7 +181,9 @@ test.describe("I1: телефон і теми", () => {
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await openWith(page, { theme }, `${TASKS}/tsk-001`)
-      await expect(page.getByRole("button", { name: "Змінити" })).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: "Змінити", exact: true }),
+      ).toBeVisible()
       await expectNoA11yViolations(page)
       await page.goto(PROJECTS)
       await expect(heading(page)).toHaveText("Проекти")
