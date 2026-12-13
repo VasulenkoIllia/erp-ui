@@ -16,7 +16,8 @@
     },
     "layouts": {
       "board": "Доска",
-      "table": "Таблица"
+      "table": "Таблица",
+      "calendar": "Календарь"
     },
     "columns": {
       "title": "Задача",
@@ -66,20 +67,34 @@
         "projectId": "Проект",
         "status": "Этап",
         "dueDate": "Срок",
-        "description": "Описание"
+        "description": "Описание",
+        "milestone": "Веха",
+        "recurrence": "Повтор"
       },
       "projectHint": "Без проекта задача личная: её будет видеть только ответственный.",
       "created": "Задача создана: {{name}}",
-      "saved": "Изменения сохранены: {{name}}"
+      "saved": "Изменения сохранены: {{name}}",
+      "milestoneHint": "Ключевая дата проекта: отметка «Веха» на доске, в календаре и на карточке проекта.",
+      "recurrenceHint": "Следующая задача появится сама, когда эту закроют: «Готово» или «Отменено».",
+      "recurrenceNeedsDue": "Для повтора укажите срок"
     },
     "fields": {
       "projectId": "Проект",
-      "dueDate": "Срок"
+      "dueDate": "Срок",
+      "recurrence": "Повтор",
+      "nextTaskId": "Следующая задача"
     },
     "sections": {
       "description": "Описание"
     },
-    "noDescription": "Описания нет."
+    "noDescription": "Описания нет.",
+    "milestone": "Веха",
+    "milestoneTitle": "Веха: {{title}}",
+    "recurring": "Повтор",
+    "recurrenceNone": "Не повторяется",
+    "nextCreated": "Следующая задача на {{date}}",
+    "nextCreatedUndated": "Создана следующая задача",
+    "nextCreatedMany": "Создано следующих задач: {{total}}"
   },
   "due": {
     "none": "Без срока",
@@ -149,13 +164,18 @@
     },
     "sections": {
       "tasks": "Задачи",
-      "description": "Описание"
+      "description": "Описание",
+      "milestones": "Вехи"
     },
     "tasks": {
       "tableLabel": "Задачи проекта {{name}}",
       "all": "Все задачи проекта",
       "create": "Создать задачу",
       "empty": "В проекте пока нет задач."
+    },
+    "milestones": {
+      "tableLabel": "Вехи проекта {{name}}",
+      "empty": "У проекта ещё нет вех. Отметьте задачу вехой в её форме."
     }
   },
   "responsible": {

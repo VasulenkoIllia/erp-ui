@@ -272,7 +272,7 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
     await expect(
       page.getByText(/^(Кошик порожній|The trash is empty)$/),
     ).toBeVisible()
-  // Модуль I1: картки дошки, шапка картки задачі й таблиця задач проекту вже з сервера, а не скелетони.
+  // Модуль I1: картки дошки, шапка картки задачі й таблиці картки проекту вже з сервера, а не скелетони.
   if (pageId === "tasks") {
     await expect(page.locator("[data-kanban-card]").first()).toBeVisible()
     await expect(page.locator('[data-slot="kanban"]')).toHaveAttribute(
@@ -284,8 +284,14 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
     await expect(
       page.getByRole("button", { name: /^(Змінити|Edit)$/ }),
     ).toHaveAttribute("aria-disabled", "false")
+  // Картка проекту: дві таблиці (віхи й задачі) — знімок, коли обидві вже з сервера.
   if (pageId === "tasksProject")
-    await expect(listStatus(page)).toHaveText(/\d (задач|task)/)
+    for (const section of [/^(Віхи|Milestones)$/, /^(Задачі|Tasks)$/])
+      await expect(
+        page
+          .getByRole("region", { name: section })
+          .locator('[data-slot="data-table-status"]'),
+      ).toHaveText(/\d (задач|task)/)
   // Закриті періоди: запис, винятки й документ уже з сервера, а не скелетони.
   if (pageId === "periodLock") {
     await expect(

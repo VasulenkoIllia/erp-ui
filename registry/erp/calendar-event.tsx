@@ -103,7 +103,8 @@ export function CalendarEventContent({
     return (
       <>
         {time} {/* Ім'я під назвою: на телефоні назва бере всю ширину рядка. */}
-        <span className="flex min-w-0 grow flex-col">
+        {/* На вузькому рядок — стовпець з `items-start`: без `max-w-full` довга назва ширша за рядок. */}
+        <span className="flex max-w-full min-w-0 grow flex-col">
           {title}
           <span className="flex min-w-0 items-center gap-1">
             {fullName}

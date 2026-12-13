@@ -1,3 +1,4 @@
+import { FlagIcon, RepeatIcon } from "lucide-react"
 import { useMemo } from "react"
 
 import { usePinColumn } from "@/components/erp/pin-toggle"
@@ -8,7 +9,7 @@ import { useCompanyToday } from "@/hooks/use-company-today"
 import type { DataTableColumn } from "@/lib/data-table-core"
 import type { ResolvedStatuses } from "@/lib/statuses"
 
-import { isPersonalTask, TASKS, type Task } from "../contract"
+import { isPersonalTask, isRecurringTask, TASKS, type Task } from "../contract"
 import type { TaskColumnId } from "../extension"
 import { useTasksModule } from "../module-context"
 import { useTasksT } from "../use-tasks-t"
@@ -19,7 +20,10 @@ type TaskColumn = DataTableColumn<Task> & { id: TaskColumnId }
 
 export const taskTitle = (task: Task) => task.title
 
-/** Назва задачі-посилання на картку й позначка «Особиста» для задачі без проекту. */
+/**
+ * Назва задачі-посилання на картку й позначки словом: «Особиста» (без проекту), «Віха» й «Повтор»
+ * (ADR-0115). Значок лише поруч зі словом: колір і форма не єдина ознака.
+ */
 export function TaskTitle({
   task,
   fromList,
@@ -40,6 +44,18 @@ export function TaskTitle({
       </RecordLink>
       {isPersonalTask(task) ? (
         <Badge variant="outline">{t("task.personal")}</Badge>
+      ) : null}
+      {task.milestone ? (
+        <Badge variant="outline">
+          <FlagIcon aria-hidden />
+          {t("task.milestone")}
+        </Badge>
+      ) : null}
+      {isRecurringTask(task) ? (
+        <Badge variant="outline">
+          <RepeatIcon aria-hidden />
+          {t("task.recurring")}
+        </Badge>
       ) : null}
     </span>
   )

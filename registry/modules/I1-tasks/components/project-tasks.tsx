@@ -9,7 +9,13 @@ import { buttonVariants } from "@/components/ui/button"
 import { useCompanyId } from "@/hooks/use-company"
 import { companyScope } from "@/lib/company-scope"
 
-import { PROJECT_ID, TASKS, type Project, type Task } from "../contract"
+import {
+  MILESTONE,
+  PROJECT_ID,
+  TASKS,
+  type Project,
+  type Task,
+} from "../contract"
 import { useTasksModule } from "../module-context"
 import { useTasksT } from "../use-tasks-t"
 import { useTaskStatuses } from "./statuses"
@@ -23,9 +29,15 @@ const BY_DUE_DATE = { field: "dueDate", order: "ASC" } as const
 /**
  * Задачі проекту (`GET /tasks?projectId=<id>`) у картці проекту сторінками по 10: ті самі колонки, що
  * в списку задач (без закріплення). Секція монтується з карткою; «Усі задачі проекту» веде до списку з
- * фільтром, де є дошка.
+ * фільтром, де є дошка. `milestones` — лише віхи проекту (`&milestone=true`, ADR-0115) для секції «Віхи».
  */
-export function ProjectTasks({ project }: { project: Project }) {
+export function ProjectTasks({
+  project,
+  milestones = false,
+}: {
+  project: Project
+  milestones?: boolean
+}) {
   const t = useTasksT()
   const companyId = useCompanyId()
   const statuses = useTaskStatuses()
@@ -44,7 +56,10 @@ export function ProjectTasks({ project }: { project: Project }) {
     {
       pagination: { page, perPage: PROJECT_TASKS_PAGE },
       sort: BY_DUE_DATE,
-      filter: { [PROJECT_ID]: project.id },
+      filter: {
+        [PROJECT_ID]: project.id,
+        ...(milestones ? { [MILESTONE]: true } : {}),
+      },
       meta: companyScope(companyId),
     },
     { placeholderData: keepPreviousData },
@@ -54,7 +69,12 @@ export function ProjectTasks({ project }: { project: Project }) {
   }
   return (
     <DataTable
-      label={t("project.tasks.tableLabel", { name: project.name })}
+      label={t(
+        milestones
+          ? "project.milestones.tableLabel"
+          : "project.tasks.tableLabel",
+        { name: project.name },
+      )}
       columns={columns}
       getRowId={(task) => task.id}
       rows={query.data}
@@ -70,7 +90,14 @@ export function ProjectTasks({ project }: { project: Project }) {
       onRetry={reload}
       onRefresh={reload}
       countLabel={(count, value) => t("tasks.count", { count, value })}
-      empty={<PageState kind="empty" title={t("project.tasks.empty")} />}
+      empty={
+        <PageState
+          kind="empty"
+          title={t(
+            milestones ? "project.milestones.empty" : "project.tasks.empty",
+          )}
+        />
+      }
     />
   )
 }

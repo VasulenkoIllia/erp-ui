@@ -2,8 +2,15 @@
  * Демо-дані модуля I1 українською й англійською (SPEC §17) — вони ж шаблон даних для першого запуску
  * (PF12). Строки — відносно «сьогодні» засіву: є прострочені, на сьогодні, наступні й без строку.
  * Назви — дані, а не рядки інтерфейсу: мова даних (`locale`) окремо від мови інтерфейсу (SPEC §11).
+ * Віхи й повтори (ADR-0115): три віхи в проектах, щотижнева задача проекту й щомісячна особиста задача.
  */
 import { addDays, todayIn, type CalendarDate } from "@/lib/dates"
+import {
+  formatRecurrenceRule,
+  recurrenceWeekday,
+  type Recurrence,
+  type RecurrenceRule,
+} from "@/lib/recurrence"
 
 import {
   PROJECT_STATUSES,
@@ -138,6 +145,70 @@ const dueOf = (today: CalendarDate, index: number) => {
 const pick = <T>(items: readonly T[], index: number): T =>
   items[index % items.length]
 
+/** Пояс правил повтору засіву: строк задачі — день без часу, тож пояс розкладу не зсуває. */
+const FIXTURE_TIME_ZONE = "Europe/Kyiv"
+
+/** Віхи проектів (ADR-0115): задача № i з назвою ключової дати. */
+const MILESTONE_TITLES: Readonly<
+  Record<number, Readonly<Record<FixtureLocale, string>>>
+> = {
+  5: { uk: "Запуск сайту", en: "Website launch" },
+  9: { uk: "Реліз застосунку в магазинах", en: "App store release" },
+  19: { uk: "Презентація нового бренду", en: "New brand presentation" },
+}
+
+/** Задача проекту № i, що повторюється щотижня з дня строку; серія почалась два тижні тому. */
+const WEEKLY_TASK = 2
+const WEEKLY_TITLE: Readonly<Record<FixtureLocale, string>> = {
+  uk: "Щотижневий звіт замовнику",
+  en: "Weekly client report",
+}
+/** Особиста задача № i, що повторюється щомісяця в число строку. */
+const MONTHLY_PERSONAL_TASK = 4
+
+const recurrenceOf = (
+  rule: RecurrenceRule,
+  start: CalendarDate,
+): Recurrence => {
+  const context = { start, timeZone: FIXTURE_TIME_ZONE }
+  return { ...context, rule: formatRecurrenceRule(rule, context) }
+}
+
+/** Щотижня в день тижня строку, перший строк — два тижні тому. */
+const weeklyFrom = (dueDate: CalendarDate) =>
+  recurrenceOf(
+    {
+      frequency: "weekly",
+      interval: 1,
+      weekdays: [recurrenceWeekday(dueDate)],
+    },
+    addDays(dueDate, -14),
+  )
+
+/** Щомісяця в число строку, перший строк — сам строк. */
+const monthlyFrom = (dueDate: CalendarDate) =>
+  recurrenceOf(
+    {
+      frequency: "monthly",
+      interval: 1,
+      monthDay: Number(dueDate.slice(8, 10)),
+    },
+    dueDate,
+  )
+
+/** Віха чи повтор задачі проекту № i: назва й поля замість звичайних. */
+function projectTaskExtras(
+  index: number,
+  locale: FixtureLocale,
+  dueDate: CalendarDate | null,
+): Partial<Task> {
+  const milestone = MILESTONE_TITLES[index]
+  if (milestone) return { title: milestone[locale], milestone: true }
+  if (index === WEEKLY_TASK && dueDate)
+    return { title: WEEKLY_TITLE[locale], recurrence: weeklyFrom(dueDate) }
+  return {}
+}
+
 export function createTasksFixtures({
   locale = "uk",
   companyOf = () => null,
@@ -162,6 +233,7 @@ export function createTasksFixtures({
     const count = pick(TASKS_PER_PROJECT, projectIndex)
     for (let step = 0; step < count; step += 1) {
       const index = tasks.length
+      const dueDate = dueOf(today, index)
       tasks.push({
         id: `tsk-${String(index + 1).padStart(3, "0")}`,
         version: 1,
@@ -171,7 +243,11 @@ export function createTasksFixtures({
         status: TASK_STATUSES[pick(STATUS_ORDER, index)],
         projectId: project.id,
         responsibleId: responsibleOf(index, project.companyId ?? null, TASKS),
-        dueDate: dueOf(today, index),
+        dueDate,
+        milestone: false,
+        recurrence: null,
+        nextTaskId: null,
+        ...projectTaskExtras(index, locale, dueDate),
       })
     }
   })
@@ -180,6 +256,7 @@ export function createTasksFixtures({
     const owner = responsibleOf(tasks.length, companyId, TASKS)
     if (owner === null) return
     const index = tasks.length
+    const dueDate = dueOf(today, personalIndex + 3)
     tasks.push({
       id: `tsk-${String(index + 1).padStart(3, "0")}`,
       version: 1,
@@ -189,7 +266,13 @@ export function createTasksFixtures({
       status: TASK_STATUSES[pick(STATUS_ORDER, personalIndex)],
       projectId: null,
       responsibleId: owner,
-      dueDate: dueOf(today, personalIndex + 3),
+      dueDate,
+      milestone: false,
+      recurrence:
+        personalIndex === MONTHLY_PERSONAL_TASK && dueDate
+          ? monthlyFrom(dueDate)
+          : null,
+      nextTaskId: null,
     })
   })
   return { projects, tasks }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type RefObject } from "react"
+import { useCallback, useMemo, useRef, type RefObject } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -31,17 +31,16 @@ import {
   useCommonItems,
   useCommonSchemas,
   useRecordFormFields,
-  type CommonFormValues,
 } from "./form-parts"
+import { useAnnounceNextTask } from "./next-task"
 import { useTaskStatuses } from "./statuses"
+import { useTaskRecurrence, type TaskFormValues } from "./task-recurrence"
 
 /**
  * Форма задачі в діалозі (ADR-0026): створення зі списку чи картки проекту, зміна з картки задачі.
  * Поля модуля — назва, проект (вибір із пошуком на сервері; порожньо — особиста задача, ADR-0114),
- * етап, строк, опис, відповідальний; поля розширення — з `form` розширення проекту.
+ * етап, строк, повтор, віха (ADR-0115), опис, відповідальний; поля розширення — з `form` розширення проекту.
  */
-
-type TaskFormValues = CommonFormValues & { title: string }
 
 /** Поля модуля, що йдуть у запит як є; проект і відповідальний — поля-записи (`ext.payload`). */
 const MODULE_FIELDS = [
@@ -54,21 +53,47 @@ const MODULE_FIELDS = [
 /** Назва обов'язкова в контракті: розширення її не ховає. */
 const LOCKED_FIELDS: readonly TaskFormFieldId[] = ["title"]
 
-function useTaskFormValues(ext: ExtensionFormApi<TaskFormFieldId>) {
+function useTaskSchema(
+  shape: ExtensionFormApi<TaskFormFieldId>["shape"],
+  recurrence: ReturnType<typeof useTaskRecurrence>,
+) {
+  const common = useCommonSchemas()
+  return useMemo(
+    () =>
+      z
+        .object({
+          title: common.title,
+          status: common.status,
+          dueDate: common.dueDate,
+          recurrence: recurrence.schema,
+          description: common.description,
+          ...shape,
+        })
+        .superRefine(recurrence.refine),
+    [common, shape, recurrence.schema, recurrence.refine],
+  )
+}
+
+function useTaskFormValues(
+  ext: ExtensionFormApi<TaskFormFieldId>,
+  toDraft: ReturnType<typeof useTaskRecurrence>["toDraft"],
+) {
   const toValues = useCallback(
     (task: Task): TaskFormValues => ({
       title: task.title,
       status: task.status,
       dueDate: task.dueDate ?? "",
+      recurrence: toDraft(task),
       description: task.description,
       ...ext.values(task),
     }),
-    [ext],
+    [ext, toDraft],
   )
   const emptyValues = (projectId: string | null): TaskFormValues => ({
     title: "",
     status: DEFAULT_TASK_STATUS,
     dueDate: "",
+    recurrence: toDraft(undefined),
     description: "",
     ...ext.values(),
     [PROJECT_ID]: projectId,
@@ -105,35 +130,30 @@ export function TaskFormDialog({
     isNew: !task,
     isPersonal: task ? isPersonalTask(task) : false,
     projectAfter: "title",
+    milestoneAfter: "recurrence",
     responsibleAfter: "description",
   })
   const ext = useExtensionForm(recordFields.fields, recordFields.changes)
-  const common = useCommonSchemas()
-  const schema = useMemo(
-    () =>
-      z.object({
-        title: common.title,
-        status: common.status,
-        dueDate: common.dueDate,
-        description: common.description,
-        ...ext.shape,
-      }),
-    [common, ext.shape],
-  )
+  const recurrence = useTaskRecurrence(task)
+  const schema = useTaskSchema(ext.shape, recurrence)
+  const announceNext = useAnnounceNextTask()
+  // Задача до збереження — знімок: картка під формою може отримати збережену раніше за `onSaved`.
+  const before = useRef(task)
   // Конфлікт: `current` розбирає схема з полями розширення — їх видно в порівнянні.
   const recordSchema = useMemo(
     () => taskSchemaFor(extension.tasks),
     [extension.tasks],
   )
-  const { toValues, emptyValues } = useTaskFormValues(ext)
+  const { toValues, emptyValues } = useTaskFormValues(ext, recurrence.toDraft)
   const state = useRecordForm<TaskFormValues, Task>({
     resource: TASKS,
     record: task,
     schema,
     defaultValues: task ? toValues(task) : emptyValues(projectId),
     recordSchema,
-    toPayload: (values, keys) => ({
+    toPayload: (values, keys, target) => ({
       ...changedFields(values, MODULE_FIELDS, keys),
+      ...recurrence.payload(values, keys, target),
       ...ext.payload(values, keys),
     }),
     toValues,
@@ -143,6 +163,8 @@ export function TaskFormDialog({
           name: saved.title,
         }),
       )
+      announceNext(before.current, saved)
+      before.current = saved
       onSaved(saved)
     },
     onUnchanged: onClose,
@@ -160,6 +182,10 @@ export function TaskFormDialog({
     { ...fieldItems.title, id: "title" },
     { ...fieldItems.status, id: "status" },
     { ...fieldItems.dueDate, id: "dueDate" },
+    {
+      ...recurrence.item(state.form, t("task.form.fields.recurrence")),
+      id: "recurrence",
+    },
     { ...fieldItems.description, id: "description" },
   ]
   const items = applyKeyedChanges(moduleItems, ext.items(state.form.control), {

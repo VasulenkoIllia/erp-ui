@@ -11,7 +11,9 @@ import {
  * Крок I1a (ADR-0114): модуль I1 «Проекти й задачі» на моках демо. Дошка задач з перенесенням і швидким
  * створенням, особиста задача (без проекту) — лише відповідальному, і керівникові з правом на всі задачі
  * її не видно; картка проекту з його задачами; видалення в кошик; телефон, темна тема, axe.
- * Засів — `src/mocks/tasks.ts`: особиста задача Олени — `tsk-031`, Марти — `tsk-030`.
+ * Крок I1b (ADR-0115): календар задач, наступна задача повтору від сервера, віхи на картці проекту.
+ * Засів — `src/mocks/tasks.ts`: особиста задача Олени — `tsk-031`, Марти — `tsk-030`; щотижнева задача —
+ * `tsk-003`, віха «Запуск сайту» — `tsk-006`.
  */
 const TASKS = "/#/m/I1/tasks"
 const PROJECTS = "/#/m/I1/projects"
@@ -28,6 +30,15 @@ const announcer = (page: Page) => page.locator("#erp-ui-announcer")
 const toast = (page: Page, text: string | RegExp) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text }).last()
 const heading = (page: Page) => page.getByRole("heading", { level: 1 })
+
+/** Середа 02.12.2026 у Києві: строки засіву — від цього дня, щотижнева задача — щосереди. */
+const NOW = new Date("2026-12-02T08:00:00Z")
+const WEEKLY = `${TASKS}/tsk-003`
+const MILESTONE_ID = "tsk-006"
+const calendarDay = (page: Page, date: string) =>
+  page.locator(`[data-slot="calendar"] [data-date="${date}"]`)
+const calendarEvent = (page: Page, id: string) =>
+  page.locator(`[data-calendar-event="${id}"]`)
 
 test.describe("I1: дошка задач", () => {
   test.beforeEach(async ({ page }) => {
@@ -196,4 +207,113 @@ test.describe("I1: телефон і теми", () => {
       await expectNoA11yViolations(page)
     })
   }
+})
+
+test.describe("I1: календар, повтор і віхи", () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(NOW)
+  })
+
+  test("календар: задача на дні строку, віха словом, «Перенести…» змінює строк", async ({
+    page,
+  }) => {
+    await openWith(page, {}, `${TASKS}?layout=calendar`)
+    const milestone = calendarDay(page, "2026-12-09").locator(
+      `[data-calendar-event="${MILESTONE_ID}"]`,
+    )
+    await expect(milestone).toContainText("Віха: Запуск сайту")
+    await expectNoA11yViolations(page)
+    await milestone.focus()
+    await page.keyboard.press("Enter")
+    // У задачі є картка: меню починається з «Відкрити», «Перенести…» — наступний пункт.
+    const menu = page.getByRole("menu")
+    await expect(
+      menu.getByRole("menuitem", { name: "Відкрити", exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    const move = menu.getByRole("menuitem", { name: "Перенести…" })
+    await expect(move).toBeFocused()
+    await move.press("Enter")
+    const dialog = page.getByRole("dialog", { name: "Перенести подію" })
+    const input = dialog.getByRole("textbox", { name: "Дата" })
+    await expect(input).toBeFocused()
+    await input.fill("")
+    await input.pressSequentially("11122026")
+    await input.press("Enter")
+    await expect(dialog).toBeHidden()
+    await expect(
+      calendarDay(page, "2026-12-11").locator(
+        `[data-calendar-event="${MILESTONE_ID}"]`,
+      ),
+    ).toBeVisible()
+    await expect(calendarEvent(page, MILESTONE_ID)).toBeFocused()
+    await expect(announcer(page)).toContainText(
+      "«Віха: Запуск сайту» перенесено на",
+    )
+  })
+
+  test("повтор: «Готово» — наступна задача на дату розкладу, посилання з картки", async ({
+    page,
+  }) => {
+    await openWith(page, {}, WEEKLY)
+    const main = page.getByRole("main")
+    await expect(heading(page)).toHaveText("Щотижневий звіт замовнику")
+    await expect(main.getByText("Щотижня в середу")).toBeVisible()
+    await page.getByRole("button", { name: "Змінити", exact: true }).click()
+    const form = page.getByRole("dialog", { name: "Змінити задачу" })
+    await form.getByRole("combobox", { name: "Етап", exact: true }).click()
+    await page.getByRole("option", { name: "Готово", exact: true }).click()
+    await form.getByRole("button", { name: "Зберегти", exact: true }).click()
+    await expect(form).toBeHidden()
+    await expect(toast(page, "Наступна задача на 09.12.2026")).toBeVisible()
+    await main.getByRole("link", { name: "Щотижневий звіт замовнику" }).click()
+    await expect(page).not.toHaveURL(/tsk-003/)
+    await expect(main.getByText("09.12.2026")).toBeVisible()
+    await expect(main.getByText("Щотижня в середу")).toBeVisible()
+    await expect(main.getByText("Наступна задача")).toHaveCount(0)
+  })
+
+  test("форма: повтор без строку — помилка біля строку", async ({ page }) => {
+    await openWith(page, {}, TASKS)
+    await page.getByRole("button", { name: "Створити задачу" }).click()
+    const form = page.getByRole("dialog", { name: "Нова задача" })
+    await form.getByRole("textbox", { name: "Назва", exact: true }).fill("Звіт")
+    await form
+      .getByRole("combobox", { name: "Повторювати", exact: true })
+      .click()
+    await page.getByRole("option", { name: "Щотижня", exact: true }).click()
+    await form.getByRole("button", { name: "Створити", exact: true }).click()
+    // Помилка біля строку; той самий текст і в зведенні помилок («Строк: …»).
+    await expect(
+      form.getByText("Для повтору вкажіть строк", { exact: true }),
+    ).toBeVisible()
+    await expect(form).toBeVisible()
+  })
+
+  test("телефон: календар задач — список тижня, довга назва без прокрутки вбік", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openWith(page, {}, `${TASKS}?layout=calendar`)
+    await expect(
+      page
+        .getByRole("group", { name: "Вигляд календаря" })
+        .getByRole("button", {
+          name: "Список",
+        }),
+    ).toHaveAttribute("aria-pressed", "true")
+    // Список поточного тижня: щотижнева задача — на сьогодні.
+    await expect(calendarEvent(page, "tsk-003")).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test("картка проекту: віхи проекту окремою секцією", async ({ page }) => {
+    await openWith(page, {}, `${PROJECTS}/prj-001`)
+    const milestones = page.getByRole("grid", { name: /^Віхи проекту / })
+    await expect(milestones).toContainText("Запуск сайту")
+    await expect(
+      milestones.getByRole("row").filter({ has: page.getByRole("gridcell") }),
+    ).toHaveCount(1)
+  })
 })

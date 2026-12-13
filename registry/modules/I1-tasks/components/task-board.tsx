@@ -1,3 +1,4 @@
+import { useDataProvider } from "@/lib/ra-core"
 import { useCallback, useMemo } from "react"
 
 import { Board, type BoardColumn } from "@/components/templates/board"
@@ -11,10 +12,12 @@ import {
   NO_PROJECT,
   PROJECT_ID,
   PROJECTS,
+  TASKS,
   type Task,
 } from "../contract"
 import { useTasksT } from "../use-tasks-t"
 import { DueDate } from "./due-date"
+import { useAnnounceNextTask } from "./next-task"
 import { useTaskStatuses } from "./statuses"
 import { TaskTitle } from "./task-columns"
 
@@ -36,7 +39,8 @@ export function projectOfFilter(filter: ListFilter): string | null {
 /**
  * Подання «Дошка» списку задач (UI07, ADR-0100, ADR-0103): колонки — етапи задачі з етапами
  * розширення, «Скасовано» згорнута; перенесення — зміна етапу з версією (409 — картку змінив інший),
- * швидке створення в колонці — назва, етап колонки й проект із фільтра списку.
+ * швидке створення в колонці — назва, етап колонки й проект із фільтра списку. Задача з повтором, яку
+ * перенесли в «Готово» чи «Скасовано», — сповіщення про наступну задачу від сервера (ADR-0115).
  */
 export function TaskBoard(props: ListReportContentProps) {
   const t = useTasksT()
@@ -63,6 +67,21 @@ export function TaskBoard(props: ListReportContentProps) {
     (count: number, value: string) => t("tasks.count", { count, value }),
     [t],
   )
+  const dataProvider = useDataProvider()
+  const announceNext = useAnnounceNextTask()
+  // Те саме перенесення, що в дошки без `move`: зміна етапу з версією; відповідь каже про наступну задачу.
+  const move = useCallback(
+    async (task: Task, status: string) => {
+      const result = await dataProvider.update<Task>(TASKS, {
+        id: task.id,
+        data: { status },
+        previousData: task,
+      })
+      announceNext(task, result.data)
+      return result
+    },
+    [dataProvider, announceNext],
+  )
   return (
     <Board<Task>
       {...props}
@@ -71,6 +90,7 @@ export function TaskBoard(props: ListReportContentProps) {
       cardLabel={(task) => task.title}
       renderCard={(task) => <TaskCard task={task} />}
       quickCreate={quickCreate}
+      move={move}
       moveDenied={t("tasks.moveDenied")}
       countLabel={countLabel}
     />
