@@ -221,6 +221,7 @@ describe("паритет рядків", () => {
         "A6-dictionaries",
         "B1-contacts",
         "B3-sales",
+        "I1-tasks",
         "K2-invoices",
         "K4-payments",
         "N1-timeline",

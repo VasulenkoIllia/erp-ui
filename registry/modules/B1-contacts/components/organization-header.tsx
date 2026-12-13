@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { PinToggle } from "@/components/erp/pin-toggle"
 import type { RecordField } from "@/components/erp/record-header"
 import { StatusBadge } from "@/components/erp/status-badge"
@@ -21,7 +22,6 @@ import { ORGANIZATIONS, type Organization } from "../contract"
 import type { OrganizationActionId, OrganizationFieldId } from "../extension"
 import { useContactsModule } from "../module-context"
 import { useContactsT } from "../use-contacts-t"
-import { AccessAction } from "./access-action"
 import { codeLabelKey, organizationName } from "./organization-columns"
 import { ContactsDeleteAction } from "./record-delete"
 import { useResponsible } from "./responsible"
@@ -72,7 +72,7 @@ export function useOrganizationHeader(
     {
       id: "edit",
       node: (
-        <AccessAction
+        <AccessButton
           resource={ORGANIZATIONS}
           action="update"
           icon="edit"

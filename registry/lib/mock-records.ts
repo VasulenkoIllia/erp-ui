@@ -207,11 +207,14 @@ export function mockResourceAccess<T extends MockRecord>({
   resource,
   responsibleField,
   deniedActions,
+  personal,
   full,
 }: {
   resource: string
   responsibleField?: keyof T & string
   deniedActions?: MockDeniedRule<T>
+  /** Особистий запис (ADR-0114): бачить лише відповідальний. */
+  personal?: ((record: T) => boolean) | undefined
   /** Запис, яким його бачить картка. */
   full: (record: T) => T
 }) {
@@ -223,6 +226,7 @@ export function mockResourceAccess<T extends MockRecord>({
     permissions,
     resource,
     responsibleField,
+    personal,
     // Той самий запис, що в картці: позначка й перевірка дії не розходяться.
     deniedActions:
       deniedActions && ((who, record) => deniedActions(who, full(record))),

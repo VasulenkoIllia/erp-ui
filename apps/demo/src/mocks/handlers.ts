@@ -122,11 +122,15 @@ import {
   PERMISSION_RESOURCES,
   ROLES,
 } from "./team"
+import { createDemoTasks } from "./tasks"
 import { createDemoTrash } from "./trash"
 import { MOCK_INVITES, MOCK_USERS } from "./users"
 
-/** Кошик (PF16, ADR-0095): видалене в модулях B1, B3, K2 і товари сторінки «Кошик». */
+/** Кошик (PF16, ADR-0095): видалене в модулях B1, B3, K2, I1 і товари сторінки «Кошик». */
 const trash = createDemoTrash()
+
+/** Модуль I1 «Проекти й задачі» (ADR-0114): проекти, задачі й особисті задачі команди демо. */
+const tasks = createDemoTasks(trash.bin)
 
 // Рахунки з полями розширення проекту (ADR-0020): схема їх пропускає, фікстури їх мають.
 export const invoices = createResourceHandlers({
@@ -584,7 +588,7 @@ const documentFlow = createDocumentFlowHandlers({
   ],
 })
 
-/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1 і пропозиції B3, «Мої справи» бухгалтера демо. */
+/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1, пропозиції B3, задачі й проекти I1, «Мої справи» бухгалтера демо. */
 const timeline = createTimelineMocks({
   targets: [
     timelineTargetMock({
@@ -606,6 +610,16 @@ const timeline = createTimelineMocks({
       resource: "quotes",
       db: sales.db.quotes,
       title: (quote) => quote.number ?? quote.clientName,
+    }),
+    timelineTargetMock({
+      resource: "tasks",
+      db: tasks.db.tasks,
+      title: (task) => task.title,
+    }),
+    timelineTargetMock({
+      resource: "projects",
+      db: tasks.db.projects,
+      title: (project) => project.name,
     }),
   ],
   seeds: { ...MY_ACTIVITY_SEEDS, ...TIMELINE_SEEDS },
@@ -631,6 +645,8 @@ export const handlers = [
       organizations: { uk: "Організації", en: "Organizations" },
       contacts: { uk: "Контакти", en: "Contacts" },
       segments: { uk: "Сегменти", en: "Segments" },
+      tasks: { uk: "Задачі", en: "Tasks" },
+      projects: { uk: "Проекти", en: "Projects" },
       users: { uk: "Користувачі", en: "Users" },
       currencies: { uk: "Валюти", en: "Currencies" },
       "exchange-rates": { uk: "Курси валют", en: "Exchange rates" },
@@ -681,6 +697,7 @@ export const handlers = [
   ...numbering.handlers,
   ...periodLock.handlers,
   ...contacts.handlers,
+  ...tasks.handlers,
   ...users.handlers,
   ...company.handlers,
   ...dictionaries.handlers,

@@ -27,15 +27,10 @@ import {
   type FilterValue,
   type SortField,
 } from "@/registry/lib/api"
-import type { AuditValue } from "@/registry/lib/audit"
 import type { Endpoint } from "@/registry/lib/endpoints"
 import type { LocalizedText } from "@/registry/lib/localized-text"
 import type { MockAccountSeed } from "@/registry/lib/mock-account"
-import {
-  auditChanges,
-  recordAudit,
-  type MockAuditEvent,
-} from "@/registry/lib/mock-audit"
+import type { MockAuditEvent } from "@/registry/lib/mock-audit"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createPinHandlers, mockPinStore } from "@/registry/lib/mock-lists"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
@@ -53,6 +48,10 @@ import {
   type MockUniqueKey,
 } from "@/registry/lib/mock-records"
 import { withMockResponsible } from "@/registry/lib/mock-responsible"
+import {
+  mockChangeLog,
+  type MockAuditValues,
+} from "@/registry/lib/mock-resource-audit"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   connectTrash,
@@ -68,7 +67,6 @@ import {
 import {
   applyScenario,
   currentMockUser,
-  emitMockEvent,
   errorResponse,
   json,
   noContent,
@@ -76,7 +74,6 @@ import {
   subscribeMockEvents,
   subscribeMockMessages,
   type MockMessage,
-  type MockScope,
   type MockUser,
 } from "@/registry/lib/mock-server"
 import {
@@ -143,12 +140,8 @@ export interface MockResourceOptions<T extends MockRecord> {
    * цілком; перевіряє її `schema`.
    */
   detailFields?: readonly (keyof T & string)[]
-  /**
-   * Значення поля в «було → стало» журналу: вкладена колекція — рядками, а не JSON. Поля, якого в
-   * записі немає (`undefined`, `null`), функція не отримує: у журналі — порожнє.
-   */
-  // `never`: функція бере значення свого поля (`Address[]`), а не `unknown` з індексу записів моків.
-  auditValue?: Partial<Record<keyof T & string, (value: never) => AuditValue>>
+  /** Значення поля в «було → стало» журналу: вкладена колекція — рядками, а не JSON. */
+  auditValue?: MockAuditValues<T>
   /**
    * Закріплення записів (ADR-0024): `PUT`/`DELETE /<ресурс>/:id/pin`, `pinned: true` у списку й
    * картці, закріплені — першим блоком списку.
@@ -168,6 +161,11 @@ export interface MockResourceOptions<T extends MockRecord> {
   responsibleField?: keyof T & string
   /** Свої заборони проекту на записі: зводяться з правилами кіта (`lib/mock-scope`). */
   deniedActions?: MockDeniedRule<T>
+  /**
+   * Особистий запис (ADR-0114: задача без проекту): бачить і змінює лише відповідальний
+   * (`responsibleField`), хоч би які права має роль, решті — 404; журнал і шина — без назви й даних.
+   */
+  personal?: (record: T) => boolean
   /**
    * Після видалення (`DELETE` і `db.remove`): що ще змінює сервер. Видалена виправлена копія звільняє
    * перший документ (`releaseAmendedFrom` з lib/mock-transitions, ADR-0066).
@@ -247,31 +245,6 @@ export function mockRecordTitle(
   return typeof title === "string" && title ? title : undefined
 }
 
-/** «Було → стало» для журналу: що змінилось — за самими значеннями, показ — через `auditValue`. */
-function readableChanges<T extends MockRecord>(
-  previous: T,
-  record: T,
-  labels: Record<string, LocalizedText>,
-  auditValue: MockResourceOptions<T>["auditValue"],
-) {
-  return auditChanges(previous, record, labels).map((change) => {
-    // Лише свої ключі: `constructor` з прототипу — не показ поля.
-    const show =
-      auditValue && Object.hasOwn(auditValue, change.field)
-        ? (auditValue[change.field] as (value: unknown) => AuditValue)
-        : undefined
-    if (!show) return change
-    // Поля може не бути в записі (додали чи прибрали): порожнє значення функція не отримує.
-    const shown = (value: unknown) =>
-      value === undefined || value === null ? null : show(value)
-    return {
-      ...change,
-      from: shown(previous[change.field]),
-      to: shown(record[change.field]),
-    }
-  })
-}
-
 /** Суми полів за всім фільтром (`sumOf`, ADR-0100): нечислові значення не рахуються. */
 function mockSums(
   records: readonly MockRecord[],
@@ -295,13 +268,6 @@ const validationError = (errors: Record<string, string>) =>
     fieldErrors: errors,
   })
 
-const DATA_VERBS = {
-  created: { uk: "створення", en: "created" },
-  updated: { uk: "зміна", en: "updated" },
-  deleted: { uk: "видалення", en: "deleted" },
-  restored: { uk: "відновлення", en: "restored" },
-} as const
-
 export function createResourceHandlers<T extends MockRecord>({
   resource,
   schema,
@@ -319,12 +285,16 @@ export function createResourceHandlers<T extends MockRecord>({
   unique = [],
   responsibleField,
   deniedActions,
+  personal,
   afterDelete,
   trash,
   validateWrite,
   afterWrite,
   serverFields = [],
 }: MockResourceOptions<T>) {
+  // Особистий запис без відповідального не бачив би ніхто: це помилка опису ресурсу, а не запис.
+  if (personal && !responsibleField)
+    throw new Error(`${resource}: \`personal\` потребує \`responsibleField\``)
   // Позначку заборон (ADR-0037) і поля `serverFields` веде сервер: з тіла запиту їх не беремо.
   const serverOnly = new Set<string>(["deniedActions", ...serverFields])
   // `null` для схеми-перетворення: невідомого поля такий ресурс не відхиляє (`mockListFields`).
@@ -340,7 +310,11 @@ export function createResourceHandlers<T extends MockRecord>({
   let stored: T[] | null = null
   const all = () => (stored ??= withoutTrashSeeds(resource, seed(), trash))
   registerMockRecords(resource, {
-    find: (id) => all().find((record) => record.id === id),
+    // Назву особистого запису журнал інших ресурсів не показує: лише `id` (ADR-0114).
+    find: (id) => {
+      const record = all().find((item) => item.id === id)
+      return record && personal?.(record) ? undefined : record
+    },
     titleField,
   })
   const replace = (next: T[]) => {
@@ -372,7 +346,13 @@ export function createResourceHandlers<T extends MockRecord>({
   const full = (record: T) =>
     detail ? { ...detail(record), ...record } : record
   const { accessOf, deniedBy, responsibleOf, responsibleErrors } =
-    mockResourceAccess({ resource, responsibleField, deniedActions, full })
+    mockResourceAccess({
+      resource,
+      responsibleField,
+      deniedActions,
+      personal,
+      full,
+    })
 
   /**
    * Сценарій, сесія, компанія запиту й право в ній (A2c1): компанія (`null` — застосунок без
@@ -456,51 +436,14 @@ export function createResourceHandlers<T extends MockRecord>({
   }
 
   /** Зміна запису → журнал аудиту й шина подій (вебхуки, далі реальний час). */
-  const changed = (verb: keyof typeof DATA_VERBS, record: T, previous?: T) => {
-    const title = titleField ? record[titleField] : undefined
-    // Запис без компанії — спільний: подія застосунку, її видно в кожній компанії (ADR-0036).
-    const scope: MockScope = record.companyId
-      ? { companyId: record.companyId }
-      : {}
-    recordAudit({
-      action: `${resource}.${verb}`,
-      category: "data",
-      ...scope,
-      ...(label
-        ? {
-            actionLabel: Object.fromEntries(
-              Object.entries(label).map(([language, text]) => [
-                language,
-                `${text}: ${DATA_VERBS[verb][language === "en" ? "en" : "uk"]}`,
-              ]),
-            ),
-          }
-        : {}),
-      target: {
-        type: resource,
-        id: record.id,
-        ...(title !== undefined && title !== null
-          ? { name: String(title) }
-          : {}),
-      },
-      ...(previous
-        ? {
-            changes: readableChanges(
-              previous,
-              record,
-              fieldLabels as Record<string, LocalizedText>,
-              auditValue,
-            ),
-          }
-        : {}),
-    })
-    // Відновлений запис для каналу подій — новий: списки й картки перечитують його, як створений.
-    emitMockEvent(
-      `${resource}.${verb === "restored" ? "created" : verb}`,
-      { ...record },
-      scope,
-    )
-  }
+  const changed = mockChangeLog({
+    resource,
+    label,
+    titleField,
+    fieldLabels,
+    auditValue,
+    personal,
+  })
 
   /** Зміна запису без перевірки версії: схема, нова версія, журнал і подія; null — запису немає. */
   const patch = (

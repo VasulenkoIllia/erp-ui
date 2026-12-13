@@ -2,6 +2,7 @@ import { useAuthenticated } from "@/lib/ra-core"
 import { useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { PageHeader } from "@/components/erp/page-header"
 import { PageSkeleton, PageState } from "@/components/erp/page-state"
 import { TrashLink } from "@/components/erp/trash-link"
@@ -16,7 +17,7 @@ import { SHELL_ICONS } from "@/lib/icons"
 import type { ListDefaults } from "@/lib/list-state"
 import { isPinned } from "@/lib/pins"
 
-import { AccessAction, useOpener } from "../components/access-action"
+import { useOpener } from "../components/access-action"
 import { useOrganizationColumns } from "../components/organization-columns"
 import {
   OrganizationFormDialog,
@@ -76,7 +77,7 @@ export function OrganizationsListPage() {
     {
       id: "create",
       node: (
-        <AccessAction
+        <AccessButton
           resource={ORGANIZATIONS}
           action="create"
           icon="create"

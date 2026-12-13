@@ -1,0 +1,165 @@
+{
+  "tasks": {
+    "title": "Tasks",
+    "lead": "Team tasks by stage, as a board or a table. A task without a project is personal: only you see it.",
+    "search": "Search by task title",
+    "create": "Create task",
+    "createDenied": "No permission to create tasks",
+    "moveDenied": "No permission to change tasks",
+    "tableLabel": "Tasks",
+    "tabsLabel": "Which tasks",
+    "tabs": {
+      "open": "Open",
+      "mine": "Mine",
+      "personal": "Personal",
+      "all": "All"
+    },
+    "layouts": {
+      "board": "Board",
+      "table": "Table"
+    },
+    "columns": {
+      "title": "Task",
+      "status": "Stage",
+      "projectId": "Project",
+      "dueDate": "Due date"
+    },
+    "quickCreateLabel": "Task title",
+    "empty": {
+      "title": "No tasks yet",
+      "description": "Create the first task with the button above or right in a board column."
+    },
+    "count_one": "{{value}} task",
+    "count_other": "{{value}} tasks"
+  },
+  "task": {
+    "title": "Task",
+    "back": "Back to tasks",
+    "history": "History",
+    "personal": "Personal",
+    "personalHint": "No project: only the responsible person sees the task",
+    "edit": "Edit",
+    "editDenied": "No permission to change tasks",
+    "transferred": "The task is no longer yours, so it is not in your list.",
+    "statuses": {
+      "todo": "New",
+      "in_progress": "In progress",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "delete": {
+      "button": "Delete",
+      "denied": "No permission to delete tasks",
+      "title": "Delete the task?",
+      "description": "The task will be deleted permanently.",
+      "confirm": "Delete task",
+      "done": "Task deleted",
+      "trashed": "Task moved to the trash"
+    },
+    "form": {
+      "createTitle": "New task",
+      "editTitle": "Edit task",
+      "fields": {
+        "title": "Title",
+        "projectId": "Project",
+        "status": "Stage",
+        "dueDate": "Due date",
+        "description": "Description"
+      },
+      "projectHint": "Without a project the task is personal: only the responsible person will see it.",
+      "created": "Task created: {{name}}",
+      "saved": "Changes saved: {{name}}"
+    },
+    "fields": {
+      "projectId": "Project",
+      "dueDate": "Due date"
+    },
+    "sections": {
+      "description": "Description"
+    },
+    "noDescription": "No description."
+  },
+  "due": {
+    "none": "No due date",
+    "overdue": "Overdue",
+    "today": "Today"
+  },
+  "projects": {
+    "title": "Projects",
+    "lead": "Company projects with a responsible person and a due date. Project tasks open from its card.",
+    "search": "Search by project name",
+    "create": "Create project",
+    "createDenied": "No permission to create projects",
+    "tableLabel": "Projects",
+    "tabsLabel": "Project status",
+    "tabs": {
+      "all": "All"
+    },
+    "columns": {
+      "name": "Project",
+      "status": "Status",
+      "dueDate": "Due date"
+    },
+    "empty": {
+      "title": "No projects yet",
+      "description": "Create a project to collect the team's tasks in it."
+    },
+    "count_one": "{{value}} project",
+    "count_other": "{{value}} projects"
+  },
+  "project": {
+    "title": "Project",
+    "back": "Back to projects",
+    "history": "History",
+    "edit": "Edit",
+    "editDenied": "No permission to change projects",
+    "transferred": "The project is no longer yours, so it is not in your list.",
+    "statuses": {
+      "active": "Active",
+      "on_hold": "On hold",
+      "completed": "Completed"
+    },
+    "delete": {
+      "button": "Delete",
+      "denied": "No permission to delete projects",
+      "title": "Delete the project?",
+      "description": "The project will be deleted permanently. Its tasks stay in the task list.",
+      "confirm": "Delete project",
+      "done": "Project deleted",
+      "trashed": "Project moved to the trash"
+    },
+    "form": {
+      "createTitle": "New project",
+      "editTitle": "Edit project",
+      "fields": {
+        "name": "Name",
+        "status": "Status",
+        "dueDate": "Due date",
+        "description": "Description"
+      },
+      "created": "Project created: {{name}}",
+      "saved": "Changes saved: {{name}}"
+    },
+    "fields": {
+      "dueDate": "Due date"
+    },
+    "sections": {
+      "tasks": "Tasks",
+      "description": "Description"
+    },
+    "tasks": {
+      "tableLabel": "Tasks of the project {{name}}",
+      "all": "All project tasks",
+      "create": "Create task",
+      "empty": "The project has no tasks yet."
+    }
+  },
+  "responsible": {
+    "label": "Responsible",
+    "createHint": "If you don't choose anyone, you become responsible.",
+    "transferHint": "If you hand the record over to a colleague, it will no longer be yours."
+  },
+  "form": {
+    "tooLong": "Up to {{max}} characters"
+  }
+}

@@ -9,6 +9,9 @@ const CARD_HREFS: Readonly<Record<string, (id: string) => string>> = {
     `${MODULE_ROUTES.contacts}/contacts/${encodeURIComponent(id)}`,
   organizations: (id) =>
     `${MODULE_ROUTES.contacts}/organizations/${encodeURIComponent(id)}`,
+  tasks: (id) => `${MODULE_ROUTES.tasksModule}/tasks/${encodeURIComponent(id)}`,
+  projects: (id) =>
+    `${MODULE_ROUTES.tasksModule}/projects/${encodeURIComponent(id)}`,
 }
 
 /**

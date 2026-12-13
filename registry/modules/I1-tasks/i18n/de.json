@@ -1,0 +1,165 @@
+{
+  "tasks": {
+    "title": "Aufgaben",
+    "lead": "Aufgaben des Teams nach Phasen, als Board oder Tabelle. Eine Aufgabe ohne Projekt ist privat: Nur Sie sehen sie.",
+    "search": "Nach Aufgabentitel suchen",
+    "create": "Aufgabe erstellen",
+    "createDenied": "Keine Berechtigung, Aufgaben zu erstellen",
+    "moveDenied": "Keine Berechtigung, Aufgaben zu ändern",
+    "tableLabel": "Aufgaben",
+    "tabsLabel": "Welche Aufgaben",
+    "tabs": {
+      "open": "Offen",
+      "mine": "Meine",
+      "personal": "Privat",
+      "all": "Alle"
+    },
+    "layouts": {
+      "board": "Board",
+      "table": "Tabelle"
+    },
+    "columns": {
+      "title": "Aufgabe",
+      "status": "Phase",
+      "projectId": "Projekt",
+      "dueDate": "Frist"
+    },
+    "quickCreateLabel": "Aufgabentitel",
+    "empty": {
+      "title": "Noch keine Aufgaben",
+      "description": "Erstellen Sie die erste Aufgabe mit der Schaltfläche oben oder direkt in einer Board-Spalte."
+    },
+    "count_one": "{{value}} Aufgabe",
+    "count_other": "{{value}} Aufgaben"
+  },
+  "task": {
+    "title": "Aufgabe",
+    "back": "Zu den Aufgaben",
+    "history": "Verlauf",
+    "personal": "Privat",
+    "personalHint": "Ohne Projekt: Nur die verantwortliche Person sieht die Aufgabe",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung, Aufgaben zu ändern",
+    "transferred": "Die Aufgabe gehört nicht mehr Ihnen und ist daher nicht in Ihrer Liste.",
+    "statuses": {
+      "todo": "Neu",
+      "in_progress": "In Arbeit",
+      "done": "Erledigt",
+      "cancelled": "Abgebrochen"
+    },
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung, Aufgaben zu löschen",
+      "title": "Aufgabe löschen?",
+      "description": "Die Aufgabe wird endgültig gelöscht.",
+      "confirm": "Aufgabe löschen",
+      "done": "Aufgabe gelöscht",
+      "trashed": "Aufgabe in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neue Aufgabe",
+      "editTitle": "Aufgabe bearbeiten",
+      "fields": {
+        "title": "Titel",
+        "projectId": "Projekt",
+        "status": "Phase",
+        "dueDate": "Frist",
+        "description": "Beschreibung"
+      },
+      "projectHint": "Ohne Projekt ist die Aufgabe privat: Nur die verantwortliche Person sieht sie.",
+      "created": "Aufgabe erstellt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "fields": {
+      "projectId": "Projekt",
+      "dueDate": "Frist"
+    },
+    "sections": {
+      "description": "Beschreibung"
+    },
+    "noDescription": "Keine Beschreibung."
+  },
+  "due": {
+    "none": "Ohne Frist",
+    "overdue": "Überfällig",
+    "today": "Heute"
+  },
+  "projects": {
+    "title": "Projekte",
+    "lead": "Projekte des Unternehmens mit verantwortlicher Person und Frist. Die Aufgaben eines Projekts öffnen sich aus seiner Karte.",
+    "search": "Nach Projektname suchen",
+    "create": "Projekt erstellen",
+    "createDenied": "Keine Berechtigung, Projekte zu erstellen",
+    "tableLabel": "Projekte",
+    "tabsLabel": "Projektstatus",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "name": "Projekt",
+      "status": "Status",
+      "dueDate": "Frist"
+    },
+    "empty": {
+      "title": "Noch keine Projekte",
+      "description": "Erstellen Sie ein Projekt, um darin die Aufgaben des Teams zu sammeln."
+    },
+    "count_one": "{{value}} Projekt",
+    "count_other": "{{value}} Projekte"
+  },
+  "project": {
+    "title": "Projekt",
+    "back": "Zu den Projekten",
+    "history": "Verlauf",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung, Projekte zu ändern",
+    "transferred": "Das Projekt gehört nicht mehr Ihnen und ist daher nicht in Ihrer Liste.",
+    "statuses": {
+      "active": "Aktiv",
+      "on_hold": "Pausiert",
+      "completed": "Abgeschlossen"
+    },
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung, Projekte zu löschen",
+      "title": "Projekt löschen?",
+      "description": "Das Projekt wird endgültig gelöscht. Seine Aufgaben bleiben in der Aufgabenliste.",
+      "confirm": "Projekt löschen",
+      "done": "Projekt gelöscht",
+      "trashed": "Projekt in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neues Projekt",
+      "editTitle": "Projekt bearbeiten",
+      "fields": {
+        "name": "Name",
+        "status": "Status",
+        "dueDate": "Frist",
+        "description": "Beschreibung"
+      },
+      "created": "Projekt erstellt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "fields": {
+      "dueDate": "Frist"
+    },
+    "sections": {
+      "tasks": "Aufgaben",
+      "description": "Beschreibung"
+    },
+    "tasks": {
+      "tableLabel": "Aufgaben des Projekts {{name}}",
+      "all": "Alle Aufgaben des Projekts",
+      "create": "Aufgabe erstellen",
+      "empty": "Das Projekt hat noch keine Aufgaben."
+    }
+  },
+  "responsible": {
+    "label": "Verantwortlich",
+    "createHint": "Wenn Sie niemanden wählen, werden Sie verantwortlich.",
+    "transferHint": "Wenn Sie den Eintrag an Kollegen übergeben, gehört er nicht mehr Ihnen."
+  },
+  "form": {
+    "tooLong": "Höchstens {{max}} Zeichen"
+  }
+}

@@ -2,6 +2,7 @@ import { useAuthenticated } from "@/lib/ra-core"
 import { useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { PageHeader } from "@/components/erp/page-header"
 import { PageSkeleton, PageState } from "@/components/erp/page-state"
 import { TrashLink } from "@/components/erp/trash-link"
@@ -16,7 +17,7 @@ import { MODULE_ICONS } from "@/lib/icons"
 import type { ListDefaults } from "@/lib/list-state"
 import { isPinned } from "@/lib/pins"
 
-import { AccessAction, useOpener } from "../components/access-action"
+import { useOpener } from "../components/access-action"
 import { useContactColumns } from "../components/contact-columns"
 import { ContactFormDialog, usePreloadForm } from "../components/form-dialogs"
 import { useAnnounceHandover, useResponsible } from "../components/responsible"
@@ -75,7 +76,7 @@ export function ContactsListPage() {
     {
       id: "create",
       node: (
-        <AccessAction
+        <AccessButton
           resource={CONTACTS}
           action="create"
           icon="create"

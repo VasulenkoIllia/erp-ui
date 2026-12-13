@@ -9,6 +9,7 @@ import {
   type Ref,
 } from "react"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { useRecordAccess } from "@/hooks/use-record-access"
 import { formatIban } from "@/lib/ua-ids"
 
@@ -20,7 +21,6 @@ import {
   type OrganizationCard,
 } from "../contract"
 import { useContactsT } from "../use-contacts-t"
-import { AccessAction } from "./access-action"
 import { withPrimary } from "./detail-items"
 import {
   RemoveDialog,
@@ -185,7 +185,7 @@ function AddDetailAction({
 }) {
   const t = useContactsT()
   return (
-    <AccessAction
+    <AccessButton
       ref={buttonRef}
       resource={ORGANIZATIONS}
       action="update"

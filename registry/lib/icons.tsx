@@ -89,6 +89,7 @@ import {
   LifeBuoy,
   Link,
   ListChecks,
+  ListTodo,
   ListFilter,
   ListTree,
   Lock,
@@ -485,6 +486,8 @@ export const SHELL_ICONS = {
   company: Building2,
   /** Сегменти й теги: довідник груп для організацій і контактів. */
   segments: Tags,
+  /** Задачі: список задач модуля проектів і задач (I1); проекти — іконка модуля. */
+  tasks: ListTodo,
   signIn: LogIn,
   signOut: LogOut,
   palette: Palette,

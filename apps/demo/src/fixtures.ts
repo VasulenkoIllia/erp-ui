@@ -102,6 +102,7 @@ export const ERP_EXAMPLE: { id: ModuleId; badge?: number }[] = [
   { id: "K3", badge: 3 },
   { id: "B1" },
   { id: "B3" },
+  { id: "I1" },
   { id: "A1" },
   { id: "A2" },
   { id: "A5" },

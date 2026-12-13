@@ -3,7 +3,7 @@
  *
  *   const lock = useEditLock({ resource: "contacts", id })
  *   <EditLockNotice holder={lock.holder} />                // `notice` шаблону картки
- *   <AccessAction lockReason={lock.reason} busy={lock.isAcquiring} … />
+ *   <AccessButton lockReason={lock.reason} busy={lock.isAcquiring} … />
  *   const onEdit = async () => { if (await lock.acquire()) setEditing(true) }
  *   // форма закрилась: lock.release()
  *

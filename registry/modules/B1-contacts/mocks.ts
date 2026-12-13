@@ -19,7 +19,7 @@ import { extensionAuditOptions, withMockValues } from "@/lib/extension-fields"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import type { MockTrashBin, MockTrashSeed } from "@/lib/mock-trash"
 import { createResourceHandlers, mockRecordTitle } from "@/lib/mocks"
-import type { ExtensionStatusChanges } from "@/lib/statuses"
+import { withStatusSamples } from "@/lib/statuses-core"
 import { formatIban, normalizeIban, validateUaId } from "@/lib/ua-ids"
 
 import {
@@ -37,7 +37,6 @@ import {
   type AddressKind,
   type BankAccount,
   type Contact,
-  type Organization,
   type OrganizationCard,
   type OrganizationSchemaExtension,
 } from "./contract"
@@ -177,23 +176,6 @@ const accountText =
 const labelOf = (name: string) =>
   CONTACTS_RESOURCES.find((resource) => resource.name === name)?.label
 
-/** Нові статуси розширення з `mockEvery`: кожна N-та організація фікстур отримує цей статус. */
-function withMockStatuses<T extends Organization>(
-  records: T[],
-  statuses?: ExtensionStatusChanges,
-): T[] {
-  const samples = (statuses?.add ?? []).filter(
-    (status) => status.mockEvery !== undefined && status.mockEvery > 0,
-  )
-  if (!samples.length) return records
-  return records.map((record, index) => {
-    const sample = samples.find(
-      (status) => (index + 1) % (status.mockEvery ?? 0) === 0,
-    )
-    return sample ? { ...record, status: sample.id } : record
-  })
-}
-
 export function createContactsMocks({
   extension,
   baseUrl,
@@ -232,7 +214,7 @@ export function createContactsMocks({
     schema: storedOrganizationSchema(extension?.organizations),
     data: () =>
       withMockValues(
-        withMockStatuses(
+        withStatusSamples(
           organizationsWithDetail(),
           extension?.organizations?.statuses,
         ),

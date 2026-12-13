@@ -82,12 +82,13 @@ export const MODULE_ROUTES = {
   dictionariesModule: "/m/A6",
   importExportModule: "/m/A4",
   timelineModule: "/m/N1",
+  tasksModule: "/m/I1",
 } as const
 export type KitModuleKey = keyof typeof MODULE_ROUTES
 
 /**
  * Сторінка демо, екран входу, картка рахунку (/data/inv-00001), картка організації
- * (/organizations/org-001), сторінка модуля кіта (/m/B1/contacts, /m/A2/users, /m/A1/currencies, /m/A5/audit, /m/N5/inbox, /m/A6/taxes, /m/A4/import-export, /m/N1/my-activities, /m/B3/quotes, /m/K2/invoices, /m/K4/payments — маршрути модуля) або
+ * (/organizations/org-001), сторінка модуля кіта (/m/B1/contacts, /m/A2/users, /m/A1/currencies, /m/A5/audit, /m/N5/inbox, /m/A6/taxes, /m/A4/import-export, /m/N1/my-activities, /m/I1/tasks, /m/B3/quotes, /m/K2/invoices, /m/K4/payments — маршрути модуля) або
  * заглушка модуля ERP (/m/K3).
  */
 export type Location =

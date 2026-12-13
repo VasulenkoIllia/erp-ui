@@ -2,6 +2,7 @@ import { useAuthenticated } from "@/lib/ra-core"
 import { useState, type MouseEvent } from "react"
 import { useParams } from "react-router"
 
+import { AccessButton } from "@/components/erp/access-button"
 import { EditLockNotice } from "@/components/erp/edit-lock-notice"
 import { PageSkeleton } from "@/components/erp/page-state"
 import { PinToggle } from "@/components/erp/pin-toggle"
@@ -29,11 +30,7 @@ import {
 } from "@/lib/extensions"
 import { formatPhone } from "@/lib/phone"
 
-import {
-  AccessAction,
-  useAccessPaletteAction,
-  useOpener,
-} from "../components/access-action"
+import { useAccessPaletteAction, useOpener } from "../components/access-action"
 import { contactName } from "../components/contact-columns"
 import { ContactsDeleteAction } from "../components/record-delete"
 import { ContactFormDialog, usePreloadForm } from "../components/form-dialogs"
@@ -218,7 +215,7 @@ function useContactHeader(
     {
       id: "edit",
       node: (
-        <AccessAction
+        <AccessButton
           resource={CONTACTS}
           action="update"
           icon="edit"
