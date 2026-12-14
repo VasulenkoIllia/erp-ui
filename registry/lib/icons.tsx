@@ -448,6 +448,10 @@ export const ACTION_ICONS = {
   reverse: Undo2,
   refund: BanknoteArrowDown,
   paymentLink: QrCode,
+  /** Конвертувати лід у контакт і угоду (ADR-0117). */
+  convert: ArrowRightLeft,
+  /** Створити документ на підставі запису: пропозицію з угоди (ADR-0117). */
+  createDocument: FilePlus2,
   print: Printer,
   download: Download,
   import: FileUp,
@@ -512,4 +516,6 @@ export const LAYOUT_ICONS = {
   cards: LayoutGrid,
   board: Kanban,
   calendar: Calendar,
+  /** Прогноз за періодами (ADR-0117). */
+  forecast: TrendingUp,
 } satisfies Record<string, LucideIcon>

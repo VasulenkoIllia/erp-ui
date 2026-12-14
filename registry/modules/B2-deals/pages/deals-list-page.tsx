@@ -20,6 +20,7 @@ import type { ListDefaults, ListTab } from "@/lib/list-state"
 import { isPinned } from "@/lib/pins"
 
 import { DealBoard } from "../components/deal-board"
+import { DealForecast } from "../components/deal-forecast"
 import { useDealColumns } from "../components/deal-columns"
 import { DealFormDialog, usePreloadDealForm } from "../components/form-dialogs"
 import { useAnnounceHandover } from "../components/handover"
@@ -41,8 +42,8 @@ const DEAL_LIST_DEFAULTS: Omit<ListDefaults, "layouts"> = {
 const LOCKED_COLUMNS: readonly DealColumnId[] = ["title"]
 
 /**
- * Список угод на шаблоні List Report сторінками (SPEC §7; ADR-0022, ADR-0091, ADR-0116): подання «Дошка» (воронка,
- * стадії колонками з сумами) і «Таблиця», вкладки «Відкриті», «Мої», «Виграні», «Програні», «Усі», фільтри
+ * Список угод на шаблоні List Report сторінками (SPEC §7; ADR-0022, ADR-0091, ADR-0116, ADR-0117): подання «Дошка»
+ * (воронка, стадії колонками з сумами), «Таблиця» і «Прогноз» (зважена сума за місяцями закриття), вкладки «Відкриті», «Мої», «Виграні», «Програні», «Усі», фільтри
  * «Клієнт» і «Відповідальний», пошук за назвою, закріплення вгорі. «Створити угоду» — форма в діалозі
  * (ADR-0026), після створення — картка нової угоди.
  */
@@ -163,6 +164,12 @@ function DealList() {
         id: "table",
         label: t("deals.layouts.table"),
         icon: LAYOUT_ICONS.table,
+      },
+      {
+        id: "forecast",
+        label: t("deals.layouts.forecast"),
+        icon: LAYOUT_ICONS.forecast,
+        component: DealForecast,
       },
     ],
     [t],

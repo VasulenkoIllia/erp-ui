@@ -7,11 +7,16 @@ import {
   dealSchemaFor,
   isOpenDealStatus,
   isOpenLeadStatus,
+  leadConversionRequestSchema,
   leadSchemaFor,
+  LOST_COMMENT_MAX_LENGTH,
 } from "@/registry/modules/B2-deals/contract"
 import { createDealsFixtures } from "@/registry/modules/B2-deals/fixtures"
 
-/** Крок B2a (ADR-0116): фабрика модуля B2, контракт угоди й ліда, засів. */
+/**
+ * Крок B2a (ADR-0116): фабрика модуля B2, контракт угоди й ліда, засів. Крок B2b (ADR-0117): дії `quote` і `convert`,
+ * тіло конвертації, поля програшу.
+ */
 
 describe("модуль B2: фабрика", () => {
   it("адреси від basePath, кошик раніше за картку, адреса модуля веде на угоди, меню з правом читання", () => {
@@ -41,6 +46,9 @@ describe("модуль B2: фабрика", () => {
       "deals",
       "leads",
     ])
+    expect(
+      module.resources.map((resource) => resource.actions?.at(-1)),
+    ).toEqual(["quote", "convert"])
   })
 })
 
@@ -92,6 +100,76 @@ describe("модуль B2: контракт", () => {
       lead.parse({ id: "l", version: 1, name: "Л", source: "fair" }),
     ).toMatchObject({ source: "fair", status: "new", phone: "", email: "" })
     expect(lead.parse({ id: "l", version: 1, name: "Л" }).source).toBeNull()
+  })
+})
+
+describe("модуль B2: конвертація й програш", () => {
+  const conversion = {
+    requestId: "r-1",
+    leadId: "l-1",
+    version: 1,
+    contact: { mode: "new" },
+    client: { mode: "none" },
+    deal: null,
+  }
+
+  it("тіло конвертації: контакт новий чи наявний з `id`, клієнт ще й «без клієнта», угода — `null` чи поля", () => {
+    expect(leadConversionRequestSchema.safeParse(conversion).success).toBe(true)
+    expect(
+      leadConversionRequestSchema.safeParse({
+        ...conversion,
+        contact: { mode: "existing", id: "c-1" },
+        client: { mode: "existing", id: "o-1" },
+        deal: { title: "Угода", amount: 100_00, closeDate: "2026-12-31" },
+      }).success,
+    ).toBe(true)
+    for (const broken of [
+      { contact: { mode: "none" } },
+      { contact: { mode: "existing" } },
+      { requestId: "" },
+      { requestId: "x".repeat(65) },
+      { deal: { title: " ", amount: null, closeDate: null } },
+    ])
+      expect(
+        leadConversionRequestSchema.safeParse({ ...conversion, ...broken })
+          .success,
+      ).toBe(false)
+  })
+
+  it("угода без причини й пропозиції, лід без конвертації — за замовчуванням; коментар — до межі", () => {
+    const deal = dealSchemaFor()
+    expect(deal.parse({ id: "d", version: 1, title: "У" })).toMatchObject({
+      lostReasonId: null,
+      lostComment: "",
+      quoteId: null,
+    })
+    expect(
+      deal.safeParse({
+        id: "d",
+        version: 1,
+        title: "У",
+        lostComment: "x".repeat(LOST_COMMENT_MAX_LENGTH + 1),
+      }).success,
+    ).toBe(false)
+    expect(
+      leadSchemaFor().parse({ id: "l", version: 1, name: "Л" }),
+    ).toMatchObject({
+      contactId: null,
+      clientId: null,
+      dealId: null,
+      convertedAt: null,
+    })
+  })
+
+  it("засів: причина — лише в програних угодах, ліди не конвертовані", () => {
+    const { deals, leads } = createDealsFixtures({
+      lostReasonOf: () => "no-budget",
+    })
+    for (const deal of deals)
+      expect(deal.lostReasonId).toBe(
+        deal.status === "lost" ? "no-budget" : null,
+      )
+    expect(leads.every((lead) => lead.convertedAt === null)).toBe(true)
   })
 })
 

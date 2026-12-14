@@ -131,6 +131,9 @@ const SHOT_PAGES = {
   // Модуль B2 (крок B2a, ADR-0116): воронка угод дошкою й картка угоди.
   deals: "/#/m/B2/deals",
   dealsDeal: "/#/m/B2/deals/deal-001",
+  // Модуль B2 (крок B2b, ADR-0117): прогноз воронки й картка ліда з «Конвертувати».
+  dealsForecast: "/#/m/B2/deals?layout=forecast",
+  dealsLead: "/#/m/B2/leads/lead-001",
   inbox: "/#/notifications",
 } as const
 /** Екрани входу — для гостя, решта — під бухгалтером. */
@@ -283,10 +286,19 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
       "false",
     )
   }
-  if (pageId === "tasksTask" || pageId === "dealsDeal")
+  if (
+    pageId === "tasksTask" ||
+    pageId === "dealsDeal" ||
+    pageId === "dealsLead"
+  )
     await expect(
       page.getByRole("button", { name: /^(Змінити|Edit)$/ }),
     ).toHaveAttribute("aria-disabled", "false")
+  // Прогноз: рядки вже з сервера, а не скелетон.
+  if (pageId === "dealsForecast")
+    await expect(
+      page.getByRole("row", { name: /^(Разом|Total)/ }),
+    ).toBeVisible()
   // Картка проекту: дві таблиці (віхи й задачі) — знімок, коли обидві вже з сервера.
   if (pageId === "tasksProject")
     for (const section of [/^(Віхи|Milestones)$/, /^(Задачі|Tasks)$/])

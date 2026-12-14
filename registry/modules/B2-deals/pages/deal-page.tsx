@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/erp/page-state"
 import { PinToggle } from "@/components/erp/pin-toggle"
 import type { RecordField } from "@/components/erp/record-header"
 import { RecordHistory } from "@/components/erp/record-history"
-import { BackToList, RecordLink } from "@/components/erp/record-link"
+import { BackToList } from "@/components/erp/record-link"
 import { StatusBadge } from "@/components/erp/status-badge"
 import {
   ObjectPage,
@@ -31,13 +31,20 @@ import {
 import { RecordLabel } from "@/lib/record-label"
 
 import { dealTitle } from "../components/deal-columns"
+import { DealQuoteAction } from "../components/deal-quote"
 import { CloseDate, DealAmount } from "../components/deal-values"
 import { DealFormDialog, usePreloadDealForm } from "../components/form-dialogs"
 import { useLeaveAfterHandover } from "../components/handover"
 import { DealsDeleteAction } from "../components/record-delete"
-import { useRecordFields } from "../components/record-fields"
+import { SourceRecordValue, useRecordFields } from "../components/record-fields"
 import { useDealStatuses } from "../components/statuses"
-import { CLIENT_ID, DEALS, type Deal } from "../contract"
+import {
+  CLIENT_ID,
+  DEALS,
+  LOST_DEAL_STATUS,
+  REASONS,
+  type Deal,
+} from "../contract"
 import type { DealActionId, DealFieldId, DealSectionId } from "../extension"
 import { useDealsModule } from "../module-context"
 import { useDealsT } from "../use-deals-t"
@@ -46,6 +53,7 @@ import { useDealsT } from "../use-deals-t"
  * Картка угоди на шаблоні Object Page (SPEC §7; ADR-0019, ADR-0116): стадія, клієнт, сума у валюті компанії,
  * очікуване закриття й відповідальний у шапці, «Опис», секції розширення; праворуч — стрічка зі слота `aside`
  * (ADR-0054), без неї — «Історія» з журналу аудиту. «Змінити» — форма в діалозі (ADR-0026) з блокуванням (ADR-0051).
+ * Програна угода показує причину й коментар; «Створити пропозицію» — коли фабрика знає адресу пропозиції (ADR-0117).
  */
 export function DealPage() {
   const { id = "" } = useParams()
@@ -142,43 +150,40 @@ function DealCard({ id }: { id: string }) {
   )
 }
 
-/** Клієнт угоди назвою з сервера; з адресою картки клієнта (опція `clients.href`) — посиланням. */
-function ClientValue({ id }: { id: string }) {
-  const { clients } = useDealsModule()
-  const label = (
-    <RecordLabel
-      resource={clients.resource}
-      id={id}
-      labelField={clients.labelField}
-    />
-  )
-  return clients.href ? (
-    <RecordLink to={clients.href(id)}>{label}</RecordLink>
-  ) : (
-    label
+/** Причина програшу назвою з довідника й коментар під нею. */
+function LostReasonValue({ deal }: { deal: Deal }) {
+  if (!deal.lostReasonId) return null
+  return (
+    <span className="grid">
+      <RecordLabel
+        resource={REASONS}
+        id={deal.lostReasonId}
+        labelField="name"
+      />
+      {deal.lostComment ? (
+        <span className="whitespace-pre-line text-muted-foreground">
+          {deal.lostComment}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
-/** Шапка: назва, стадія, клієнт, сума, закриття, відповідальний і поля розширення. */
-function useDealHeader(
+/** Поля шапки угоди: клієнт, сума, очікуване закриття, відповідальний, у «Програно» — причина. */
+function useDealFields(
   deal: Deal | undefined,
-  slotActions: KeyedChanges<ObjectPageAction, DealActionId> | undefined,
-  lock: EditLock,
-  onEdit: (opener: HTMLElement) => void,
-): ObjectPageHeader | undefined {
+): (RecordField & { id: DealFieldId })[] {
   const t = useDealsT()
-  const { extension } = useDealsModule()
-  const statuses = useDealStatuses()
+  const { clients } = useDealsModule()
   const { today } = useCompanyToday()
-  const extensionFields = useExtensionFields(extension.deals?.fields)
   const { client, responsible } = useRecordFields()
-  if (!deal) return undefined
-  const fields: (RecordField & { id: DealFieldId })[] = [
+  if (!deal) return []
+  return [
     deal.clientId
       ? {
           id: CLIENT_ID,
           label: t("deal.fields.clientId"),
-          value: <ClientValue id={deal.clientId} />,
+          value: <SourceRecordValue source={clients} id={deal.clientId} />,
         }
       : client.headerField(deal),
     {
@@ -198,8 +203,40 @@ function useDealHeader(
       ),
     },
     responsible.headerField(deal),
+    ...(deal.status === LOST_DEAL_STATUS
+      ? [
+          {
+            id: "lostReasonId" as const,
+            label: t("deal.fields.lostReasonId"),
+            value: <LostReasonValue deal={deal} />,
+          },
+        ]
+      : []),
   ]
+}
+
+/** Шапка: назва, стадія, клієнт, сума, закриття, відповідальний, причина програшу і поля розширення. */
+function useDealHeader(
+  deal: Deal | undefined,
+  slotActions: KeyedChanges<ObjectPageAction, DealActionId> | undefined,
+  lock: EditLock,
+  onEdit: (opener: HTMLElement) => void,
+): ObjectPageHeader | undefined {
+  const t = useDealsT()
+  const { extension, quotes } = useDealsModule()
+  const statuses = useDealStatuses()
+  const extensionFields = useExtensionFields(extension.deals?.fields)
+  const fields = useDealFields(deal)
+  if (!deal) return undefined
   const actions: (ObjectPageAction & { id: DealActionId })[] = [
+    ...(quotes
+      ? [
+          {
+            id: "quote" as const,
+            node: <DealQuoteAction deal={deal} quotes={quotes} />,
+          },
+        ]
+      : []),
     {
       id: "edit",
       node: (

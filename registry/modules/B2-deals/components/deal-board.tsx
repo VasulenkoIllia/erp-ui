@@ -9,18 +9,25 @@ import { useErpUiT } from "@/lib/i18n"
 import { ukRecords } from "@/lib/i18n-uk-records"
 import { RecordLabel } from "@/lib/record-label"
 
-import { CLOSED_DEAL_STATUSES, dealSchemaFor, type Deal } from "../contract"
+import {
+  CLOSED_DEAL_STATUSES,
+  dealSchemaFor,
+  LOST_DEAL_STATUS,
+  type Deal,
+} from "../contract"
 import { useDealsModule } from "../module-context"
 import { useDealsT } from "../use-deals-t"
 import { DealTitle } from "./deal-columns"
 import { CloseDate, DealAmount, useFormatAmount } from "./deal-values"
+import { useLostReasonPrompt } from "./lost-reason"
 import { useDealStatuses } from "./statuses"
 
 /**
  * Подання «Дошка» списку угод — воронка (UI07, ADR-0100, ADR-0103, ADR-0116): колонки — стадії з
  * стадіями розширення, «Виграно» й «Програно» згорнуті; сума колонки у валюті компанії від сервера (`sumOf`);
  * перенесення — зміна стадії з версією, 409 — порівняння з «Перемістити в «…»» і «Залишити як є»; швидке
- * створення в колонці — назва й стадія колонки.
+ * створення в колонці — назва й стадія колонки. Перенесення в «Програно» спершу питає причину (ADR-0117), там же
+ * швидкого створення немає: без причини угоду в «Програно» не збережеш.
  */
 export function DealBoard(props: ListReportContentProps) {
   const t = useDealsT()
@@ -40,27 +47,38 @@ export function DealBoard(props: ListReportContentProps) {
     () => ({ field: "amount", format: formatAmount }),
     [formatAmount],
   )
+  const lost = useLostReasonPrompt()
   const quickCreate = useMemo(
-    () => ({ field: "title", label: t("deals.quickCreateLabel") }),
-    [t],
+    () => ({
+      field: "title",
+      label: t("deals.quickCreateLabel"),
+      columns: columns
+        .map(({ id }) => id)
+        .filter((id) => id !== LOST_DEAL_STATUS),
+    }),
+    [t, columns],
   )
   const countLabel = useCallback(
     (count: number, value: string) => t("deals.count", { count, value }),
     [t],
   )
   return (
-    <Board<Deal>
-      {...props}
-      field="status"
-      columns={columns}
-      cardLabel={(deal) => deal.title}
-      renderCard={(deal) => <DealCard deal={deal} />}
-      sum={sum}
-      quickCreate={quickCreate}
-      compare={compare}
-      moveDenied={t("deals.moveDenied")}
-      countLabel={countLabel}
-    />
+    <>
+      <Board<Deal>
+        {...props}
+        field="status"
+        columns={columns}
+        cardLabel={(deal) => deal.title}
+        renderCard={(deal) => <DealCard deal={deal} />}
+        sum={sum}
+        quickCreate={quickCreate}
+        prepareMove={lost.prepareMove}
+        compare={compare}
+        moveDenied={t("deals.moveDenied")}
+        countLabel={countLabel}
+      />
+      {lost.dialog}
+    </>
   )
 }
 

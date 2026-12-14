@@ -136,10 +136,13 @@ export const ROLES: MockRole[] = [
       "deals:create",
       "deals:update:own",
       "deals:delete:own",
+      // Пропозиція з угоди й конвертація ліда (ADR-0117) — лише своїх записів.
+      "deals:quote:own",
       "leads:read:own",
       "leads:create",
       "leads:update:own",
       "leads:delete:own",
+      "leads:convert:own",
       "import-runs:read:own",
       "segments:read",
       "currencies:read",
@@ -378,15 +381,15 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
   deals: {
     label: { uk: "Угоди", en: "Deals" },
     group: SALES,
-    actions: ["read", "create", "update", "delete"],
+    actions: ["read", "create", "update", "delete", "quote"],
     // «Свої / Усі» (ADR-0038): угоди, де людина відповідальна.
-    own: ["read", "update", "delete"],
+    own: ["read", "update", "delete", "quote"],
   },
   leads: {
     label: { uk: "Ліди", en: "Leads" },
     group: SALES,
-    actions: ["read", "create", "update", "delete"],
-    own: ["read", "update", "delete"],
+    actions: ["read", "create", "update", "delete", "convert"],
+    own: ["read", "update", "delete", "convert"],
   },
   users: {
     label: { uk: "Користувачі", en: "Users" },

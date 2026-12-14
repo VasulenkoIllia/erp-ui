@@ -1,6 +1,6 @@
 import { createModuleContext, type ModuleContextValue } from "@/lib/module"
 
-import type { DealsClients } from "./resources"
+import type { DealsClients, DealsContacts, DealsQuotes } from "./resources"
 import type { DealsExtension } from "./extension"
 
 /** Адреси сторінок модуля від `basePath` фабрики. */
@@ -34,6 +34,12 @@ export interface DealsModuleContextValue extends ModuleContextValue<
 > {
   /** Ресурс клієнтів угоди й адреса їхньої картки (опція фабрики `clients`). */
   readonly clients: DealsClients
+  /** Ресурс контактів для конвертації ліда й адреса картки контакту (опція `contacts`, ADR-0117). */
+  readonly contacts: DealsContacts
+  /** Адреса картки пропозиції (опція `quotes`); без неї кнопки «Створити пропозицію» немає. */
+  readonly quotes?: DealsQuotes
+  /** Вид причин програшу в довіднику A6 (опція `lostReasonKind`, за замовчуванням `reject`). */
+  readonly lostReasonKind: string
 }
 
 /** Розширення, адреси й клієнти для сторінок модуля: їх дає фабрика в маршрутах. */

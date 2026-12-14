@@ -38,10 +38,12 @@ export type DealColumnId =
 export type DealFilterId = "clientId" | "responsibleId"
 /** Вкладки списку угод: «Відкриті», «Мої», «Виграні», «Програні», «Усі». */
 export type DealTabId = "open" | "mine" | "won" | "lost" | "all"
-/** Ключові поля шапки картки угоди. */
-export type DealFieldId = "clientId" | "amount" | "closeDate" | "responsibleId"
+/** Ключові поля шапки картки угоди; `lostReasonId` — причина програшу, лише в програної (ADR-0117). */
+export type DealFieldId =
+  "clientId" | "amount" | "closeDate" | "responsibleId" | "lostReasonId"
 export type DealSectionId = "description"
-export type DealActionId = "edit" | "pin" | "delete"
+/** Дії шапки картки угоди; `quote` — «Створити пропозицію», коли фабрика має `quotes` (ADR-0117). */
+export type DealActionId = "edit" | "pin" | "delete" | "quote"
 /** Поля форми угоди (ключ — ім'я поля запису). */
 export type DealFormFieldId =
   | "title"
@@ -49,6 +51,8 @@ export type DealFormFieldId =
   | "status"
   | "amount"
   | "closeDate"
+  | "lostReasonId"
+  | "lostComment"
   | "description"
   | "responsibleId"
 
@@ -59,8 +63,10 @@ export type LeadFilterId = "source" | "responsibleId"
 export type LeadTabId = "open" | "mine" | "qualified" | "disqualified" | "all"
 export type LeadFieldId =
   "organizationName" | "phone" | "email" | "source" | "responsibleId"
-export type LeadSectionId = "description"
-export type LeadActionId = "edit" | "pin" | "delete"
+/** Секції картки ліда; `conversion` — «Конвертовано» з посиланнями, лише в конвертованого (ADR-0117). */
+export type LeadSectionId = "conversion" | "description"
+/** Дії шапки картки ліда; `convert` — «Конвертувати» (ADR-0117). */
+export type LeadActionId = "edit" | "pin" | "delete" | "convert"
 export type LeadFormFieldId =
   | "name"
   | "organizationName"
@@ -153,6 +159,12 @@ export interface DealListExtension
    * заміни. Колонки «Виграно» й «Програно» згорнуті, поки людина не вибрала свого.
    */
   readonly statuses?: ExtensionStatusChanges<DealStatus>
+  /**
+   * Ймовірність закриття стадії для прогнозу, відсотки 0–100 (ADR-0117): поверх `new` 10, `negotiation` 30,
+   * `proposal` 60; стадія без числа — 0, число поза 0–100 зводиться до межі. Сервер проекту рахує прогноз тими самими
+   * числами.
+   */
+  readonly probabilities?: Readonly<Record<string, number>>
 }
 
 export interface LeadListExtension
@@ -175,6 +187,9 @@ export interface DealsExtension {
 
 /** Те, що беруть моки: дані без компонентів. */
 export interface DealsMockExtension {
-  readonly deals?: Pick<DealListExtension, "fields" | "statuses">
+  readonly deals?: Pick<
+    DealListExtension,
+    "fields" | "statuses" | "probabilities"
+  >
   readonly leads?: Pick<LeadListExtension, "fields" | "statuses" | "sources">
 }

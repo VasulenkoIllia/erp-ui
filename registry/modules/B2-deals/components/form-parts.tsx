@@ -2,8 +2,10 @@ import { useMemo } from "react"
 import type { Control, FieldValues, Path } from "react-hook-form"
 import { z } from "zod"
 
+import { DateInput } from "@/components/erp/date-input"
 import { FormField } from "@/components/erp/form"
-import { FormSelect } from "@/components/erp/form-select"
+import { FormSelect, type FormSelectItem } from "@/components/erp/form-select"
+import { MoneyInput } from "@/components/erp/number-input"
 import type { RecordFormItem } from "@/components/erp/record-form"
 import type { ExtensionField } from "@/lib/extension-fields"
 import type { ExtensionFormChanges } from "@/lib/extension-form"
@@ -78,29 +80,121 @@ export function statusItem<V extends FieldValues>(
   statuses: ResolvedStatuses,
   label: string,
 ): RecordFormItem {
+  return selectItem(control, "status" as Path<V>, {
+    label,
+    items: statuses.options.map(({ id, label: text }) => ({
+      value: id,
+      label: text,
+    })),
+    // Підпис у порівнянні 409 — з усіх відомих стадій: схована розширенням теж має назву, а не `id`.
+    labelOf: (value) => statuses.byId.get(value)?.label,
+  })
+}
+
+/** Вибір одного з варіантів рядком: стадія, спосіб конвертації (ADR-0117). */
+export function selectItem<V extends FieldValues>(
+  control: Control<V>,
+  name: Path<V>,
+  {
+    label,
+    items,
+    labelOf,
+  }: {
+    label: string
+    items: readonly FormSelectItem<string>[]
+    /** Підпис значення поза `items` (схована стадія); без нього — з `items`. */
+    labelOf?: (value: string) => string | undefined
+  },
+): RecordFormItem {
   return {
-    id: "status",
+    id: name,
     label,
     text: (value) =>
       typeof value === "string"
-        ? (statuses.byId.get(value)?.label ?? value)
+        ? (labelOf?.(value) ??
+          items.find((item) => item.value === value)?.label ??
+          value)
         : null,
     render: (props) => (
       <FormField
         {...props}
         control={control}
-        name={"status" as Path<V>}
+        name={name}
         render={({ field: input, control: aria }) => (
           <FormSelect
             {...aria}
             ref={input.ref}
-            items={statuses.options.map(({ id, label: text }) => ({
-              value: id,
-              label: text,
-            }))}
+            items={items}
             value={String(input.value)}
             onValueChange={input.onChange}
             onBlur={input.onBlur}
+          />
+        )}
+      />
+    ),
+  }
+}
+
+/** Сума угоди (мінорні одиниці чи `null`) у валюті компанії: угода, конвертація ліда. */
+export function amountItem<V extends FieldValues>(
+  control: Control<V>,
+  name: Path<V>,
+  {
+    label,
+    description,
+    currency,
+  }: { label: string; description?: string; currency: string },
+): RecordFormItem {
+  return {
+    id: name,
+    label,
+    ...(description ? { description } : {}),
+    render: (props) => (
+      <FormField
+        {...props}
+        control={control}
+        name={name}
+        render={({ field, control: aria }) => {
+          const amount = field.value as number | null
+          return (
+            <MoneyInput
+              {...aria}
+              ref={field.ref}
+              currency={currency}
+              value={amount === null ? null : { amount, currency }}
+              onValueChange={(next) => {
+                field.onChange(next ? Number(next.amount) : null)
+              }}
+              onBlur={field.onBlur}
+            />
+          )
+        }}
+      />
+    ),
+  }
+}
+
+/** Календарний день рядком `РРРР-ММ-ДД` (порожньо — не вказано): очікуване закриття. */
+export function dateItem<V extends FieldValues>(
+  control: Control<V>,
+  name: Path<V>,
+  label: string,
+): RecordFormItem {
+  return {
+    id: name,
+    label,
+    render: (props) => (
+      <FormField
+        {...props}
+        control={control}
+        name={name}
+        render={({ field, control: aria }) => (
+          <DateInput
+            {...aria}
+            ref={field.ref}
+            value={field.value}
+            onValueChange={field.onChange}
+            onBlur={field.onBlur}
           />
         )}
       />

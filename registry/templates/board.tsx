@@ -19,6 +19,8 @@ import {
   cardFocusTarget,
   useBoardActions,
   type BoardActions,
+  type BoardMove,
+  type BoardPrepareMove,
 } from "@/registry/templates/board-actions"
 import {
   recordId,
@@ -67,7 +69,10 @@ import {
  *   чи коли картку редагує інша людина (`lockedBy`) — причина замість колонок (SPEC §8.4). З `compare` 409
  *   одного перенесення показує порівняння з «Перемістити в «…»» і «Залишити як є» (templates/board-conflict,
  *   ADR-0116).
- * - Швидке створення в колонці — з правом `create`: назва в `quickCreate.field`, колонка в `field`.
+ * - Питання перед перенесенням (`prepareMove`, ADR-0117): діалог модуля (причина програшу) до того, як картки
+ *   зрушать; відповідь іде в запит разом із колонкою, «Скасувати» лишає картки на місці.
+ * - Швидке створення в колонці — з правом `create`: назва в `quickCreate.field`, колонка в `field`; `columns` —
+ *   лише в цих колонках.
  * - Стани (SPEC §8.1): скелетон, оновлення з видимими картками, «Показати ще», порожньо (пояснення над
  *   колонками, швидке створення лишається), нічого не знайдено зі скиданням фільтрів, помилка з повтором,
  *   збій однієї колонки з повтором у ній, немає доступу, офлайн, «Оновлено о…», вибір «усі за фільтром»,
@@ -109,9 +114,17 @@ export interface BoardOptions<T extends RaRecord> {
     field: string
     label?: string
     values?: (column: string) => Partial<T>
+    /** Колонки зі швидким створенням; без переліку — усі (ADR-0117: у «Програно» без причини не створиш). */
+    columns?: readonly string[]
   }
   /** Своє перенесення (перехід статусу); за замовчуванням — зміна `field` з версією. */
-  move?: (record: T, column: string) => Promise<unknown>
+  move?: BoardMove<T>
+  /**
+   * Питання перед перенесенням (ADR-0117): картки, що переїдуть, і колонка → значення для запису разом із колонкою
+   * (`{}` — не питати), чи `null` — «Скасувати». Одне питання на всі вибрані картки; порівняння на 409 повторює
+   * перенесення з тими самими значеннями. Діалог малює модуль, функція чекає на його відповідь.
+   */
+  prepareMove?: BoardPrepareMove<T>
   /**
    * Порівняння на 409 одного перенесення (ADR-0116): рядки полів, що відрізняються, словами модуля — що людина
    * хотіла (картка з новою колонкою) і що збережено зараз. Відповідь без `current` цієї картки — повідомлення;
@@ -218,6 +231,7 @@ function BoardBody<T extends RaRecord>(props: BoardBodyProps<T>) {
     cardLabel: props.cardLabel,
     quickCreate: props.quickCreate,
     move: props.move,
+    prepareMove: props.prepareMove,
     container: props.container,
     columnOf: (column) => data.find(({ id }) => id === column),
     onConflict: props.compare ? conflict.open : undefined,
@@ -332,9 +346,9 @@ function BoardCompare<T extends RaRecord>({
           fallback: column,
         })
       }}
-      onOverwrite={({ current, to }) => {
+      onOverwrite={({ current, to, values }) => {
         conflict.close()
-        void actions.moveCards([current], to, { reasonOf })
+        void actions.moveCards([current], to, { reasonOf, values })
       }}
       onClose={conflict.close}
     />
@@ -377,7 +391,9 @@ function BoardKanban<T extends RaRecord>(props: BoardKanbanProps<T>) {
         ? { summary: props.sum.format(sum) }
         : {}),
       header:
-        props.quickCreate && create.canAccess ? (
+        props.quickCreate &&
+        create.canAccess &&
+        (props.quickCreate.columns?.includes(column.id) ?? true) ? (
           <KanbanQuickCreate
             column={column.label}
             label={props.quickCreate.label}

@@ -15,12 +15,14 @@ export const DEALS_RESOURCES: readonly DealsResource[] = [
   {
     name: DEALS,
     label: { uk: "Угоди", en: "Deals", ru: "Сделки", de: "Deals" },
-    actions: CRUD,
+    // «Створити пропозицію» з угоди (ADR-0117): ще й `quotes:create`.
+    actions: [...CRUD, "quote"],
   },
   {
     name: LEADS,
     label: { uk: "Ліди", en: "Leads", ru: "Лиды", de: "Leads" },
-    actions: CRUD,
+    // «Конвертувати» (ADR-0117): ще й `create` на ресурсах, де з'являються записи.
+    actions: [...CRUD, "convert"],
   },
 ]
 
@@ -42,3 +44,24 @@ export const DEFAULT_DEALS_CLIENTS: DealsClients = {
   labelField: "name",
   descriptionField: "code",
 }
+
+/**
+ * Ресурс контактів для конвертації ліда (ADR-0117): `contacts` модуля B1 чи свій ресурс проекту (опція фабрики
+ * `contacts`); поля ті самі, що в клієнтів.
+ */
+export type DealsContacts = DealsClients
+
+/** Контакти за замовчуванням — контакти модуля B1. */
+export const DEFAULT_DEALS_CONTACTS: DealsContacts = {
+  resource: "contacts",
+  labelField: "name",
+  descriptionField: "email",
+}
+
+/** Пропозиції з угоди (ADR-0117): адреса картки пропозиції; без опції кнопки «Створити пропозицію» немає. */
+export interface DealsQuotes {
+  readonly href: (id: string) => string
+}
+
+/** Вид причин програшу в довіднику A6 за замовчуванням: «Відмова» (ADR-0117). */
+export const DEFAULT_LOST_REASON_KIND = "reject"
