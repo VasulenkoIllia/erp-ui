@@ -134,7 +134,8 @@ function ForecastTable({ rows }: { rows: readonly ForecastRow[] }) {
       : format.date(`${id}-01`, "monthYear")
   const number = "text-right tabular-nums"
   return (
-    <Table label={t("forecast.label")}>
+    // Назва самої таблиці: підпис `label` обгортка отримує, лише коли таблиця ширша за контейнер.
+    <Table label={t("forecast.label")} aria-label={t("forecast.label")}>
       <TableHeader>
         <TableRow className={STATIC_ROW}>
           <TableHead className={STICKY_CELL}>
