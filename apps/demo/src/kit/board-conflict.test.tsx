@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/registry/lib/api"
 import {
@@ -12,7 +12,10 @@ import {
   type Deal,
 } from "./board.fixtures"
 
-/** Крок B2a (ADR-0116): дошка з `compare` — 409 одного перенесення показує порівняння замість повідомлення. */
+/**
+ * Крок B2a (ADR-0116): дошка з `compare` — 409 одного перенесення показує порівняння замість повідомлення. Крок B2b
+ * (ADR-0117): повтор із порівняння несе відповідь `prepareMove` і не питає вдруге.
+ */
 
 setupBoardTests()
 
@@ -191,5 +194,25 @@ describe("Board: порівняння на 409", () => {
       await screen.findByText(/«Угода 26» щойно змінив інший користувач/),
     ).toBeInTheDocument()
     expect(within(dialog).getByText(/«Угода 27»/)).toBeInTheDocument()
+  })
+
+  it("повтор із порівняння — з відповіддю `prepareMove`, без другого питання", async () => {
+    const user = userEvent.setup()
+    const server = conflictServer()
+    const prepareMove = vi.fn(() => Promise.resolve({ owner: "Причина" }))
+    boardTest.options = { ...boardTest.options, prepareMove }
+    renderBoard(server)
+    const dialog = await moveToNew(user)
+    await user.click(
+      within(dialog).getByRole("button", { name: "Перемістити в «Нові»" }),
+    )
+    await waitFor(() => {
+      expect(cards("new")).toContain("Угода 27")
+    })
+    expect(prepareMove).toHaveBeenCalledOnce()
+    expect(server.update.mock.lastCall?.[1]).toMatchObject({
+      data: { owner: "Причина", stage: "new" },
+      previousData: { version: 2 },
+    })
   })
 })

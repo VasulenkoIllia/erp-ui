@@ -11,6 +11,7 @@ import {
   LEAD_SOURCES,
   LEAD_STATUSES,
   LEADS,
+  LOST_DEAL_STATUS,
   type Deal,
   type Lead,
 } from "./contract"
@@ -29,6 +30,14 @@ export interface DealsFixtureOptions {
   ) => string | null
   /** Клієнт угоди № i — `id` запису ресурсу клієнтів компанії; за замовчуванням — без клієнта. */
   readonly clientOf?: (index: number, companyId: string | null) => string | null
+  /**
+   * Причина програшу угоди № i в стадії «Програно» — `id` причини довідника A6 компанії (ADR-0117); за
+   * замовчуванням — без причини (засів правил запису не проходить).
+   */
+  readonly lostReasonOf?: (
+    index: number,
+    companyId: string | null,
+  ) => string | null
   /** «Сьогодні» засіву: від нього дати закриття; за замовчуванням — день людини. */
   readonly today?: CalendarDate
 }
@@ -222,22 +231,28 @@ export function createDealsFixtures({
   companyOf = () => null,
   responsibleOf = () => null,
   clientOf = () => null,
+  lostReasonOf = () => null,
   today = todayIn(),
 }: DealsFixtureOptions = {}): DealsFixtures {
   const deals = DEALS_SEED.map((seed, index): Deal => {
     const companyId = companyOf(index)
+    const status = DEAL_STATUSES[seed.status] ?? DEAL_STATUSES[0]
     return {
       id: id("deal", index),
       version: 1,
       companyId,
       title: seed.title[locale],
       description: DEAL_DESCRIPTIONS[locale][index % 2] ?? "",
-      status: DEAL_STATUSES[seed.status] ?? DEAL_STATUSES[0],
+      status,
       clientId: clientOf(index, companyId),
       // Гривні засіву — у копійки контракту (ADR-0056).
       amount: seed.amount === null ? null : seed.amount * 100,
       closeDate: seed.closeIn === null ? null : addDays(today, seed.closeIn),
       responsibleId: responsibleOf(index, companyId, DEALS),
+      lostReasonId:
+        status === LOST_DEAL_STATUS ? lostReasonOf(index, companyId) : null,
+      lostComment: "",
+      quoteId: null,
     }
   })
   const leads = LEADS_SEED.map((seed, index): Lead => {
@@ -253,6 +268,10 @@ export function createDealsFixtures({
       status: LEAD_STATUSES[seed.status] ?? LEAD_STATUSES[0],
       description: "",
       responsibleId: responsibleOf(index, companyId, LEADS),
+      contactId: null,
+      clientId: null,
+      dealId: null,
+      convertedAt: null,
     }
   })
   return { deals, leads }

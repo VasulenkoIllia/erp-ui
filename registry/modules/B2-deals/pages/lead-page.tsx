@@ -1,5 +1,6 @@
 import { useAuthenticated } from "@/lib/ra-core"
-import { useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useRef, useState, type RefObject } from "react"
 import { useParams } from "react-router"
 
 import { AccessButton } from "@/components/erp/access-button"
@@ -30,13 +31,19 @@ import {
 } from "@/lib/extensions"
 import { formatPhone } from "@/lib/phone"
 
-import { LeadFormDialog, usePreloadLeadForm } from "../components/form-dialogs"
+import {
+  LeadConversionDialog,
+  LeadFormDialog,
+  usePreloadLeadConversion,
+  usePreloadLeadForm,
+} from "../components/form-dialogs"
 import { useLeaveAfterHandover } from "../components/handover"
 import { leadName } from "../components/lead-columns"
+import { LeadConverted } from "../components/lead-converted"
 import { DealsDeleteAction } from "../components/record-delete"
 import { useRecordFields } from "../components/record-fields"
 import { useLeadSources, useLeadStatuses } from "../components/statuses"
-import { LEADS, type Lead } from "../contract"
+import { CONVERT_LEAD, DEALS, LEADS, type Lead } from "../contract"
 import type { LeadActionId, LeadFieldId, LeadSectionId } from "../extension"
 import { useDealsModule } from "../module-context"
 import { useDealsT } from "../use-deals-t"
@@ -44,7 +51,8 @@ import { useDealsT } from "../use-deals-t"
 /**
  * Картка ліда на шаблоні Object Page (SPEC §7; ADR-0019, ADR-0116): стан, компанія, телефон і email посиланнями,
  * джерело й відповідальний у шапці, «Нотатки», секції розширення; праворуч — стрічка зі слота `aside` чи «Історія».
- * «Змінити» — форма в діалозі з блокуванням (ADR-0051). Конвертація ліда в угоду — крок B2b.
+ * «Змінити» — форма в діалозі з блокуванням (ADR-0051). «Конвертувати» (ADR-0117) — діалог: контакт, компанія й угода
+ * з ліда; конвертований лід замість кнопки має секцію «Конвертовано» з посиланнями.
  */
 export function LeadPage() {
   const { id = "" } = useParams()
@@ -73,19 +81,32 @@ function LeadCard({ id }: { id: string }) {
   const [isEditing, setEditing] = useState(false)
   const editButton = useRef<HTMLElement | null>(null)
   usePreloadLeadForm("update")
+  const conversion = useConversionDialog(heading)
   const lock = useEditLock({
     resource: LEADS,
     id,
     enabled: extension.leads?.editLock !== false,
   })
-  const header = useLeadHeader(lead, slots.actions, lock, (target) => {
-    editButton.current = target
-    void lock.acquire().then((acquired) => {
-      if (acquired) setEditing(true)
-    })
+  const header = useLeadHeader(lead, slots.actions, lock, {
+    onEdit: (target) => {
+      editButton.current = target
+      void lock.acquire().then((acquired) => {
+        if (acquired) setEditing(true)
+      })
+    },
+    onConvert: conversion.open,
   })
   const sections: (ObjectPageSectionItem & { id: LeadSectionId })[] = lead
     ? [
+        ...(lead.convertedAt
+          ? [
+              {
+                id: "conversion" as const,
+                title: t("lead.sections.conversion"),
+                content: <LeadConverted lead={lead} />,
+              },
+            ]
+          : []),
         {
           id: "description",
           title: t("lead.sections.description"),
@@ -138,25 +159,61 @@ function LeadCard({ id }: { id: string }) {
           }}
         />
       ) : null}
+      {conversion.isOpen && lead ? (
+        <LeadConversionDialog
+          lead={lead}
+          finalFocus={conversion.opener}
+          onClose={conversion.close}
+          onConverted={conversion.converted}
+        />
+      ) : null}
     </>
   )
 }
 
-/** Шапка: ім'я, стан, компанія, телефон, email, джерело, відповідальний і поля розширення. */
-function useLeadHeader(
+/**
+ * Діалог конвертації: хто його відкрив (фокус після закриття) і що перечитати потім — лід і угоди, а також контакти й
+ * клієнтів, де з'явились записи. Невдалу спробу (лід уже конвертував колега) картка теж перечитує. Після конвертації
+ * кнопки вже немає: фокус — на заголовок картки.
+ */
+function useConversionDialog(heading: RefObject<HTMLElement | null>) {
+  const queryClient = useQueryClient()
+  const { clients, contacts } = useDealsModule()
+  usePreloadLeadConversion()
+  const [isOpen, setOpen] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
+  const refresh = () => {
+    for (const resource of [LEADS, DEALS, contacts.resource, clients.resource])
+      void queryClient.invalidateQueries({ queryKey: [resource] })
+  }
+  return {
+    isOpen,
+    opener,
+    open: (target: HTMLElement) => {
+      opener.current = target
+      setOpen(true)
+    },
+    close: () => {
+      setOpen(false)
+      void queryClient.invalidateQueries({ queryKey: [LEADS] })
+    },
+    converted: () => {
+      opener.current = heading.current
+      setOpen(false)
+      refresh()
+    },
+  }
+}
+
+/** Поля шапки ліда: компанія, телефон, email, джерело й відповідальний. */
+function useLeadFields(
   lead: Lead | undefined,
-  slotActions: KeyedChanges<ObjectPageAction, LeadActionId> | undefined,
-  lock: EditLock,
-  onEdit: (opener: HTMLElement) => void,
-): ObjectPageHeader | undefined {
+): (RecordField & { id: LeadFieldId })[] {
   const t = useDealsT()
-  const { extension } = useDealsModule()
-  const statuses = useLeadStatuses()
   const sources = useLeadSources()
-  const extensionFields = useExtensionFields(extension.leads?.fields)
   const { responsible } = useRecordFields()
-  if (!lead) return undefined
-  const fields: (RecordField & { id: LeadFieldId })[] = [
+  if (!lead) return []
+  return [
     {
       id: "organizationName",
       label: t("lead.fields.organizationName"),
@@ -195,7 +252,50 @@ function useLeadHeader(
     },
     responsible.headerField(lead),
   ]
+}
+
+/** Шапка: ім'я, стан, компанія, телефон, email, джерело, відповідальний і поля розширення. */
+function useLeadHeader(
+  lead: Lead | undefined,
+  slotActions: KeyedChanges<ObjectPageAction, LeadActionId> | undefined,
+  lock: EditLock,
+  {
+    onEdit,
+    onConvert,
+  }: {
+    onEdit: (opener: HTMLElement) => void
+    onConvert: (opener: HTMLElement) => void
+  },
+): ObjectPageHeader | undefined {
+  const t = useDealsT()
+  const { extension } = useDealsModule()
+  const statuses = useLeadStatuses()
+  const extensionFields = useExtensionFields(extension.leads?.fields)
+  const fields = useLeadFields(lead)
+  if (!lead) return undefined
   const actions: (ObjectPageAction & { id: LeadActionId })[] = [
+    ...(lead.convertedAt
+      ? []
+      : [
+          {
+            id: "convert" as const,
+            node: (
+              <AccessButton
+                resource={LEADS}
+                action={CONVERT_LEAD}
+                icon="convert"
+                label={t("lead.convert.button")}
+                deniedReason={t("lead.convert.denied")}
+                variant="default"
+                record={lead}
+                lockReason={lock.reason}
+                onClick={(event) => {
+                  onConvert(event.currentTarget)
+                }}
+              />
+            ),
+          },
+        ]),
     {
       id: "edit",
       node: (

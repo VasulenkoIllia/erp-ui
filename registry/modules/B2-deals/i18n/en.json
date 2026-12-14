@@ -17,7 +17,8 @@
     },
     "layouts": {
       "board": "Board",
-      "table": "Table"
+      "table": "Table",
+      "forecast": "Forecast"
     },
     "columns": {
       "title": "Deal",
@@ -66,7 +67,9 @@
         "status": "Stage",
         "amount": "Amount",
         "closeDate": "Expected close",
-        "description": "Description"
+        "description": "Description",
+        "lostReasonId": "Loss reason",
+        "lostComment": "Reason comment"
       },
       "amountHint": "In the company currency. Leave empty if the amount isn't known yet.",
       "created": "Deal created: {{name}}",
@@ -75,13 +78,22 @@
     "fields": {
       "clientId": "Client",
       "amount": "Amount",
-      "closeDate": "Expected close"
+      "closeDate": "Expected close",
+      "lostReasonId": "Loss reason"
     },
     "sections": {
       "description": "Description"
     },
     "noDescription": "No description.",
-    "noAmount": "Not set"
+    "noAmount": "Not set",
+    "quote": {
+      "create": "Create quote",
+      "open": "Open quote",
+      "denied": "You can't create quotes",
+      "noClient": "Choose the deal's client first",
+      "created": "Quote created. Add lines and send it to the client.",
+      "linked": "A quote has already been created from this deal"
+    }
   },
   "close": {
     "none": "Not set",
@@ -169,9 +181,55 @@
       "source": "Source"
     },
     "sections": {
+      "conversion": "Converted",
       "description": "Notes"
     },
-    "noDescription": "No notes."
+    "noDescription": "No notes.",
+    "convert": {
+      "button": "Convert",
+      "denied": "You can't convert leads",
+      "linked": "The lead has already been converted"
+    },
+    "conversion": {
+      "title": "Convert lead",
+      "description": "We will create a contact, a company and a deal from the lead. Pressing again won't create a second contact.",
+      "submit": "Convert",
+      "fields": {
+        "contactMode": "Contact",
+        "contactId": "Existing contact",
+        "clientMode": "Company",
+        "clientId": "Existing company",
+        "dealMode": "Deal",
+        "title": "Deal title",
+        "amount": "Deal amount",
+        "closeDate": "Expected close"
+      },
+      "contactModes": {
+        "new": "New: {{name}}",
+        "existing": "Choose an existing one"
+      },
+      "clientModes": {
+        "new": "New: {{name}}",
+        "existing": "Choose an existing one",
+        "none": "No company"
+      },
+      "dealModes": {
+        "new": "Create a deal",
+        "none": "No deal"
+      },
+      "contactRequired": "Choose a contact",
+      "clientRequired": "Choose a company",
+      "noOrganization": "The lead has no company name: choose an existing one or “No company”",
+      "done": "Lead converted: {{name}}"
+    },
+    "converted": {
+      "at": "Converted {{date}}",
+      "contact": "Contact",
+      "client": "Company",
+      "deal": "Deal",
+      "none": "No company",
+      "noDeal": "No deal"
+    }
   },
   "responsible": {
     "label": "Responsible",
@@ -180,5 +238,39 @@
   },
   "form": {
     "tooLong": "No longer than {{max}} characters"
+  },
+  "lost": {
+    "title": "Why was it lost?",
+    "descriptionSingle": "Deal “{{label}}” moves to “Lost”. The reason will show on the deal card.",
+    "description_one": "{{count}} deal moves to “Lost”. The reason will be the same for all.",
+    "description_other": "{{count}} deals move to “Lost”. The reason will be the same for all.",
+    "confirm": "Move to “Lost”",
+    "keep": "Keep as is",
+    "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "comment": "Comment",
+    "commentOptional": "Comment (optional)",
+    "reasonRequired": "Choose the loss reason",
+    "commentRequired": "This reason needs a comment"
+  },
+  "forecast": {
+    "label": "Forecast by month",
+    "lead": "Open deals by expected close month. The weighted amount accounts for the stage probability.",
+    "columns": {
+      "period": "Period",
+      "count": "Deals",
+      "amount": "Amount",
+      "weighted": "Weighted"
+    },
+    "periods": {
+      "overdue": "Overdue",
+      "later": "Later",
+      "none": "No date"
+    },
+    "total": "Total",
+    "probabilities": "Stage probability: {{list}}.",
+    "stageProbability": "{{label}} {{percent}}",
+    "closedOnly": "The forecast counts open deals only: this tab has none.",
+    "empty": "No open deals match these conditions."
   }
 }

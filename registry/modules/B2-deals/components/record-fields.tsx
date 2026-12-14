@@ -1,7 +1,9 @@
 import { useMemo } from "react"
 
+import { RecordLink } from "@/components/erp/record-link"
 import { useExtensionFields } from "@/lib/extension-fields"
 import type { FilterDefinition } from "@/lib/filters"
+import { RecordLabel } from "@/lib/record-label"
 
 import {
   CLIENT_ID,
@@ -9,6 +11,7 @@ import {
   RESPONSIBLE_ID,
   responsibleExtensionField,
   SOURCE,
+  type DealsClients,
 } from "../contract"
 import { useDealsModule } from "../module-context"
 import { useDealsT } from "../use-deals-t"
@@ -67,5 +70,27 @@ export function useSourceFilter(): FilterDefinition & { id: typeof SOURCE } {
       options: sources.options.map(({ id, label }) => ({ value: id, label })),
     }),
     [t, sources],
+  )
+}
+
+/** Запис ресурсу з опцій фабрики (клієнт, контакт) назвою з сервера; з адресою картки — посиланням. */
+export function SourceRecordValue({
+  source,
+  id,
+}: {
+  source: DealsClients
+  id: string
+}) {
+  const label = (
+    <RecordLabel
+      resource={source.resource}
+      id={id}
+      labelField={source.labelField}
+    />
+  )
+  return source.href ? (
+    <RecordLink to={source.href(id)}>{label}</RecordLink>
+  ) : (
+    label
   )
 }

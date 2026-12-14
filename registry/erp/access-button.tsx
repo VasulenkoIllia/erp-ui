@@ -36,7 +36,8 @@ export function AccessButton({
   ref,
 }: {
   resource: string
-  action: "create" | "update"
+  /** Дія прав: `create`, `update` чи своя дія модуля (`convert`, ADR-0117); підказка редактора — для звичних двох. */
+  action: "create" | "update" | (string & {})
   icon: keyof typeof ACTION_ICONS
   label: string
   /** Причина без права ролі словами модуля: «Немає права змінювати задачі». */

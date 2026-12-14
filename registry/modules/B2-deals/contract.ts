@@ -19,13 +19,32 @@
  * («не вказано»); поля валюти немає. `clientId` — запис ресурсу клієнтів компанії запиту, інакше 422
  * `clientId: invalid`. Дата закриття — календарний день `РРРР-ММ-ДД` (ADR-0112), прострочення — день компанії.
  *
+ * Конвертація ліда, пропозиція з угоди, причина програшу й прогноз (ADR-0117):
+ * - `POST /leads/conversions` (`LEAD_CONVERSIONS`, тіло `leadConversionRequestSchema`) — в одній транзакції клієнт,
+ *   контакт і угода з ліда; лід отримує `contactId`, `clientId`, `dealId`, `convertedAt` і стан `qualified`. Повтор із
+ *   тим самим `requestId` і тілом — 200 з першою конвертацією, з іншим тілом — 409 `request_id_reused`;
+ *   конвертований лід — `deniedActions.convert = "linked"`, 403 раніше за 409 і 422. Право — `leads:convert` і
+ *   `create` на кожному ресурсі, де з'являється запис.
+ * - `POST /deals/:id/quote` з `version` — пропозиція-чернетка ресурсу пропозицій з клієнтом угоди; сервер пише
+ *   `quoteId`. Повторно — 403 `deniedActions.quote = "linked"`, угода без клієнта — 422 `clientId: required`,
+ *   видалена чернетка звільняє угоду. Право — `deals:quote` і `quotes:create`.
+ * - Угода в `lost` має `lostReasonId` — активну причину довідника A6 виду `lostReasonKind` (за замовчуванням
+ *   `reject`) своєї компанії: немає — 422 `lostReasonId: required`, не та — `invalid`; причина з `commentRequired` —
+ *   ще й `lostComment` (`required`). Інша стадія — сервер очищує обидва поля.
+ * - `GET /deals/forecast` з фільтрами списку — рядки прогнозу (`forecastRowSchema`), правила — `forecast-rules.ts`.
+ *
  * Поля, стадії, стани й джерела розширення проекту (ADR-0020) входять у схему через `dealSchemaFor` і
  * `leadSchemaFor`.
  */
 import { z } from "zod"
 
-import { moneyAmountSchema, recordBaseSchema } from "@/lib/api"
+import {
+  listResultSchema,
+  moneyAmountSchema,
+  recordBaseSchema,
+} from "@/lib/api"
 import { isCalendarDate } from "@/lib/dates"
+import type { EndpointMap } from "@/lib/endpoints"
 import {
   extendSchema,
   type ExtensionField,
@@ -34,14 +53,23 @@ import {
 import type { LocalizedText } from "@/lib/localized-text"
 import { statusSchema, type ExtensionStatusChanges } from "@/lib/statuses-core"
 
-import { DEFAULT_DEALS_CLIENTS, type DealsClients } from "./resources"
+import {
+  DEALS,
+  DEFAULT_DEALS_CLIENTS,
+  LEADS,
+  type DealsClients,
+} from "./resources"
 
 export {
   DEALS,
   DEALS_RESOURCES,
   DEFAULT_DEALS_CLIENTS,
+  DEFAULT_DEALS_CONTACTS,
+  DEFAULT_LOST_REASON_KIND,
   LEADS,
   type DealsClients,
+  type DealsContacts,
+  type DealsQuotes,
 } from "./resources"
 
 /** Стадії угоди — колонки дошки воронки; розширення додає свої (`statuses`). */
@@ -55,6 +83,8 @@ export const DEAL_STATUSES = [
 export type DealStatus = (typeof DEAL_STATUSES)[number]
 /** Стадія нової угоди, якщо форма її не передала. */
 export const DEFAULT_DEAL_STATUS: DealStatus = "new"
+/** Стадія програної угоди: запис у ній потребує причини (ADR-0117). */
+export const LOST_DEAL_STATUS = "lost"
 /** Закриті стадії: решта, зокрема стадії розширення, — угода у воронці (прострочення, «Відкриті»). */
 export const CLOSED_DEAL_STATUSES: readonly string[] = ["won", "lost"]
 export const isOpenDealStatus = (status: string) =>
@@ -97,6 +127,17 @@ export const DESCRIPTION_MAX_LENGTH = 10_000
 export const EMAIL_MAX_LENGTH = 254
 /** Найдовший телефон: E.164 — до 15 цифр і «+». */
 export const PHONE_MAX_LENGTH = 16
+/** Найдовший коментар до причини програшу. */
+export const LOST_COMMENT_MAX_LENGTH = 1000
+/** Найдовший ключ ідемпотентності конвертації, як в оплати (ADR-0111). */
+export const REQUEST_ID_MAX_LENGTH = 64
+/** Ресурс довідника причин модуля A6. */
+export const REASONS = "reasons"
+/** Шлях конвертації ліда (ADR-0117): адреса рівня ресурсу лідів, лише `POST`. */
+export const LEAD_CONVERSIONS = `${LEADS}/conversions`
+/** Дії прав над записом понад CRUD (ADR-0117): конвертувати лід, створити пропозицію з угоди. */
+export const CONVERT_LEAD = "convert"
+export const CREATE_QUOTE = "quote"
 
 /** Ключ поля відповідального: той самий у колонці, фільтрі, шапці картки й формі. */
 export const RESPONSIBLE_ID = "responsibleId" as const
@@ -151,6 +192,12 @@ const dealShape = recordBaseSchema.extend({
   amount: moneyAmountSchema.nonnegative().nullable().default(null),
   /** Очікувана дата закриття — календарний день; `null` — не вказано. */
   closeDate: calendarDay.nullable().default(null),
+  /** Причина програшу — `id` запису довідника причин A6; є лише в угоди в `lost` (ADR-0117). */
+  lostReasonId: z.string().min(1).nullable().default(null),
+  /** Коментар до причини програшу; порожній — без коментаря. */
+  lostComment: z.string().max(LOST_COMMENT_MAX_LENGTH).default(""),
+  /** Пропозиція, створена з угоди (`POST /deals/:id/quote`); пише лише сервер. */
+  quoteId: z.string().min(1).nullable().default(null),
 })
 
 const leadShape = recordBaseSchema.extend({
@@ -161,7 +208,22 @@ const leadShape = recordBaseSchema.extend({
   /** E.164: +380…; порожній — не вказано. */
   phone: z.string().max(PHONE_MAX_LENGTH).default(""),
   email: z.string().max(EMAIL_MAX_LENGTH).default(""),
+  /** Конвертація (ADR-0117): контакт, клієнт і угода з ліда та її час; пише лише сервер. */
+  contactId: z.string().min(1).nullable().default(null),
+  clientId: z.string().min(1).nullable().default(null),
+  dealId: z.string().min(1).nullable().default(null),
+  convertedAt: z.iso.datetime({ offset: true }).nullable().default(null),
 })
+
+/** Поля угоди, які пише лише сервер: тіло `POST` і `PATCH` їх не задає. */
+export const DEAL_SERVER_FIELDS = ["quoteId"] as const
+/** Поля ліда, які пише лише сервер: конвертація. */
+export const LEAD_SERVER_FIELDS = [
+  "contactId",
+  CLIENT_ID,
+  "dealId",
+  "convertedAt",
+] as const
 
 /** Те, що схема угоди бере з розширення проекту: нові поля й стадії. */
 export interface DealsSchemaExtension {
@@ -213,3 +275,107 @@ export type Lead = z.output<typeof leadShape> & {
   status: string
   source: string | null
 } & ExtensionValues
+
+/* ---------------------------- Конвертація ліда ---------------------------- */
+
+/** Новий запис із даних ліда. */
+const newRecordChoice = z.object({ mode: z.literal("new") })
+/** Наявний запис, який людина вибрала сама (вікторина B2b: збігу система не шукає). */
+const existingRecordChoice = z.object({
+  mode: z.literal("existing"),
+  id: z.string().min(1),
+})
+
+/**
+ * Тіло `POST /leads/conversions` (ADR-0117): ключ ідемпотентності, лід і його версія, контакт, клієнт і угода.
+ * Помилки полів — з префіксом шляху: `contact.id: invalid`, `client.mode: invalid`, `deal.title: required`.
+ */
+export const leadConversionRequestSchema = z.object({
+  requestId: z.string().min(1).max(REQUEST_ID_MAX_LENGTH),
+  leadId: z.string().min(1),
+  version: z.number().int().min(1),
+  /** Контакт: новий з імені, телефону й email ліда чи наявний. */
+  contact: z.discriminatedUnion("mode", [
+    newRecordChoice,
+    existingRecordChoice,
+  ]),
+  /** Клієнт угоди й організація контакту: новий з назви компанії ліда, наявний чи без клієнта. */
+  client: z.discriminatedUnion("mode", [
+    newRecordChoice,
+    existingRecordChoice,
+    z.object({ mode: z.literal("none") }),
+  ]),
+  /** Угода з ліда (стадія `new`, клієнт конвертації); `null` — без угоди. */
+  deal: z
+    .object({
+      title: dealShape.shape.title,
+      amount: dealShape.shape.amount,
+      closeDate: dealShape.shape.closeDate,
+    })
+    .nullable(),
+})
+export type LeadConversionRequest = z.input<typeof leadConversionRequestSchema>
+export type LeadConversionClientMode = LeadConversionRequest["client"]["mode"]
+
+/** Відповідь конвертації: що створено чи вибрано. */
+export const leadConversionSchema = z.object({
+  id: z.string().min(1),
+  leadId: z.string().min(1),
+  contactId: z.string().min(1),
+  clientId: z.string().min(1).nullable(),
+  dealId: z.string().min(1).nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+})
+export type LeadConversion = z.infer<typeof leadConversionSchema>
+
+/** Тіло `POST /deals/:id/quote`: версія угоди, яку бачила людина. */
+export const dealQuoteRequestSchema = z.object({
+  version: z.number().int().min(1),
+})
+
+/** Відповідь `POST /deals/:id/quote` (201): картка створеної пропозиції ресурсу пропозицій, щонайменше її `id`. */
+export const dealQuoteResponseSchema = z.looseObject({ id: z.string().min(1) })
+
+/* --------------------------------- Прогноз --------------------------------- */
+
+/** Прогноз воронки — підресурс угод у форматі списку (ADR-0117). */
+export const DEAL_FORECAST = `${DEALS}/forecast`
+
+/**
+ * Рядок прогнозу: період (`overdue`, місяць `РРРР-ММ`, `later`, `none`) — він же `id`; кількість відкритих угод, їхня
+ * сума й зважена сума в мінорних одиницях базової валюти компанії.
+ */
+export const forecastRowSchema = z.object({
+  id: z.string().min(1),
+  count: z.number().int().min(0),
+  amount: moneyAmountSchema.min(0),
+  weighted: moneyAmountSchema.min(0),
+})
+export type ForecastRow = z.infer<typeof forecastRowSchema>
+
+/**
+ * Адреси модуля понад загальні адреси ресурсу (ADR-0109). Прогноз стоїть на місці запису (`/deals/:id`), тож сервер
+ * має розпізнати його першим. Пропозицію з угоди клієнт шле дією запису (`runTransition`), як замовлення з пропозиції.
+ */
+export const DEAL_ENDPOINTS = {
+  convertLead: {
+    method: "POST",
+    path: `/${LEAD_CONVERSIONS}`,
+    request: leadConversionRequestSchema,
+    response: leadConversionSchema,
+    norm: "ADR-0117",
+  },
+  quote: {
+    method: "POST",
+    path: `/${DEALS}/:id/${CREATE_QUOTE}`,
+    request: dealQuoteRequestSchema,
+    response: dealQuoteResponseSchema,
+    norm: "ADR-0117",
+  },
+  forecast: {
+    method: "GET",
+    path: `/${DEAL_FORECAST}`,
+    response: listResultSchema(forecastRowSchema),
+    norm: "ADR-0117",
+  },
+} as const satisfies EndpointMap

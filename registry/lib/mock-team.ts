@@ -131,6 +131,8 @@ const ACTION_LABELS: Record<string, LocalizedText> = {
   complete: { uk: "Виконання", en: "Complete" },
   invoice: { uk: "Виставлення рахунку", en: "Create invoice" },
   creditNote: { uk: "Кредит-нота", en: "Credit note" },
+  convert: { uk: "Конвертація ліда", en: "Convert lead" },
+  quote: { uk: "Створення пропозиції", en: "Create quote" },
 }
 const CRUD = ["read", "create", "update", "delete"]
 /**

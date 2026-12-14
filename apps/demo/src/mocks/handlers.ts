@@ -133,9 +133,6 @@ const trash = createDemoTrash()
 /** Модуль I1 «Проекти й задачі» (ADR-0114): проекти, задачі й особисті задачі команди демо. */
 const tasks = createDemoTasks(trash.bin)
 
-/** Модуль B2 «Ліди й угоди» (ADR-0116): воронка угод і ліди команди демо. */
-const deals = createDemoDeals(trash.bin)
-
 // Рахунки з полями розширення проекту (ADR-0020): схема їх пропускає, фікстури їх мають.
 export const invoices = createResourceHandlers({
   resource: "invoices",
@@ -566,6 +563,18 @@ const sales = createSalesMocks({
     hasActive: salesInvoices.hasActive,
   },
   trash: { bin: trash.bin },
+})
+
+/**
+ * Модуль B2 «Ліди й угоди» (ADR-0116, ADR-0117): воронка угод і ліди команди демо; конвертація ліда — в організації
+ * й контакти B1, пропозиція з угоди — чернетка B3, причина програшу — з довідника A6.
+ */
+const deals = createDemoDeals({
+  bin: trash.bin,
+  organizations: contacts.db.organizations,
+  contacts: contacts.db.contacts,
+  reasons: dictionaries.db.reasons,
+  quotes: sales.db.quotes,
 })
 
 /**

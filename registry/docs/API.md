@@ -363,8 +363,16 @@
 
 | Ресурс | Дії права |
 | --- | --- |
-| `deals` | `read`, `create`, `update`, `delete` |
-| `leads` | `read`, `create`, `update`, `delete` |
+| `deals` | `read`, `create`, `update`, `delete`, `quote` |
+| `leads` | `read`, `create`, `update`, `delete`, `convert` |
+
+Свої адреси модуля:
+
+| Адреса | Тіло запиту | Відповідь | Норма |
+| --- | --- | --- | --- |
+| `POST /leads/conversions` | `requestId: string, leadId: string, version: integer, contact: { mode } \| { mode, id }, client: { mode } \| { mode, id }, deal: { title, amount?, closeDate? } \| null` | `id: string, leadId: string, contactId: string, clientId: string \| null, dealId: string \| null, createdAt: string (date-time)` | ADR-0117 |
+| `POST /deals/:id/quote` | `version: integer` | `id: string, …` | ADR-0117 |
+| `GET /deals/forecast` | — | `data: { id, count, amount, weighted }[], total: integer` | ADR-0117 |
 
 ### B3-sales
 

@@ -23,6 +23,8 @@ export interface BoardConflictState<T extends RaRecord> {
   current: T
   /** Колонка, куди переносили. */
   to: string
+  /** Значення з питання `prepareMove` (ADR-0117): «Перемістити в «…»» шле їх знову. */
+  values?: Partial<T>
 }
 
 /**

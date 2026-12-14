@@ -5,6 +5,8 @@
  *     basePath: "/sales",
  *     extension: dealsExtension,
  *     clients: { resource: "organizations", labelField: "name", href: contactsModule.paths.organization },
+ *     contacts: { resource: "contacts", labelField: "name", href: contactsModule.paths.contact },
+ *     quotes: { href: salesModule.paths.quote },
  *   })
  *   <Routes>{dealsModule.routes.map(…)}</Routes>  // чи useRoutes(dealsModule.routes)
  *
@@ -27,8 +29,12 @@ import {
   DEALS,
   DEALS_RESOURCES,
   DEFAULT_DEALS_CLIENTS,
+  DEFAULT_DEALS_CONTACTS,
+  DEFAULT_LOST_REASON_KIND,
   LEADS,
   type DealsClients,
+  type DealsContacts,
+  type DealsQuotes,
   type DealsResource,
 } from "./resources"
 
@@ -54,7 +60,12 @@ export type {
   LeadTabId,
 } from "./extension"
 export type { DealsPaths } from "./module-context"
-export type { DealsClients, DealsResource } from "./resources"
+export type {
+  DealsClients,
+  DealsContacts,
+  DealsQuotes,
+  DealsResource,
+} from "./resources"
 // Типи для файлу розширення й компонентів слотів проекту: не з внутрішніх файлів модуля.
 export type { Deal, Lead } from "./contract"
 export type { ExtensionField } from "@/lib/extension-fields"
@@ -77,6 +88,15 @@ export interface DealsModuleOptions {
   readonly extension?: DealsExtension
   /** Клієнти угоди: ресурс, поле назви й адреса картки; за замовчуванням — `organizations` модуля B1 без посилання. */
   readonly clients?: DealsClients
+  /**
+   * Контакти для конвертації ліда (ADR-0117): ресурс, поле імені й адреса картки; за замовчуванням — `contacts`
+   * модуля B1 без посилання.
+   */
+  readonly contacts?: DealsContacts
+  /** Пропозиції з угоди: адреса картки пропозиції (модуль B3); без опції кнопки «Створити пропозицію» немає. */
+  readonly quotes?: DealsQuotes
+  /** Вид причин програшу в довіднику A6; за замовчуванням `reject` («Відмова»). Сервер проекту тримає той самий. */
+  readonly lostReasonKind?: string
 }
 
 const PAGES = {
@@ -106,6 +126,9 @@ export function createDealsModule({
   basePath = "",
   extension = NO_EXTENSION,
   clients = DEFAULT_DEALS_CLIENTS,
+  contacts = DEFAULT_DEALS_CONTACTS,
+  quotes,
+  lostReasonKind = DEFAULT_LOST_REASON_KIND,
 }: DealsModuleOptions = {}): DealsModule {
   const paths = dealsPaths(basePath)
   return createModule({
@@ -140,6 +163,13 @@ export function createDealsModule({
     ],
     resources: DEALS_RESOURCES,
     context: DealsModuleContext,
-    value: { extension, paths, clients },
+    value: {
+      extension,
+      paths,
+      clients,
+      contacts,
+      lostReasonKind,
+      ...(quotes ? { quotes } : {}),
+    },
   })
 }
