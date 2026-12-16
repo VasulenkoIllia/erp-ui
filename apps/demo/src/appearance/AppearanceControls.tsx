@@ -1,4 +1,11 @@
-import tokens from "@design/palette-tokens.json"
+// Лише палітри: решта файлу (кольори даних) у чанк сторінки не йде.
+import {
+  graphite,
+  indigo,
+  sapphire,
+  teal,
+  terracotta,
+} from "@design/palette-tokens.json"
 import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react"
 import { useId, type ReactNode } from "react"
 
@@ -79,9 +86,11 @@ function OptionGroup<T extends string>({
   )
 }
 
+const PALETTE_TOKENS = { sapphire, graphite, indigo, teal, terracotta }
+
 /** Кружечок палітри: ліва половина — основний колір світлої теми, права — темної. */
 function PaletteSwatch({ palette }: { palette: Palette }) {
-  const { light, dark } = tokens[palette]
+  const { light, dark } = PALETTE_TOKENS[palette]
   return (
     <span
       aria-hidden

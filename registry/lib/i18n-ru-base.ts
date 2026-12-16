@@ -1,10 +1,11 @@
 /**
  * Рядки кіта російською, що завжди в пам'яті (простір імен `erp-ui`, ADR-0110): каркас застосунку (меню,
- * шапка, сесія, вигляд, сповіщення) і загальні рядки компонентів. Ті самі ключі, що в `i18n-uk-base.ts`;
- * входять у `lib/i18n-ru`. Множина: `_one/_few/_many/_other`.
+ * шапка, сесія, вигляд, сповіщення), загальні рядки компонентів і назви кольорів даних. Ті самі ключі, що в
+ * `i18n-uk-base.ts` і `i18n-uk-data-colors.ts`; входять у `lib/i18n-ru`. Множина: `_one/_few/_many/_other`.
  */
 import type { ErpUiTranslation } from "@/registry/lib/i18n-uk"
 import type { ukBase } from "@/registry/lib/i18n-uk-base"
+import type { ukDataColors } from "@/registry/lib/i18n-uk-data-colors"
 
 export const ruBase = {
   common: {
@@ -433,4 +434,16 @@ export const ruBase = {
     // Підпис дії з розширення: заглушка, доки вантажиться чанк генератора (ADR-0087).
     action: "Документ из шаблона",
   },
-} satisfies ErpUiTranslation<typeof ukBase>
+  dataColors: {
+    gray: "Серый",
+    brown: "Коричневый",
+    orange: "Оранжевый",
+    yellow: "Жёлтый",
+    green: "Зелёный",
+    teal: "Бирюзовый",
+    blue: "Синий",
+    purple: "Фиолетовый",
+    pink: "Розовый",
+    red: "Красный",
+  },
+} satisfies ErpUiTranslation<typeof ukBase & typeof ukDataColors>

@@ -4,6 +4,7 @@
  *
  * - `useFormat()` — ті самі функції з локаллю поточної мови інтерфейсу.
  * - Мітки часу в `useFormat()` показуються в поясі користувача з профілю (`lib/user-timezone`).
+ * - Знак валюти замість коду для всього проекту — `setCurrencyDisplay("symbol")` один раз на старті (ADR-0118).
  */
 import { useMemo } from "react"
 
@@ -24,10 +25,13 @@ import {
   minorToDecimal,
   numberSeparators,
   pluralCategory,
+  setCurrencyDisplay,
+  type CurrencyDisplay,
   type DateOptions,
   type DateStyle,
   type DateValue,
   type Money,
+  type MoneyFormatOptions,
   type RelativeOptions,
 } from "@/registry/lib/format-core"
 import { useLanguage } from "@/registry/lib/i18n"
@@ -50,10 +54,13 @@ export {
   minorToDecimal,
   numberSeparators,
   pluralCategory,
+  setCurrencyDisplay,
+  type CurrencyDisplay,
   type DateOptions,
   type DateStyle,
   type DateValue,
   type Money,
+  type MoneyFormatOptions,
   type RelativeOptions,
 }
 
@@ -70,10 +77,11 @@ export function useFormat() {
         formatNumber(value, locale, options),
       percent: (value: number, options?: Intl.NumberFormatOptions) =>
         formatPercent(value, locale, options),
-      money: (money: Money) => formatMoney(money, locale),
+      money: (money: Money, options?: MoneyFormatOptions) =>
+        formatMoney(money, locale, options),
       decimal: (value: string) => formatDecimal(value, locale),
-      price: (price: string, currency: string) =>
-        formatPrice(price, currency, locale),
+      price: (price: string, currency: string, options?: MoneyFormatOptions) =>
+        formatPrice(price, currency, locale, options),
       date: (value: DateValue, style: DateStyle, options?: DateOptions) =>
         formatDate(value, style, locale, { timeZone, ...options }),
       dateRange: (

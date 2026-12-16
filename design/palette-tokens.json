@@ -1703,5 +1703,304 @@
       "violet",
       "magenta"
     ]
+  },
+  "dataColors": {
+    "name": "Кольори даних",
+    "order": [
+      "gray",
+      "brown",
+      "orange",
+      "yellow",
+      "green",
+      "teal",
+      "blue",
+      "purple",
+      "pink",
+      "red"
+    ],
+    "light": {
+      "gray": {
+        "solid": {
+          "css": "oklch(0.625 0.015 260)",
+          "hex": "#828891"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.008 260)",
+          "hex": "#ebeff4"
+        },
+        "foreground": {
+          "css": "oklch(0.505 0.015 260)",
+          "hex": "#60656d"
+        }
+      },
+      "brown": {
+        "solid": {
+          "css": "oklch(0.63 0.07 55)",
+          "hex": "#ab7e60"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.028 55)",
+          "hex": "#feeadd"
+        },
+        "foreground": {
+          "css": "oklch(0.51 0.06 55)",
+          "hex": "#815d44"
+        }
+      },
+      "orange": {
+        "solid": {
+          "css": "oklch(0.635 0.15 50)",
+          "hex": "#d06b26"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.028 50)",
+          "hex": "#ffeade"
+        },
+        "foreground": {
+          "css": "oklch(0.515 0.12 50)",
+          "hex": "#9c4f1c"
+        }
+      },
+      "yellow": {
+        "solid": {
+          "css": "oklch(0.625 0.128 85)",
+          "hex": "#ab8000"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.052 85)",
+          "hex": "#ffedc8"
+        },
+        "foreground": {
+          "css": "oklch(0.51 0.1 85)",
+          "hex": "#80610d"
+        }
+      },
+      "green": {
+        "solid": {
+          "css": "oklch(0.61 0.13 150)",
+          "hex": "#3e9858"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.05 150)",
+          "hex": "#d8f9dd"
+        },
+        "foreground": {
+          "css": "oklch(0.5 0.11 150)",
+          "hex": "#2b7440"
+        }
+      },
+      "teal": {
+        "solid": {
+          "css": "oklch(0.61 0.1 190)",
+          "hex": "#1b9690"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.04 190)",
+          "hex": "#d1f8f4"
+        },
+        "foreground": {
+          "css": "oklch(0.5 0.086 190)",
+          "hex": "#02736e"
+        }
+      },
+      "blue": {
+        "solid": {
+          "css": "oklch(0.625 0.16 255)",
+          "hex": "#3b88e5"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.024 255)",
+          "hex": "#e4f0ff"
+        },
+        "foreground": {
+          "css": "oklch(0.51 0.14 255)",
+          "hex": "#2366b4"
+        }
+      },
+      "purple": {
+        "solid": {
+          "css": "oklch(0.64 0.16 300)",
+          "hex": "#9c72de"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.026 300)",
+          "hex": "#f1ebfe"
+        },
+        "foreground": {
+          "css": "oklch(0.52 0.15 300)",
+          "hex": "#7750b1"
+        }
+      },
+      "pink": {
+        "solid": {
+          "css": "oklch(0.645 0.15 350)",
+          "hex": "#cf639a"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.028 350)",
+          "hex": "#fee7f1"
+        },
+        "foreground": {
+          "css": "oklch(0.52 0.14 350)",
+          "hex": "#a14174"
+        }
+      },
+      "red": {
+        "solid": {
+          "css": "oklch(0.645 0.18 25)",
+          "hex": "#e75653"
+        },
+        "soft": {
+          "css": "oklch(0.95 0.023 25)",
+          "hex": "#fee9e7"
+        },
+        "foreground": {
+          "css": "oklch(0.525 0.16 25)",
+          "hex": "#b43938"
+        }
+      }
+    },
+    "dark": {
+      "gray": {
+        "solid": {
+          "css": "oklch(0.72 0.015 260)",
+          "hex": "#9fa5ae"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.01 260)",
+          "hex": "#2b2e33"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.01 260)",
+          "hex": "#c7cbd1"
+        }
+      },
+      "brown": {
+        "solid": {
+          "css": "oklch(0.72 0.07 55)",
+          "hex": "#c8997b"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.039 55)",
+          "hex": "#3d291a"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.042 55)",
+          "hex": "#e1c4b1"
+        }
+      },
+      "orange": {
+        "solid": {
+          "css": "oklch(0.72 0.15 50)",
+          "hex": "#ee8545"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.065 50)",
+          "hex": "#47230c"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.084 50)",
+          "hex": "#f8bb9a"
+        }
+      },
+      "yellow": {
+        "solid": {
+          "css": "oklch(0.72 0.14 85)",
+          "hex": "#cd9c1f"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.062 85)",
+          "hex": "#3c2b00"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.07 85)",
+          "hex": "#e0c896"
+        }
+      },
+      "green": {
+        "solid": {
+          "css": "oklch(0.72 0.13 150)",
+          "hex": "#62bb78"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.065 150)",
+          "hex": "#11371b"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.077 150)",
+          "hex": "#a7d9b0"
+        }
+      },
+      "teal": {
+        "solid": {
+          "css": "oklch(0.72 0.1 190)",
+          "hex": "#4ab9b2"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.052 190)",
+          "hex": "#003634"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.063 190)",
+          "hex": "#9bd8d3"
+        }
+      },
+      "blue": {
+        "solid": {
+          "css": "oklch(0.72 0.148 255)",
+          "hex": "#60a7ff"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.052 255)",
+          "hex": "#1b2f47"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.08 255)",
+          "hex": "#a8ceff"
+        }
+      },
+      "purple": {
+        "solid": {
+          "css": "oklch(0.72 0.16 300)",
+          "hex": "#b58bf9"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.052 300)",
+          "hex": "#322744"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.093 300)",
+          "hex": "#d4bdff"
+        }
+      },
+      "pink": {
+        "solid": {
+          "css": "oklch(0.72 0.15 350)",
+          "hex": "#e97ab2"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.052 350)",
+          "hex": "#412231"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.098 350)",
+          "hex": "#fcb0d3"
+        }
+      },
+      "red": {
+        "solid": {
+          "css": "oklch(0.72 0.174 25)",
+          "hex": "#ff726b"
+        },
+        "soft": {
+          "css": "oklch(0.3 0.058 25)",
+          "hex": "#47211f"
+        },
+        "foreground": {
+          "css": "oklch(0.84 0.086 25)",
+          "hex": "#feb5ae"
+        }
+      }
+    }
   }
 }

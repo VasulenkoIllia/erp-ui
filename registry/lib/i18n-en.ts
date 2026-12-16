@@ -20,6 +20,7 @@ import { enTimeline } from "@/registry/lib/i18n-en-timeline"
 import { enTrash } from "@/registry/lib/i18n-en-trash"
 import { enBoard } from "@/registry/lib/i18n-en-board"
 import { enCalendar } from "@/registry/lib/i18n-en-calendar"
+import { enDataColors } from "@/registry/lib/i18n-en-data-colors"
 import { enPhotos } from "@/registry/lib/i18n-en-photos"
 import { enRecurrence } from "@/registry/lib/i18n-en-recurrence"
 import { enSetup } from "@/registry/lib/i18n-en-setup"
@@ -1480,5 +1481,6 @@ export const en = {
   ...enBoard,
   ...enPhotos,
   ...enRecurrence,
+  ...enDataColors,
   ...enCalendar,
 } satisfies ErpUiTranslation

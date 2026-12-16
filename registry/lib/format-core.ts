@@ -5,7 +5,8 @@
  *
  * - Локаль — параметр: мова друкованих документів може відрізнятися від мови інтерфейсу.
  * - Гроші — цілі мінорні одиниці + код валюти (SPEC §17): { amount: 4860000, currency: "UAH" } → «48 600,00 ₴».
- *   Гривня — символом «₴», інші валюти — кодом: «1 200,00 USD» (рішення власника 13.10.2026).
+ *   Гривня — символом «₴», інші валюти — кодом: «1 200,00 USD» (рішення власника 13.10.2026). Проект може один раз
+ *   на старті обрати знак для всіх валют: `setCurrencyDisplay("symbol")` → «$1,200.00» (ADR-0118).
  * - Кількість і ціна за одиницю — десяткові рядки контракту (ADR-0056): `formatDecimal`, `formatPrice`.
  * - Дати — лише явні стилі (`DATE_STYLES`); рядок "2026-10-13" — календарна дата без зсуву часового поясу.
  *   «р.» (uk) і «г.» (ru) після року не пишемо, і в періоді теж: «13 жовтня 2026», «жовтень 2026» (SPEC §11,
@@ -148,25 +149,57 @@ export function decimalToMinor(
   return Number.isSafeInteger(asNumber) ? asNumber : minor
 }
 
-/** Гривня — символом «₴», інші валюти — кодом (рішення власника 13.10.2026). */
+/**
+ * Як сума показує валюту: `code` — гривня знаком «₴», інші валюти кодом («1 200,00 USD», рішення власника 13.10.2026);
+ * `symbol` — усі валюти вузьким знаком («$1,200.00», «1 200,00 $»), тобто `narrowSymbol` Intl, а не його `symbol` («US$»).
+ * Місце знака ставить мова.
+ */
+export type CurrencyDisplay = "code" | "symbol"
+
+export interface MoneyFormatOptions {
+  /** Лише для цього виклику; без нього — вибір проекту з `setCurrencyDisplay`. */
+  currencyDisplay?: CurrencyDisplay
+}
+
+let projectCurrencyDisplay: CurrencyDisplay = "code"
+
+/**
+ * Один вибір на проект (ADR-0118): знак замість коду для всіх валют кіта — таблиці, поле суми, друк, змінні шаблону.
+ * Викликати один раз на старті, до першого рендера (поруч із `createI18n`), і на сервері, що форматує суми: уже
+ * показане не перемальовується. Знак вузький («$», а не «US$»), тож він однозначний, лише коли знаки валют проекту не
+ * повторюються (долар США й канадський — обидва «$»). Вибір один на процес: сервер, що форматує суми для кількох
+ * проектів з різним вибором, не викликає цю функцію, а передає `{ currencyDisplay }` у кожен виклик.
+ */
+export function setCurrencyDisplay(display: CurrencyDisplay): void {
+  projectCurrencyDisplay = display
+}
+
 function moneyFormat(
   currency: string,
   locale: string,
+  { currencyDisplay = projectCurrencyDisplay }: MoneyFormatOptions = {},
   options: Intl.NumberFormatOptions = {},
 ): Intl.NumberFormat {
   return numberFormat(locale, {
     style: "currency",
     currency,
-    currencyDisplay: currency === "UAH" ? "narrowSymbol" : "code",
+    currencyDisplay:
+      currency === "UAH" || currencyDisplay === "symbol"
+        ? "narrowSymbol"
+        : "code",
     ...options,
   })
 }
 
-/** Підпис валюти поруч із сумою, як у `formatMoney`: «₴», «USD». */
-export function currencyLabel(currency: string, locale: string): string {
+/** Підпис валюти поруч із сумою, як у `formatMoney`: «₴», «USD» (з `symbol` — «$»). */
+export function currencyLabel(
+  currency: string,
+  locale: string,
+  options?: MoneyFormatOptions,
+): string {
   const code = currency.toUpperCase()
   return (
-    moneyFormat(code, locale)
+    moneyFormat(code, locale, options)
       .formatToParts(0)
       .find((part) => part.type === "currency")?.value ?? code
   )
@@ -184,9 +217,13 @@ export function numberSeparators(locale: string): {
   }
 }
 
-export function formatMoney(money: Money, locale: string): string {
+export function formatMoney(
+  money: Money,
+  locale: string,
+  options?: MoneyFormatOptions,
+): string {
   const currency = money.currency.toUpperCase()
-  const nf = moneyFormat(currency, locale)
+  const nf = moneyFormat(currency, locale, options)
   // Рядок форматується точно (Intl.NumberFormat v3): копійки великих сум не губляться.
   return nf.format(
     minorToDecimal(
@@ -213,10 +250,11 @@ export function formatPrice(
   price: string,
   currency: string,
   locale: string,
+  options?: MoneyFormatOptions,
 ): string {
   const code = currency.toUpperCase()
   const digits = currencyDigits(code)
-  return moneyFormat(code, locale, {
+  return moneyFormat(code, locale, options, {
     minimumFractionDigits: digits,
     maximumFractionDigits: Math.max(digits, fractionLength(price)),
   }).format(price as Intl.StringNumericLiteral)

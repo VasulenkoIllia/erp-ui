@@ -85,6 +85,10 @@ export const PAGES = {
   pickers: lazyWithPreload(() =>
     import("./PickersPage").then((m) => m.PickersPage),
   ),
+  // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
+  selection: lazyWithPreload(() =>
+    import("./SelectionPage").then((m) => m.SelectionPage),
+  ),
   icons: lazyWithPreload(() => import("./IconsPage").then((m) => m.IconsPage)),
   // Курсори: рука, «заборонено» й інші види на живих зразках (ADR-0107).
   cursors: lazyWithPreload(() =>
