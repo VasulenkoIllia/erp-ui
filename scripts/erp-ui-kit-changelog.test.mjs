@@ -177,6 +177,7 @@ const RELEASES_WITH_STEPS_IN_INTRO = [
   { from: "1.6.0", to: "1.7.0", firstStep: "Дошка" },
   { from: "1.7.0", to: "1.7.1", firstStep: "Поле фото" },
   { from: "1.7.1", to: "1.8.0", firstStep: "Мови інтерфейсу" },
+  { from: "1.8.0", to: "1.9.0", firstStep: "Мови проекту" },
 ]
 
 for (const { from, to, firstStep } of RELEASES_WITH_STEPS_IN_INTRO) {
