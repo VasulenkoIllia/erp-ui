@@ -59,6 +59,8 @@ const SHOT_PAGES = {
   fields: "/#/fields",
   forms: "/#/forms",
   pickers: "/#/pickers",
+  // Перемикачі, контекстне меню й колір (крок Л1, ADR-0118): усі стани перемикача й вибору кольору, мітки кольорів.
+  selection: "/#/selection",
   icons: "/#/icons",
   // Курсори (крок Б14, ADR-0107): зразки руки, «заборонено» й інших видів.
   cursors: "/#/cursors",

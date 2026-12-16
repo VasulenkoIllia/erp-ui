@@ -507,6 +507,14 @@ export const CODE_ITEMS = {
     demo: "calendar",
     spec: ["UI08", "§8.1"],
   },
+  "lib/data-colors": {
+    title: "Кольори з даних",
+    description:
+      "DATA_COLORS — набір кіта з 10 кольорів для даних (колір послуги, пріоритету, мітки): у записі назва кольору, а не код; DataColor, dataColorSchema для схеми запису, isDataColor. Значення кольорів — токени тем, однакові в усіх палітрах і перевірені на контраст у світлій і темній темі (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§17"],
+  },
   "lib/amount-in-words": {
     title: "Сума прописом",
     description:
@@ -1746,12 +1754,27 @@ export const CODE_ITEMS = {
     demo: "recurrence",
     spec: ["UI41", "§11"],
   },
+  "lib/i18n-uk-data-colors": {
+    title: "Назви кольорів даних українською",
+    description:
+      "Назви 10 кольорів набору кіта для вибору кольору (ADR-0118): окремий файл, простір імен erp-ui той самий; вантажиться з вибором кольору: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§11"],
+  },
   "lib/i18n-en-recurrence": {
     title: "Рядки повторів англійською",
     description: "Ті самі рядки повторів англійською.",
     status: "beta",
     demo: "recurrence",
     spec: ["UI41", "§11"],
+  },
+  "lib/i18n-en-data-colors": {
+    title: "Назви кольорів даних англійською",
+    description: "Ті самі назви кольорів даних англійською.",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§11"],
   },
   "lib/i18n-uk-calendar": {
     title: "Рядки календаря українською",
@@ -3444,6 +3467,30 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["UI43"],
   },
+  "erp/segmented-control": {
+    title: "Сегментований перемикач",
+    description:
+      "SegmentedControl — ряд кнопок, вибрана одна («Таблиця | Дошка», «Усі | Мої»): радіогрупа Base UI з однією зупинкою Tab і стрілками, значення у форму за name; вимкнено вся група чи варіант, лише читання з пунктирною рамкою, помилка; висота з токена щільності, на дотику зона ≥ --touch-min; у вузькому контейнері сегменти переносяться, fullWidth ділить ширину порівну (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§8.3", "§9", "§10"],
+  },
+  "erp/data-color": {
+    title: "Колір із даних",
+    description:
+      "DataColorDot — кружечок кольору з набору кіта поруч із назвою запису (прикраса, ≥ 3:1 з фоном); DataColorBadge — мітка з м'яким фоном і текстом того ж кольору (≥ 4.5:1), довгий підпис трикрапкою; невідома назва — сірий (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§10"],
+  },
+  "erp/data-color-picker": {
+    title: "Вибір кольору",
+    description:
+      "DataColorPicker — 10 кольорів набору кіта радіогрупою: кожен названий для скрінрідера, вибраний — галочка, кільце й назва поруч; значення — назва кольору у форму за name; вимкнено, лише читання, помилка; на дотику кружечки більші з проміжком (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§8.3", "§9", "§10"],
+  },
   "erp/copyable-value": {
     title: "Значення з «Копіювати»",
     description:
@@ -4083,6 +4130,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "appearance",
   },
+  "ui/context-menu": {
+    title: "Контекстне меню",
+    description:
+      "Base UI ContextMenu: меню правим кліком, на дотику — довгим натиском; пункти, перемикачі, прапорці, підменю, як у ui/dropdown-menu. Лише повторює дії видимої кнопки «⋯»: скрінрідер про нього не скаже (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§10"],
+  },
   "ui/empty": {
     title: "Порожній блок",
     description: "Основа станів сторінки: іконка, заголовок, опис, дії.",
@@ -4719,6 +4774,7 @@ export const CONTRACT_LAYER = {
     "company",
     "company-scope",
     "currency-conversion",
+    "data-colors",
     "dates",
     "document-lifecycle",
     "document-lines",
@@ -4794,6 +4850,8 @@ export const LIGHT_SET = [
   "erp/auth-card",
   "erp/confirm-dialog",
   "erp/copy-button",
+  "erp/data-color",
+  "erp/data-color-picker",
   "erp/data-table",
   "erp/date-input",
   "erp/error-boundary",
@@ -4815,6 +4873,7 @@ export const LIGHT_SET = [
   "erp/photo-input",
   "erp/photo-strip",
   "erp/product-grid",
+  "erp/segmented-control",
   "erp/status-badge",
   "erp/user-menu",
 ]

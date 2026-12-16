@@ -1,9 +1,11 @@
 /**
  * Рядки кіта німецькою, що завжди в пам'яті (простір імен `erp-ui`, ADR-0110): каркас застосунку й загальні
- * рядки компонентів. Ті самі ключі, що в `i18n-uk-base.ts`; входять у `lib/i18n-de`. Множина: `_one/_other`.
+ * рядки компонентів, назви кольорів даних. Ті самі ключі, що в `i18n-uk-base.ts` і `i18n-uk-data-colors.ts`;
+ * входять у `lib/i18n-de`. Множина: `_one/_other`.
  */
 import type { ErpUiTranslation } from "@/registry/lib/i18n-uk"
 import type { ukBase } from "@/registry/lib/i18n-uk-base"
+import type { ukDataColors } from "@/registry/lib/i18n-uk-data-colors"
 
 export const deBase = {
   common: {
@@ -435,4 +437,16 @@ export const deBase = {
   documentGenerator: {
     action: "Dokument aus Vorlage",
   },
-} satisfies ErpUiTranslation<typeof ukBase>
+  dataColors: {
+    gray: "Grau",
+    brown: "Braun",
+    orange: "Orange",
+    yellow: "Gelb",
+    green: "Grün",
+    teal: "Türkis",
+    blue: "Blau",
+    purple: "Lila",
+    pink: "Rosa",
+    red: "Rot",
+  },
+} satisfies ErpUiTranslation<typeof ukBase & typeof ukDataColors>

@@ -45,7 +45,8 @@
       "forms": "Forms",
       "pickers": "Picker & details",
       "invoice": "Invoice",
-      "organization": "Organization"
+      "organization": "Organization",
+      "selection": "Switches, menus & colour"
     },
     "pagesShort": {
       "appearance": "Theme",
@@ -209,7 +210,7 @@
     },
     "numbers": {
       "title": "Numbers & amounts",
-      "description": "Money is integer minor units + currency code; hryvnia shows ₴, other currencies show their code.",
+      "description": "Money is integer minor units + currency code; hryvnia shows ₴, other currencies show their code, or a symbol if the project chooses so.",
       "number": "Number",
       "percent": "Percent",
       "quantity": "Document line quantity",
@@ -219,6 +220,8 @@
       "negative": "Negative amount",
       "usd": "Amount in dollars",
       "eur": "Amount in euros",
+      "usdSymbol": "Amount in US dollars with a symbol (project choice)",
+      "eurSymbol": "Amount in euros with a symbol (project choice)",
       "big": "Large amount without losing kopecks"
     },
     "dates": {
@@ -810,7 +813,11 @@
     "time": {
       "title": "Time",
       "description": "24 hours, from 00:00 to 23:59.",
-      "start": "Meeting starts"
+      "start": "Meeting starts",
+      "empty": "Meeting ends",
+      "invalid": "Time that does not exist",
+      "readOnly": "Read-only",
+      "disabled": "Disabled"
     },
     "range": {
       "title": "Period",
@@ -1551,6 +1558,68 @@
     "samples": {
       "title": "How the text names skipped days",
       "description": "A card or a list that only shows the repeat uses the same text."
+    }
+  },
+  "selectionPage": {
+    "title": "Switches, menus and colour",
+    "lead": "Small parts for a project with its own server on the light set: segmented control, context menu, colour from data and colour picker (ADR-0118).",
+    "stored": "Stored: {{value}}",
+    "segmented": {
+      "title": "Segmented control",
+      "description": "A row of buttons with one selected. One Tab stop, arrow keys between options; segments wrap in a narrow container.",
+      "view": "View",
+      "table": "Table",
+      "board": "Board",
+      "calendar": "Calendar",
+      "iconsOnly": "View (icons only)",
+      "scope": "Records",
+      "all": "All",
+      "mine": "Mine",
+      "access": "Access to “Invoices”",
+      "open": "Open",
+      "readOnly": "Read-only",
+      "closed": "Closed",
+      "fullWidth": "Full width of a narrow column",
+      "readOnlyLabel": "Read-only: no permission to change",
+      "disabled": "Disabled",
+      "invalid": "Who can see the record",
+      "invalidError": "Choose who can see the record."
+    },
+    "contextMenu": {
+      "title": "Context menu",
+      "description": "A right click on a row (a long press on a phone) opens the same actions as the “⋯” button. The menu only repeats visible actions: a screen reader does not announce it.",
+      "list": "Invoices",
+      "more": "Actions: {{name}}",
+      "open": "Open",
+      "duplicate": "Duplicate",
+      "archive": "Archive",
+      "delete": "Delete",
+      "done": "Last action: {{action}}, {{name}}",
+      "none": "No actions yet"
+    },
+    "colors": {
+      "title": "Colour from data",
+      "description": "The colour of a service or priority from the kit set: a dot next to the name or a label. The name is always there, colour is never the only cue.",
+      "services": "Services",
+      "badges": "Labels in every colour",
+      "unknown": "A colour outside the set (“#3355dd”) is shown grey",
+      "long": "Support for foreign trade contracts with currency control"
+    },
+    "picker": {
+      "title": "Colour picker",
+      "description": "The 10 colours of the kit set; the data stores the colour name. Arrow keys move between colours, the selected one has a check mark, a ring and its name next to it.",
+      "label": "Service colour",
+      "readOnly": "Read-only",
+      "disabled": "Disabled",
+      "invalid": "Priority colour",
+      "required": "Choose a colour."
+    },
+    "services": {
+      "consulting": "Consulting",
+      "bookkeeping": "Bookkeeping",
+      "reports": "Reporting",
+      "payroll": "Payroll",
+      "audit": "Audit"
     }
   }
 }

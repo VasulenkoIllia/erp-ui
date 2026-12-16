@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import {
   currencyDigits,
+  currencyLabel,
   decimalToMinor,
   formatDate,
   formatDateRange,
@@ -15,6 +16,7 @@ import {
   isoWeek,
   minorToDecimal,
   pluralCategory,
+  setCurrencyDisplay,
   useFormat,
 } from "@/registry/lib/format"
 import { LOCALES } from "@/registry/lib/i18n"
@@ -47,6 +49,55 @@ describe("числа й суми", () => {
     expect(formatMoney({ amount: 120_000, currency: "usd" }, EN)).toBe(
       `USD${NBSP}1,200.00`,
     )
+  })
+
+  describe("знак валюти замість коду (ADR-0118)", () => {
+    afterEach(() => {
+      setCurrencyDisplay("code")
+    })
+
+    it("вибір проекту діє на суму, ціну й підпис поля; місце знака ставить мова", () => {
+      setCurrencyDisplay("symbol")
+      const usd = { amount: 123_456, currency: "USD" }
+      expect(formatMoney(usd, EN)).toBe("$1,234.56")
+      expect(formatMoney(usd, UK)).toBe(`1${NBSP}234,56${NBSP}$`)
+      expect(formatMoney({ amount: 120_000, currency: "EUR" }, DE)).toBe(
+        `1.200,00${NBSP}€`,
+      )
+      expect(formatPrice("12.5", "usd", EN)).toBe("$12.50")
+      expect(currencyLabel("usd", UK)).toBe("$")
+      // Гривня й так знаком.
+      expect(formatMoney({ amount: 4_860_000, currency: "UAH" }, UK)).toBe(
+        `48${NBSP}600,00${NBSP}₴`,
+      )
+      const { result } = renderHook(() => useFormat())
+      expect(result.current.money(usd)).toBe(`1${NBSP}234,56${NBSP}$`)
+    })
+
+    it("без вибору — як раніше; параметр виклику сильніший за вибір проекту", () => {
+      const usd = { amount: 120_000, currency: "USD" }
+      expect(currencyLabel("USD", UK)).toBe("USD")
+      expect(formatMoney(usd, EN, { currencyDisplay: "symbol" })).toBe(
+        "$1,200.00",
+      )
+      setCurrencyDisplay("symbol")
+      expect(formatMoney(usd, EN, { currencyDisplay: "code" })).toBe(
+        `USD${NBSP}1,200.00`,
+      )
+      expect(formatPrice("1.5", "USD", EN, { currencyDisplay: "code" })).toBe(
+        `USD${NBSP}1.50`,
+      )
+      expect(currencyLabel("USD", UK, { currencyDisplay: "code" })).toBe("USD")
+      // Параметр без значення — вибір проекту.
+      expect(formatMoney(usd, EN, { currencyDisplay: undefined })).toBe(
+        "$1,200.00",
+      )
+      const { result } = renderHook(() => useFormat())
+      expect(result.current.price("2.5", "USD")).toBe(`2,50${NBSP}$`)
+      expect(result.current.money(usd, { currencyDisplay: "code" })).toBe(
+        `1${NBSP}200,00${NBSP}USD`,
+      )
+    })
   })
 
   it("мінорні одиниці без похибок float, з урахуванням знаків валюти", () => {

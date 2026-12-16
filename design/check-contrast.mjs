@@ -77,13 +77,45 @@ export const ADVISORY = [
   ["chart5", "card", 3],
 ]
 
+/**
+ * Кольори даних (ADR-0118), однакові в усіх палітрах, — на поверхнях кожної палітри (сторінка, картка, меню, ховер
+ * і вибраний рядок, бічна панель): кружечок і кружечок вибору кольору ≥ 3:1, текст мітки на її м'якому фоні й текст
+ * кольору на поверхні ≥ 4.5:1.
+ */
+export function dataColorPairs(dataColors) {
+  return dataColors.order.flatMap((name) => {
+    const [solid, soft, fg] = ["solid", "soft", "foreground"].map(
+      (role) => `data.${name}.${role}`,
+    )
+    return [
+      [fg, soft, 4.5],
+      [fg, "card", 4.5],
+      [fg, "background", 4.5],
+      [fg, "muted", 4.5],
+      [fg, "accent", 4.5],
+      [solid, "card", 3],
+      [solid, "background", 3],
+      [solid, "popover", 3],
+      [solid, "muted", 3],
+      [solid, "accent", 3],
+      [solid, "sidebar", 3],
+    ]
+  })
+}
+
 /** Похідні токени: так само, як --color-primary-hover у generate-themes.mjs. */
 const DERIVED = {
   primaryHover: (mode) => mixOklab(mode.primary.css, mode.foreground.css, 0.15),
 }
 
-function color(mode, key) {
+function color(mode, key, data) {
   if (DERIVED[key]) return DERIVED[key](mode)
+  const dataKey = /^data\.(\w+)\.(\w+)$/.exec(key)
+  if (dataKey) {
+    const token = data?.[dataKey[1]]?.[dataKey[2]]
+    if (!token?.css) throw new Error(`Немає кольору даних ${key}`)
+    return token.css
+  }
   const chart = /^chart(\d)$/.exec(key)
   if (chart) return mode.charts[Number(chart[1]) - 1]
   const token = mode[key]
@@ -91,15 +123,17 @@ function color(mode, key) {
   return token.css
 }
 
-function evaluate(tokens, pairs) {
+function evaluate({ dataColors, ...palettes }, pairs) {
   const rows = []
-  for (const [palette, p] of Object.entries(tokens)) {
+  for (const [palette, p] of Object.entries(palettes)) {
     for (const modeName of ["light", "dark"]) {
       const mode = p[modeName]
+      const data = dataColors?.[modeName]
       for (const [fg, bg, min] of pairs) {
         const ratio =
-          Math.round(contrastRatio(color(mode, fg), color(mode, bg)) * 100) /
-          100
+          Math.round(
+            contrastRatio(color(mode, fg, data), color(mode, bg, data)) * 100,
+          ) / 100
         rows.push({
           palette,
           mode: modeName,
@@ -115,8 +149,9 @@ function evaluate(tokens, pairs) {
 }
 
 export function checkContrast(tokens) {
+  if (!tokens.dataColors) throw new Error("Немає кольорів даних (dataColors)")
   return {
-    report: evaluate(tokens, PAIRS),
+    report: evaluate(tokens, [...PAIRS, ...dataColorPairs(tokens.dataColors)]),
     advisory: evaluate(tokens, ADVISORY),
   }
 }

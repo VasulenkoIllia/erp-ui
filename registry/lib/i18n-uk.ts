@@ -9,6 +9,7 @@ import { ukAccess } from "@/registry/lib/i18n-uk-access"
 import { ukAudit } from "@/registry/lib/i18n-uk-audit"
 import { ukBase } from "@/registry/lib/i18n-uk-base"
 import { ukCompany } from "@/registry/lib/i18n-uk-company"
+import { ukDataColors } from "@/registry/lib/i18n-uk-data-colors"
 import { ukDevPanel } from "@/registry/lib/i18n-uk-dev-panel"
 import { ukDocuments } from "@/registry/lib/i18n-uk-documents"
 import { ukDocumentGenerator } from "@/registry/lib/i18n-uk-document-generator"
@@ -77,6 +78,7 @@ export const uk = {
   ...ukPhotos,
   ...ukRecurrence,
   ...ukCalendar,
+  ...ukDataColors,
 }
 
 export type ErpUiMessages = typeof uk
@@ -92,6 +94,7 @@ export const ukParts: Readonly<Record<string, object>> = {
   ukBoard,
   ukCalendar,
   ukCompany,
+  ukDataColors,
   ukDevPanel,
   ukDocumentGenerator,
   ukDocumentLines,

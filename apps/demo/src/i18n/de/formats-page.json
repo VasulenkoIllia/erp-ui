@@ -13,7 +13,7 @@
     },
     "numbers": {
       "title": "Zahlen und Beträge",
-      "description": "Geld: ganze Kopeken plus Währungscode; Hrywnja mit „₴“ nach dem Betrag, andere Währungen mit Code.",
+      "description": "Geld: ganze Kopeken plus Währungscode; Hrywnja mit „₴“ nach dem Betrag, andere Währungen mit Code oder mit Symbol, wenn das Projekt es so wählt.",
       "number": "Zahl",
       "percent": "Prozent",
       "quantity": "Menge einer Belegzeile",
@@ -23,6 +23,8 @@
       "negative": "Negativer Betrag",
       "usd": "Betrag in Dollar",
       "eur": "Betrag in Euro",
+      "usdSymbol": "Betrag in US-Dollar mit Symbol (Projektwahl)",
+      "eurSymbol": "Betrag in Euro mit Symbol (Projektwahl)",
       "big": "Großer Betrag ohne Verlust der Kopeken"
     },
     "dates": {
