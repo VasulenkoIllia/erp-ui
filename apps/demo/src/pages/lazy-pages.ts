@@ -85,6 +85,10 @@ export const PAGES = {
   pickers: lazyWithPreload(() =>
     import("./PickersPage").then((m) => m.PickersPage),
   ),
+  // Вхід і безпека легкого набору: пароль ще раз, код, застосунок, сесії, автовихід (ADR-0119).
+  lightAccess: lazyWithPreload(() =>
+    import("./LightAccessPage").then((m) => m.LightAccessPage),
+  ),
   // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
   selection: lazyWithPreload(() =>
     import("./SelectionPage").then((m) => m.SelectionPage),

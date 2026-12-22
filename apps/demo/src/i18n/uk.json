@@ -46,7 +46,8 @@
       "pickers": "Вибір і реквізити",
       "invoice": "Рахунок",
       "organization": "Організація",
-      "selection": "Перемикачі, меню й колір"
+      "selection": "Перемикачі, меню й колір",
+      "lightAccess": "Доступ для свого сервера"
     },
     "pagesShort": {
       "appearance": "Вигляд",

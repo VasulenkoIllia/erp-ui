@@ -1,30 +1,17 @@
 import * as React from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLogout } from "@/registry/lib/ra-core"
-import { toast } from "sonner"
 
 import { useAuthMethods, useErpAuthProvider } from "@/registry/erp/auth-layout"
+import { SessionTimeout } from "@/registry/erp/session-timeout"
 import { useRefreshMe, useResetUserData } from "@/registry/hooks/use-me"
 import { isApiError } from "@/registry/lib/api"
 import { ME_QUERY_KEY, type Me } from "@/registry/lib/auth"
-import { useErpUiT } from "@/registry/lib/i18n"
 import {
   getSessionExpiresAt,
-  lastActivity,
-  markActivity,
   subscribeAuthEvents,
   subscribeSessionExpiry,
-  trackActivity,
 } from "@/registry/lib/session"
-import { Button } from "@/registry/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/registry/ui/dialog"
 
 /** Запити ra-core ("auth", …), що на 401 самі ведуть на вхід. */
 const RA_SELF_LOGOUT = new Set([
@@ -32,9 +19,6 @@ const RA_SELF_LOGOUT = new Set([
   "getPermissions",
   "handleCallback",
 ])
-
-const mmss = (seconds: number) =>
-  `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`
 
 /**
  * Охорона сесії (ADR-0010) — ставиться один раз, коли користувач увійшов:
@@ -45,11 +29,11 @@ const mmss = (seconds: number) =>
  * - на нулі — вихід і сторінка входу (без мережі — лише тут: дані однаково ховаються);
  * - 401 у будь-якому запиті кешу (сервер завершив сесію) — сторінка входу, як для dataProvider;
  * - вихід в іншій вкладці виходить і тут; вхід в іншій вкладці оновлює профіль.
- * Бездіяльність рахується по всіх вкладках разом (lib/session).
+ * Попередження й відлік — `erp/session-timeout`; бездіяльність рахується по всіх вкладках разом (lib/session).
  */
 export function SessionGuard({
   idleMinutes: idleOverride,
-  warnSeconds = 60,
+  warnSeconds,
 }: {
   /**
    * Автовихід після бездіяльності, хв. Без пропса — політика сервера (`idleTimeoutMinutes` з
@@ -58,7 +42,6 @@ export function SessionGuard({
   idleMinutes?: number | null
   warnSeconds?: number
 }) {
-  const t = useErpUiT()
   const provider = useErpAuthProvider()
   // Поки політика сервера не завантажилась (чи не завантажилась зовсім), автовихід через
   // бездіяльність не діє; термін сесії сервера діє завжди.
@@ -74,18 +57,9 @@ export function SessionGuard({
     getSessionExpiresAt,
     () => null,
   )
-  const [now, setNow] = React.useState(() => Date.now())
   const signedOut = React.useRef(false)
-
-  React.useEffect(() => trackActivity(), [])
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now())
-    }, 1000)
-    return () => {
-      clearInterval(timer)
-    }
-  }, [])
+  // «Вийти» надіслано, сервер ще не відповів.
+  const isSigningOut = React.useRef(false)
 
   React.useEffect(
     () =>
@@ -136,69 +110,36 @@ export function SessionGuard({
     [logout, queryClient],
   )
 
-  // Вихід за таймером: без мережі сервер не відповість, але дані на екрані однаково ховаємо —
-  // людина могла відійти від комп'ютера.
-  const expire = React.useCallback(() => {
-    signedOut.current = true
-    void logout().catch(() => logout({ remote: true }))
-  }, [logout])
-
-  // Вихід кнопкою: сесія на сервері має закінчитись, інакше людина думатиме, що вийшла (чужий ПК).
-  const signOut = () => {
-    signedOut.current = true
-    logout().catch(() => {
-      signedOut.current = false
-      toast.error(t("auth.session.signOutFailed"))
-    })
-  }
-
-  const sessionLeft = expiresAt
-    ? Math.ceil((Date.parse(expiresAt) - now) / 1000)
-    : Number.POSITIVE_INFINITY
-  const idleLeft = idleMinutes
-    ? Math.ceil((lastActivity() + idleMinutes * 60_000 - now) / 1000)
-    : Number.POSITIVE_INFINITY
-  const left = Math.min(sessionLeft, idleLeft)
-  const idle = idleLeft <= sessionLeft
-  const open = left <= warnSeconds && left > 0
-
-  React.useEffect(() => {
-    if (left > 0 || signedOut.current) return
-    expire()
-  }, [left, expire])
-
-  const extend = () => {
-    markActivity(Date.now() + 10_000)
-    void provider.extendSession().catch(() => {
-      // Сесія вже закінчилась — відлік дійде до нуля й поведе на вхід.
-    })
-  }
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) extend()
+    <SessionTimeout
+      idleMinutes={idleMinutes}
+      expiresAt={expiresAt}
+      warnSeconds={warnSeconds}
+      onExtend={() => provider.extendSession()}
+      // Вихід кнопкою: сесія на сервері має закінчитись, інакше людина думатиме, що вийшла (чужий ПК).
+      onSignOut={async () => {
+        signedOut.current = true
+        isSigningOut.current = true
+        try {
+          await logout()
+        } catch (error) {
+          signedOut.current = false
+          throw error
+        } finally {
+          isSigningOut.current = false
+        }
       }}
-    >
-      <DialogContent showCloseButton={false} role="alertdialog">
-        <DialogHeader>
-          <DialogTitle>
-            {idle ? t("auth.session.idleTitle") : t("auth.session.title")}
-          </DialogTitle>
-          <DialogDescription>
-            {t("auth.session.description", {
-              time: mmss(Math.max(0, Number.isFinite(left) ? left : 0)),
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={signOut}>
-            {t("auth.session.signOut")}
-          </Button>
-          <Button onClick={extend}>{t("auth.session.extend")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      // Вихід за таймером: без мережі сервер не відповість, але дані на екрані однаково ховаємо.
+      onExpire={() => {
+        // Час скінчився, поки «Вийти» чекає на сервер: дані ховаємо одразу; не вийде — людина побачить сповіщення.
+        if (isSigningOut.current) {
+          void logout({ remote: true })
+          return
+        }
+        if (signedOut.current) return
+        signedOut.current = true
+        void logout().catch(() => logout({ remote: true }))
+      }}
+    />
   )
 }

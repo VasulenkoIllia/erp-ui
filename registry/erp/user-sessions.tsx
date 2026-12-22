@@ -1,19 +1,13 @@
 import * as React from "react"
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 
-import { DeviceIcon, deviceLabel } from "@/registry/erp/account-devices"
-import {
-  useAuthErrorText,
-  useErpAuthProvider,
-} from "@/registry/erp/auth-layout"
+import { useErpAuthProvider } from "@/registry/erp/auth-layout"
 import { PageState, SectionSkeleton } from "@/registry/erp/page-state"
-import { DeniedAction } from "@/registry/erp/permission-gate"
+import { SessionList } from "@/registry/erp/session-list"
 import { useRefreshAccess } from "@/registry/erp/user-access-data"
 import { useCompanyId } from "@/registry/hooks/use-company"
 import { isApiError } from "@/registry/lib/api"
 import { companyScope } from "@/registry/lib/company-scope"
-import { useFormat } from "@/registry/lib/format"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukAccess } from "@/registry/lib/i18n-uk-access"
 import { ukSecurity } from "@/registry/lib/i18n-uk-security"
@@ -21,7 +15,6 @@ import {
   ADMIN_QUERY_KEYS,
   type AdminSession,
 } from "@/registry/lib/security-policy"
-import { Badge } from "@/registry/ui/badge"
 import { Button } from "@/registry/ui/button"
 import { Field, FieldLabel } from "@/registry/ui/field"
 import { Input } from "@/registry/ui/input"
@@ -31,103 +24,6 @@ import { Spinner } from "@/registry/ui/spinner"
  * Сесії для адміністратора (ADR-0013): сесії одного користувача з «Завершити» і активні сесії всієї
  * компанії з пошуком за ім'ям чи email (право `users:update`).
  */
-
-function SessionRow({
-  session,
-  showUser,
-  ending,
-  disabled = false,
-  deniedReason,
-  onEnd,
-}: {
-  session: AdminSession
-  showUser?: boolean
-  ending: boolean
-  /** Ще невідомо, чи можна завершити (каталог ролей вантажиться). */
-  disabled?: boolean
-  /** Чому завершити не можна («стеля», ADR-0034); без неї — кнопка «Завершити». */
-  deniedReason?: string
-  onEnd: () => void
-}) {
-  const t = useErpUiT(ukAccess, ukSecurity)
-  const format = useFormat()
-  const device = deviceLabel(session.device, t)
-  const endLabel = t("userAccess.endSessionFor", {
-    name: session.user.name,
-    device,
-  })
-  return (
-    <li className="flex flex-col gap-3 p-3 @md:flex-row @md:items-center">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <DeviceIcon device={session.device} />
-        <div className="min-w-0 flex-1">
-          {showUser ? (
-            <p className="truncate font-medium">
-              {session.user.name}
-              <span className="font-normal text-muted-foreground">
-                {` · ${session.user.email}`}
-              </span>
-            </p>
-          ) : null}
-          <p
-            className={
-              showUser
-                ? "flex flex-wrap items-center gap-2 text-sm"
-                : "flex flex-wrap items-center gap-2 font-medium"
-            }
-          >
-            {device}
-            {session.current ? (
-              <Badge variant="success">{t("userAccess.current")}</Badge>
-            ) : null}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {[
-              session.location,
-              session.ip ? t("auth.signIns.ip", { ip: session.ip }) : "",
-              session.current
-                ? t("auth.devices.activeNow")
-                : t("auth.devices.lastActive", {
-                    when: format.relative(session.lastActiveAt),
-                  }),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {session.impersonatedBy ? (
-            <p className="text-sm text-warning-foreground">
-              {t("auth.devices.impersonatedBy", {
-                name: session.impersonatedBy,
-              })}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {session.current ? null : deniedReason ? (
-        <DeniedAction
-          reason={deniedReason}
-          size="sm"
-          className="self-start @md:self-center"
-          aria-label={endLabel}
-        >
-          {t("userAccess.endSession")}
-        </DeniedAction>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start @md:self-center"
-          disabled={ending || disabled}
-          aria-label={endLabel}
-          onClick={onEnd}
-        >
-          {ending ? <Spinner aria-hidden /> : null}
-          {t("userAccess.endSession")}
-        </Button>
-      )}
-    </li>
-  )
-}
 
 /**
  * Сесії одного користувача з відповіді `GET /users/:id/access`: «Завершити» кожну. Людина понад
@@ -148,47 +44,17 @@ export function UserSessionsList({
   checking?: boolean
   showReason?: boolean
 }) {
-  const t = useErpUiT(ukAccess, ukSecurity)
   const provider = useErpAuthProvider()
-  const errorText = useAuthErrorText()
   const refresh = useRefreshAccess()
-  const [ending, setEnding] = React.useState<string | null>(null)
-  if (!sessions.length)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("userAccess.noSessions")}
-      </p>
-    )
   const list = (
-    <ul
-      className="divide-y rounded-lg border"
-      aria-label={t("userAccess.sessionsTitle")}
-    >
-      {sessions.map((session) => (
-        <SessionRow
-          key={session.id}
-          session={session}
-          ending={ending === session.id}
-          disabled={checking}
-          deniedReason={deniedReason}
-          onEnd={() => {
-            setEnding(session.id)
-            provider.admin
-              .endSession(session.id)
-              .then(() => {
-                toast.success(t("userAccess.sessionEnded"))
-                return refresh(userId)
-              })
-              .catch((failure: unknown) => {
-                toast.error(errorText(failure))
-              })
-              .finally(() => {
-                setEnding(null)
-              })
-          }}
-        />
-      ))}
-    </ul>
+    <SessionList
+      owner="other"
+      sessions={sessions}
+      deniedReason={deniedReason}
+      disabled={checking}
+      onEnd={({ id }) => provider.admin.endSession(id)}
+      onEnded={() => refresh(userId)}
+    />
   )
   const endable = sessions.some((session) => !session.current)
   return deniedReason && showReason && endable ? (
@@ -210,11 +76,9 @@ export function ActiveSessionsSection() {
   const t = useErpUiT(ukAccess, ukSecurity)
   const provider = useErpAuthProvider()
   const queryClient = useQueryClient()
-  const errorText = useAuthErrorText()
   const ids = React.useId()
   const [search, setSearch] = React.useState("")
   const [q, setQ] = React.useState("")
-  const [ending, setEnding] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -254,66 +118,47 @@ export function ActiveSessionsSection() {
   else {
     const sessions = query.data.pages.flatMap((page) => page.data)
     const total = query.data.pages[0]?.total ?? 0
-    body = sessions.length ? (
+    body = (
       <>
-        <ul
-          className="divide-y rounded-lg border"
-          aria-label={t("userAccess.allSessionsLabel")}
-        >
-          {sessions.map((session) => (
-            <SessionRow
-              key={session.id}
-              session={session}
-              showUser
-              ending={ending === session.id}
-              onEnd={() => {
-                setEnding(session.id)
-                provider.admin
-                  .endSession(session.id)
-                  .then(() => {
-                    toast.success(t("userAccess.sessionEnded"))
-                    return Promise.all([
-                      queryClient.invalidateQueries({
-                        queryKey: ADMIN_QUERY_KEYS.sessions,
-                      }),
-                      queryClient.invalidateQueries({
-                        queryKey: ADMIN_QUERY_KEYS.userAccess(session.user.id),
-                      }),
-                    ])
-                  })
-                  .catch((failure: unknown) => {
-                    toast.error(errorText(failure))
-                  })
-                  .finally(() => {
-                    setEnding(null)
-                  })
-              }}
-            />
-          ))}
-        </ul>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {t("userAccess.shown", { shown: sessions.length, total })}
-          </p>
-          {query.hasNextPage ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={query.isFetchingNextPage}
-              onClick={() => {
-                void query.fetchNextPage()
-              }}
-            >
-              {query.isFetchingNextPage ? <Spinner aria-hidden /> : null}
-              {t("userAccess.more")}
-            </Button>
-          ) : null}
-        </div>
+        <SessionList
+          owner="other"
+          showUser
+          label={t("userAccess.allSessionsLabel")}
+          sessions={sessions}
+          onEnd={({ id }) => provider.admin.endSession(id)}
+          onEnded={(session) =>
+            Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: ADMIN_QUERY_KEYS.sessions,
+              }),
+              session &&
+                queryClient.invalidateQueries({
+                  queryKey: ADMIN_QUERY_KEYS.userAccess(session.user.id),
+                }),
+            ])
+          }
+        />
+        {sessions.length ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {t("userAccess.shown", { shown: sessions.length, total })}
+            </p>
+            {query.hasNextPage ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={query.isFetchingNextPage}
+                onClick={() => {
+                  void query.fetchNextPage()
+                }}
+              >
+                {query.isFetchingNextPage ? <Spinner aria-hidden /> : null}
+                {t("userAccess.more")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </>
-    ) : (
-      <p className="text-sm text-muted-foreground">
-        {t("userAccess.noSessions")}
-      </p>
     )
   }
 

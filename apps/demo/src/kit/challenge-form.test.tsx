@@ -195,3 +195,163 @@ describe("ChallengeForm: код з SMS (WebOTP)", () => {
     ])
   })
 })
+
+describe("ChallengeForm: свій сервер проекту (ADR-0119)", () => {
+  const TOTP: Challenge = {
+    method: "totp",
+    methods: ["totp", "backup_code"],
+    secondFactor: true,
+  }
+  type Verify = React.ComponentProps<typeof ChallengeForm>["onVerify"]
+
+  beforeEach(() => {
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: () => null,
+    })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(document, "elementFromPoint")
+  })
+
+  it("причину повертає проект: код не підійшов — під полем, введення прибирає помилку", async () => {
+    const onVerify = vi.fn<Verify>(() =>
+      Promise.resolve({ kind: "codeInvalid" }),
+    )
+    const user = userEvent.setup()
+    render(<ChallengeForm challenge={TOTP} onVerify={onVerify} />)
+    const code = screen.getByRole("textbox", { name: "Код" })
+    await user.type(code, "111111")
+    await waitFor(() => {
+      expect(code).toHaveAccessibleDescription(
+        "Код не підходить. Перевірте й спробуйте ще раз",
+      )
+    })
+    expect(code).toHaveValue("")
+    await user.type(code, "2")
+    expect(code).not.toHaveAttribute("aria-invalid")
+  })
+
+  it("без onSend спосіб міняється в самій формі; резервний код іде разом зі способом", async () => {
+    const onVerify = vi.fn<Verify>(() => Promise.resolve(undefined))
+    const user = userEvent.setup()
+    render(<ChallengeForm challenge={TOTP} onVerify={onVerify} />)
+    await user.click(screen.getByRole("button", { name: "Резервний код" }))
+    await user.type(
+      await screen.findByRole("textbox", { name: "Код" }),
+      "ab12-cd34{Enter}",
+    )
+    expect(onVerify.mock.calls).toEqual([["backup_code", "ab12-cd34", false]])
+    expect(
+      screen.getByRole("button", { name: "Застосунок-автентифікатор" }),
+    ).toBeVisible()
+  })
+
+  it("«Забагато спроб»: із секундами — відлік і нового запиту немає, без них — почати спочатку", async () => {
+    const onVerify = vi
+      .fn<Verify>()
+      .mockResolvedValueOnce({ kind: "rateLimited", retryAfterSeconds: 30 })
+      .mockResolvedValueOnce({ kind: "rateLimited" })
+    const user = userEvent.setup()
+    const { unmount } = render(
+      <ChallengeForm challenge={TOTP} onVerify={onVerify} />,
+    )
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "111111")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Забагато спроб. Спробуйте через 0:30",
+    )
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "222222")
+    expect(onVerify).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("button", { name: /Підтвердити/u })).toBeDisabled()
+    unmount()
+    render(<ChallengeForm challenge={TOTP} onVerify={onVerify} />)
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "333333")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Забагато спроб. Почніть вхід спочатку.",
+    )
+  })
+
+  it("збій мережі — «Немає з'єднання», помилка в консолі", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(
+      <ChallengeForm
+        challenge={TOTP}
+        onVerify={() => Promise.reject(new TypeError("Failed to fetch"))}
+      />,
+    )
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "111111")
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Немає з'єднання з сервером",
+    )
+    expect(logged).toHaveBeenCalledTimes(1)
+    logged.mockRestore()
+  })
+
+  it("ліміт на надсилання не забороняє ввести код, що вже прийшов, і не радить починати спочатку", async () => {
+    const onVerify = vi.fn<Verify>(() => Promise.resolve(undefined))
+    const user = userEvent.setup()
+    render(
+      <ChallengeForm
+        challenge={{ ...TOTP, method: "sms", methods: ["sms", "totp"] }}
+        onVerify={onVerify}
+        onSend={() =>
+          Promise.resolve({ kind: "rateLimited", retryAfterSeconds: 30 })
+        }
+      />,
+    )
+    await user.click(
+      screen.getByRole("button", { name: "Надіслати код ще раз" }),
+    )
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Забагато спроб. Спробуйте через 0:30",
+    )
+    expect(
+      screen.getByRole("button", { name: /Надіслати ще раз/u }),
+    ).toBeDisabled()
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "123456")
+    expect(onVerify).toHaveBeenCalledTimes(1)
+  })
+
+  it("інший спосіб: фокус — на полі коду, відлік «Забагато спроб» лишається", async () => {
+    const onVerify = vi.fn<Verify>(() =>
+      Promise.resolve({ kind: "rateLimited", retryAfterSeconds: 30 }),
+    )
+    const user = userEvent.setup()
+    render(<ChallengeForm challenge={TOTP} onVerify={onVerify} />)
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "111111")
+    await screen.findByRole("alert")
+    await user.click(screen.getByRole("button", { name: "Резервний код" }))
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Код" })).toHaveFocus()
+    })
+    expect(screen.getByRole("alert")).toHaveTextContent("Забагато спроб")
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "ab12-cd34")
+    expect(screen.getByRole("button", { name: /Підтвердити/u })).toBeDisabled()
+  })
+
+  it("пароль і код не йдуть у консоль разом з об'єктом помилки", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(
+      <ChallengeForm
+        challenge={TOTP}
+        onVerify={(_method, code) =>
+          Promise.reject(
+            Object.assign(new Error("Request failed"), {
+              config: { data: { code } },
+            }),
+          )
+        }
+      />,
+    )
+    await user.type(screen.getByRole("textbox", { name: "Код" }), "654321")
+    await screen.findByRole("alert")
+    expect(logged).toHaveBeenCalledWith(
+      "erp-ui: sign-in request failed",
+      expect.stringContaining("Request failed"),
+    )
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("654321")
+    logged.mockRestore()
+  })
+})

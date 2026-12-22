@@ -7,9 +7,9 @@
  *   node scripts/light-smoke.mjs [--keep]
  *
  * Перевіряє: кіт не ставить ra-core і не чіпає роутер проекту; typecheck і збірка; ассети, шрифти й чанк англійських
- * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця й
- * новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська довантажується, шрифт Geist завантажено,
- * жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
+ * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця,
+ * вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
+ * довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
  */
 /* global document -- функцію page.evaluate виконує браузер */
 import {
@@ -159,7 +159,7 @@ function serveDist(dist) {
   })
 }
 
-/** Сторінки під `/new/` у Chromium: вхід, оболонка й таблиця, англійська, новий пароль; без запитів із помилкою. */
+/** Сторінки під `/new/` у Chromium: вхід, оболонка, безпека, англійська, новий пароль; без запитів із помилкою. */
 async function assertInBrowser(dist) {
   const { chromium } = createRequire(path.join(root, "apps/demo/package.json"))(
     "@playwright/test",
@@ -206,6 +206,17 @@ async function assertInBrowser(dist) {
       )
     })
     expect(geist, `шрифт Geist не завантажено під ${BASE}`)
+
+    // Вхід і безпека (ADR-0119): вихід на пристрої просить пароль ще раз, після нього повторюється сам.
+    await page.goto(`${origin}${BASE}access`)
+    const phone = page.getByRole("button", {
+      name: "Вийти на пристрої: Safari",
+    })
+    await phone.click()
+    const reauth = page.getByRole("dialog", { name: "Підтвердьте, що це ви" })
+    await reauth.getByLabel("Пароль", { exact: true }).fill(SMOKE_PASSWORD)
+    await reauth.getByRole("button", { name: "Підтвердити" }).click()
+    await phone.waitFor({ state: "detached" })
 
     await page.getByRole("button", { name: "English" }).click()
     await page.locator("html[lang=en]").waitFor({ state: "attached" })
