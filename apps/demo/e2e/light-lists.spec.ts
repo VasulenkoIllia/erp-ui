@@ -159,7 +159,11 @@ test.describe("легкий набір: списки й пошук", () => {
     }) => {
       await page.setViewportSize({ width, height: 900 })
       await open(page)
-      const field = page.getByLabel("Клієнт рахунку", { exact: true })
+      // За роллю: поки список зникає, ту саму назву має і його вікно.
+      const field = page.getByRole("combobox", {
+        name: "Клієнт рахунку",
+        exact: true,
+      })
       const search = page.getByRole("combobox", {
         name: "Пошук: Клієнт рахунку",
       })
