@@ -14,13 +14,13 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { deviceLabel } from "@/registry/erp/account-devices"
 import { AuditChanges } from "@/registry/erp/audit-changes"
 import {
   useAuthErrorText,
   useErpAuthProvider,
 } from "@/registry/erp/auth-layout"
 import { PageState, SectionSkeleton } from "@/registry/erp/page-state"
+import { deviceLabel } from "@/registry/erp/session-device"
 import { useCompanyId } from "@/registry/hooks/use-company"
 import { errorStateKind } from "@/registry/lib/api"
 import {

@@ -987,6 +987,14 @@ export const CODE_ITEMS = {
     demo: "lightLogin",
     spec: ["PF01"],
   },
+  "hooks/use-auth-request": {
+    title: "Запит форми входу",
+    description:
+      "useAuthRequest: один запит за раз, причина відмови (AuthFormFailure від проекту, помилка API кіта чи збій мережі), відлік після «Забагато спроб», holdOnSuccess — форма зайнята, поки проект переходить далі; useSettleAuthRequest — те саме без стану форми; authFailureText — текст причини мовою інтерфейсу. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
+  },
   "hooks/use-photo-choice": {
     title: "Стан поля фото",
     description:
@@ -1217,6 +1225,14 @@ export const CODE_ITEMS = {
       "Термін сесії з заголовка X-Session-Expires-At, активність користувача по всіх вкладках, події входу й виходу між вкладками.",
     status: "beta",
     demo: "security",
+    spec: ["PF01"],
+  },
+  "lib/auth-failure": {
+    title: "Причина відмови входу",
+    description:
+      "AuthFormFailure — чому сервер не прийняв форму (невірні дані, код не підійшов, забагато спроб із секундами, недійсне посилання, офлайн, помилка сервера, свій текст), AuthFormResult — відповідь запиту форми; isReauthCancelled — людина сама скасувала підтвердження. Без залежностей (ADR-0099, ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
     spec: ["PF01"],
   },
   "lib/account": {
@@ -2764,6 +2780,22 @@ export const CODE_ITEMS = {
     demo: "lightLogin",
     spec: ["PF01", "§10"],
   },
+  "erp/auth-failure-alert": {
+    title: "Причина відмови над формою",
+    description:
+      "AuthFailureAlert: текст причини банером із role=alert над полями форми входу, коду чи підтвердження; без тексту — нічого (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
+  },
+  "erp/code-field": {
+    title: "Поле коду",
+    description:
+      "CodeField: підпис, клітинки коду з цифр (6 чи інша довжина), помилка під полем, onComplete після останньої цифри; одне справжнє поле для скрінрідера, вставки й автозаповнення. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§10"],
+  },
   "erp/login-form": {
     title: "Вхід для свого сервера",
     description:
@@ -2783,7 +2815,7 @@ export const CODE_ITEMS = {
   "erp/challenge-form": {
     title: "Код підтвердження",
     description:
-      "Застосунок, резервний код, SMS/Viber, email, ключ доступу; клітинки коду, повтор із відліком, інший спосіб, «Запам'ятати пристрій».",
+      "Застосунок, резервний код, SMS/Viber, email, ключ доступу; клітинки коду, повтор із відліком, інший спосіб, «Запам'ятати пристрій». Запити — ззовні: провайдер входу кіта чи свій сервер проекту, без ra-core (ADR-0119).",
     status: "beta",
     demo: "login",
     spec: ["PF01"],
@@ -3076,6 +3108,14 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["PF01"],
   },
+  "erp/session-timeout": {
+    title: "Автовихід",
+    description:
+      "SessionTimeout: попередження з відліком перед кінцем сесії (expiresAt) чи виходом через бездіяльність (idleMinutes, по всіх вкладках), «Продовжити роботу», «Вийти», на нулі — onExpire один раз. Запити робить проект, без ra-core (ADR-0119); з провайдером входу кіта — erp/session-guard.",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01"],
+  },
   "erp/app-gate": {
     title: "Брама сесії",
     description:
@@ -3099,6 +3139,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "security",
     spec: ["PF01"],
+  },
+  "erp/reauth-prompt": {
+    title: "Повторне підтвердження для свого сервера",
+    description:
+      "ReauthPrompt — діалог «Підтвердьте, що це ви» паролем чи кодом застосунку; useReauthPrompt — guard(дія) показує його, коли сервер просить підтвердження, і повторює дію один раз. Запит робить проект і повертає причину відмови. Без ra-core (ADR-0119); з провайдером входу кіта — erp/reauth-dialog.",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
   },
   "erp/account-security": {
     title: "Безпека акаунта",
@@ -3124,6 +3172,22 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["PF01"],
   },
+  "erp/session-device": {
+    title: "Пристрій сесії",
+    description:
+      "DeviceIcon і deviceLabel: значок пристрою (комп'ютер, телефон, планшет) і підпис «Chrome, Windows»; без подробиць — тип пристрою. Для списку сесій, журналу входів і журналу аудиту, без ra-core (ADR-0011, ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01"],
+  },
+  "erp/session-list": {
+    title: "Де виконано вхід",
+    description:
+      "SessionList: пристрій, місце, IP, остання активність, «Вийти» на кожному, крім цього, і на всіх інших із підтвердженням; owner=other — той самий список для адміністратора («Завершити», причина, чому не можна). Завантаження, помилка з повтором, порожньо; фокус після зникнення рядка. Сесії й запити дає проект, без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "A2", "§8.4"],
+  },
   "erp/impersonation": {
     title: "«Увійти як…»",
     description:
@@ -3138,6 +3202,14 @@ export const CODE_ITEMS = {
       "Діалоги застосунку з QR, SMS, email і ключа доступу, резервні коди, useFactorSetup; FactorSetupStep — крок входу, коли політика вимагає другий крок.",
     status: "beta",
     demo: "security",
+    spec: ["PF01"],
+  },
+  "erp/totp-setup": {
+    title: "Вікна застосунку кодів",
+    description:
+      "TotpSetupDialog — QR, ключ для введення вручну з копіюванням і поле коду; BackupCodesDialog — резервні коди один раз: копіювати, завантажити файлом, «Я зберіг коди». Запити й кнопки «Увімкнути», «Вимкнути» — проекту. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
     spec: ["PF01"],
   },
   "erp/profile-form": {
@@ -3254,10 +3326,18 @@ export const CODE_ITEMS = {
   "erp/permission-gate": {
     title: "Перевірка права",
     description:
-      "PermissionGate: вміст лише з правом <ресурс>:<дія> (ADR-0003) і коли запис не забороняє дію (record — позначка сервера deniedActions, ADR-0037); fallback і стан, поки профіль вантажиться. DeniedAction: дія без права — неактивна, у фокусі, причина в підказці й для скрінрідера (SPEC §8.4).",
+      "PermissionGate: вміст лише з правом <ресурс>:<дія> (ADR-0003) і коли запис не забороняє дію (record — позначка сервера deniedActions, ADR-0037); fallback і стан, поки профіль вантажиться. DeniedAction (erp/denied-action) — дія без права неактивна з причиною (SPEC §8.4).",
     status: "beta",
     demo: "roles",
     spec: ["A2", "PF01"],
+  },
+  "erp/denied-action": {
+    title: "Дія без права",
+    description:
+      "DeniedAction: дія видима й у фокусі, але неактивна, причина — у підказці й для скрінрідера (SPEC §8.4). Права перевіряє той, хто її показує; без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["§8.4"],
   },
   "erp/roles-editor": {
     title: "Ролі й матриця прав",
@@ -4848,12 +4928,14 @@ export const LIGHT_SET = [
   "base",
   "erp/app-shell",
   "erp/auth-card",
+  "erp/challenge-form",
   "erp/confirm-dialog",
   "erp/copy-button",
   "erp/data-color",
   "erp/data-color-picker",
   "erp/data-table",
   "erp/date-input",
+  "erp/denied-action",
   "erp/error-boundary",
   "erp/event-calendar",
   "erp/file-drop",
@@ -4873,7 +4955,11 @@ export const LIGHT_SET = [
   "erp/photo-input",
   "erp/photo-strip",
   "erp/product-grid",
+  "erp/reauth-prompt",
   "erp/segmented-control",
+  "erp/session-list",
+  "erp/session-timeout",
   "erp/status-badge",
+  "erp/totp-setup",
   "erp/user-menu",
 ]

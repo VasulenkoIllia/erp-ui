@@ -1,7 +1,5 @@
 import * as React from "react"
-import { REGEXP_ONLY_DIGITS } from "input-otp"
 import {
-  DownloadIcon,
   FingerprintIcon,
   MailIcon,
   MessageSquareIcon,
@@ -14,8 +12,13 @@ import {
   useErpAuthProvider,
   useFieldError,
 } from "@/registry/erp/auth-layout"
-import { CopyButton } from "@/registry/erp/copy-button"
-import { QrCode } from "@/registry/erp/qr-code"
+import { CodeField } from "@/registry/erp/code-field"
+import {
+  BackupCodesDialog as BackupCodes,
+  formatBackupCode,
+  TotpSetupDialog,
+  type BackupCodesProps,
+} from "@/registry/erp/totp-setup"
 import { useMe } from "@/registry/hooks/use-me"
 import type {
   FactorEnrolled,
@@ -47,12 +50,6 @@ import {
   FieldLabel,
 } from "@/registry/ui/field"
 import { Input } from "@/registry/ui/input"
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSeparator,
-  InputOTPSlot,
-} from "@/registry/ui/input-otp"
 import { Spinner } from "@/registry/ui/spinner"
 
 /**
@@ -72,10 +69,8 @@ export const FACTOR_ICONS: Record<SetupFactor, LucideIcon> = {
   passkey: FingerprintIcon,
 }
 
-/** «ab12cd34» → «ab12-cd34»: легше читати й переписувати. */
-export function formatBackupCode(code: string): string {
-  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
-}
+// Вікна застосунку й резервних кодів живуть в erp/totp-setup, без входу кіта (ADR-0119).
+export { formatBackupCode }
 
 /** Обгортка дії: повторне підтвердження в налаштуваннях; на кроці входу — без нього. */
 export type FactorGuard = <T>(action: () => Promise<T>) => Promise<T>
@@ -99,56 +94,6 @@ export interface PhoneField {
 
 const minimalPhoneCheck = (value: string) =>
   value.replace(/\D/g, "").length < 10 ? ("incomplete" as const) : null
-
-/** Поле 6-значного коду (застосунок, SMS). */
-function CodeField({
-  id,
-  label,
-  value,
-  error,
-  onChange,
-  onComplete,
-  inputRef,
-}: {
-  id: string
-  label: string
-  value: string
-  error?: string
-  onChange: (value: string) => void
-  onComplete: (value: string) => void
-  inputRef?: React.Ref<HTMLInputElement>
-}) {
-  return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <InputOTP
-        ref={inputRef}
-        id={id}
-        maxLength={6}
-        pattern={REGEXP_ONLY_DIGITS}
-        inputMode="numeric"
-        value={value}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onChange={onChange}
-        onComplete={onComplete}
-      >
-        <InputOTPGroup>
-          <InputOTPSlot index={0} />
-          <InputOTPSlot index={1} />
-          <InputOTPSlot index={2} />
-        </InputOTPGroup>
-        <InputOTPSeparator />
-        <InputOTPGroup>
-          <InputOTPSlot index={3} />
-          <InputOTPSlot index={4} />
-          <InputOTPSlot index={5} />
-        </InputOTPGroup>
-      </InputOTP>
-      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
-    </Field>
-  )
-}
 
 /** Код перевірки: хибний — під полем, решта — банером. */
 function useVerify(onEnrolled: (result: FactorEnrolled) => void) {
@@ -178,6 +123,7 @@ function useVerify(onEnrolled: (result: FactorEnrolled) => void) {
   return { busy, code, setCode, codeError, error, run }
 }
 
+/** Застосунок із QR (`erp/totp-setup`): код перевіряє сервер кіта. */
 function TotpDialog({
   setup,
   guard,
@@ -191,80 +137,28 @@ function TotpDialog({
   onEnrolled: (result: FactorEnrolled) => void
   children?: React.ReactNode
 }) {
-  const t = useErpUiT(ukSecurity, ukSignIn)
   const provider = useErpAuthProvider()
-  const id = React.useId()
-  const { busy, code, setCode, codeError, error, run } = useVerify(onEnrolled)
-  const verify = (value: string) => {
-    run(() => guard(() => provider.account.verifyTotp(setup.setupId, value)))
-  }
-  const secret = setup.secret.replace(/(.{4})/g, "$1 ").trim()
-
+  const fieldError = useFieldError()
+  const errorText = useAuthErrorText()
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose()
+    <TotpSetupDialog
+      setup={setup}
+      onClose={onClose}
+      onVerify={async (code) => {
+        try {
+          onEnrolled(
+            await guard(() => provider.account.verifyTotp(setup.setupId, code)),
+          )
+          return undefined
+        } catch (error) {
+          return fieldError(error, "code")
+            ? { kind: "codeInvalid" }
+            : { kind: "message", message: errorText(error) }
+        }
       }}
     >
-      <DialogContent>
-        <form
-          className="grid gap-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault()
-            verify(code)
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{t("auth.factors.totp.title")}</DialogTitle>
-            <DialogDescription>{t("auth.factors.totp.scan")}</DialogDescription>
-          </DialogHeader>
-          <QrCode
-            value={setup.uri}
-            label={t("auth.factors.totp.qrLabel")}
-            className="mx-auto"
-          />
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">
-              {t("auth.factors.totp.manual")}
-            </p>
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 rounded-md bg-muted px-2 py-1.5 font-mono text-sm break-all">
-                {secret}
-              </code>
-              <CopyButton
-                value={setup.secret}
-                label={t("auth.factors.totp.copySecret")}
-              />
-            </div>
-          </div>
-          {error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-          <CodeField
-            id={`${id}-code`}
-            label={t("auth.factors.totp.enterCode")}
-            value={code}
-            error={codeError}
-            onChange={setCode}
-            onComplete={verify}
-          />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("auth.account.cancel")}
-            </Button>
-            <Button type="submit" disabled={busy || code.length < 6}>
-              {busy ? <Spinner aria-hidden /> : null}
-              {t("auth.challenge.verify")}
-            </Button>
-          </DialogFooter>
-        </form>
-        {children}
-      </DialogContent>
-    </Dialog>
+      {children}
+    </TotpSetupDialog>
   )
 }
 
@@ -361,7 +255,7 @@ function SmsDialog({
           {setup ? (
             <CodeField
               id={`${id}-code`}
-              inputRef={codeInput}
+              ref={codeInput}
               label={t("auth.factors.sms.codeLabel", {
                 destination: setup.destination,
               })}
@@ -571,82 +465,10 @@ function PasskeyDialog({
   )
 }
 
-/** Нові резервні коди — показуємо один раз: копіювати, завантажити, «Я зберіг коди». */
-export function BackupCodesDialog({
-  codes,
-  onClose,
-}: {
-  codes: string[] | null
-  onClose: () => void
-}) {
-  const t = useErpUiT(ukSecurity, ukSignIn)
+/** Нові резервні коди один раз (`erp/totp-setup`); у файлі — email людини, що увійшла. */
+export function BackupCodesDialog(props: Omit<BackupCodesProps, "account">) {
   const { data: me } = useMe()
-  const formatted = (codes ?? []).map(formatBackupCode)
-  const text = [
-    t("auth.factors.backup.fileTitle", { account: me?.email ?? "" }),
-    "",
-    ...formatted,
-    "",
-  ].join("\n")
-
-  return (
-    <Dialog
-      open={codes !== null}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("auth.factors.backup.dialogTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("auth.factors.backup.dialogDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        <ul
-          aria-label={t("auth.factors.backup.listLabel")}
-          className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-3 font-mono text-sm"
-        >
-          {formatted.map((code) => (
-            <li key={code} className="text-center tabular-nums">
-              {code}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton
-            value={formatted.join("\n")}
-            label={t("auth.factors.backup.copy")}
-            variant="outline"
-            showLabel
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const url = URL.createObjectURL(
-                new Blob([text], { type: "text/plain;charset=utf-8" }),
-              )
-              const link = document.createElement("a")
-              link.href = url
-              link.download = "backup-codes.txt"
-              link.click()
-              URL.revokeObjectURL(url)
-            }}
-          >
-            <DownloadIcon aria-hidden />
-            {t("auth.factors.backup.download")}
-          </Button>
-        </div>
-        <DialogFooter>
-          <Button type="button" onClick={onClose}>
-            {t("auth.factors.backup.done")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
+  return <BackupCodes {...props} account={me?.email ?? ""} />
 }
 
 type SetupOpen =

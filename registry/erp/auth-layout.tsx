@@ -11,6 +11,10 @@ import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
 import { clearEmailLinkTokens } from "@/registry/hooks/use-email-link-token"
 import { isApiError } from "@/registry/lib/api"
 import { setBrandAppearance, type Palette } from "@/registry/lib/appearance"
+import {
+  isReauthCancelled,
+  markReauthCancelled,
+} from "@/registry/lib/auth-failure"
 import type { Branding, ErpAuthProvider } from "@/registry/lib/auth"
 import { localizedText } from "@/registry/lib/localized-text"
 import { useErpUiT, useLanguage, type ErpUiKey } from "@/registry/lib/i18n"
@@ -246,22 +250,8 @@ export function useFieldError(): (
   )
 }
 
-/**
- * Помилки `reauth_required`, на яких людина натиснула «Скасувати» в діалозі повторного
- * підтвердження (`useReauth().guard` позначає їх). Той самий код без діалогу (екран без `guard`,
- * повторна відмова після підтвердження) — звичайна помилка (ADR-0032).
- */
-const cancelledReauth = new WeakSet<object>()
-
-export function markReauthCancelled(error: unknown): void {
-  if (typeof error === "object" && error !== null) cancelledReauth.add(error)
-}
-
-export function isReauthCancelled(error: unknown): boolean {
-  return (
-    typeof error === "object" && error !== null && cancelledReauth.has(error)
-  )
-}
+// Позначки скасованого підтвердження живуть у lib/auth-failure: їх ставить і діалог легкого набору (ADR-0119).
+export { isReauthCancelled, markReauthCancelled }
 
 /**
  * Загальний текст помилки для банера над формою. Скасоване повторне підтвердження — «дію не

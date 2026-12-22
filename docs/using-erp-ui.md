@@ -168,6 +168,40 @@ export function InvitePage() {
 }
 ```
 
+- **Причина відмови решти вікон** (ADR-0119) — той самий `AuthFormFailure` (тип живе в `@/lib/auth-failure`): `credentials` чи `codeInvalid` — помилка під полем пароля чи коду, `rateLimited` із секундами — відлік на кнопці, решта — банером або сповіщенням. Елементи — `--add erp/challenge-form,erp/reauth-prompt,erp/totp-setup,erp/session-list,erp/session-timeout`; усі стани — у демо, «Доступ для свого сервера».
+- **Код після пароля** — `ChallengeForm` з `erp/challenge-form` у тій самій `AuthCard`, коли сервер на вхід відповів «потрібен код». Застосунок і резервні коди без SMS і листів: `challenge={{ method: "totp", methods: ["totp", "backup_code"], secondFactor: true }}`, без `onSend`. `onVerify(method, code, trustDevice)` — запит проекту, після успіху він сам переходить далі; `trustedDeviceDays` (без нього прапорця немає) — «Запам'ятати цей пристрій»; `rateLimited` без секунд — «Почніть вхід спочатку», тож дайте `onRestart`. Сервер: код приймає один раз, сесію видає лише після коду, а ліміт спроб — на обліковий запис і на адресу, а не на один вхід (інакше хто знає пароль, входить знову й перебирає далі). «Запам'ятати пристрій» — окрема cookie `HttpOnly` з випадковим значенням, прив'язана до людини, зі строком; зміна пароля чи другого кроку її гасить.
+- **Пароль ще раз перед чутливою дією** (показати пароль зі сховища, увімкнути чи вимкнути другий крок, видалити) — `useReauthPrompt` з `erp/reauth-prompt`: сервер відповідає «підтвердьте, що це ви», діалог питає пароль (з `hasTotp` — чи код), дія повторюється один раз.
+
+```tsx
+import { useReauthPrompt } from "@/components/erp/reauth-prompt"
+import { isReauthCancelled } from "@/lib/auth-failure"
+
+// Помилка вашого API-клієнта; функція — поза компонентом.
+const needsReauth = (error: unknown) => error instanceof HttpError && error.code === "reauth_required"
+
+const { guard, dialog } = useReauthPrompt({
+  needsReauth,
+  hasTotp: me.hasTotp,
+  // failureOf — з прикладу входу; на хибний код — { kind: "codeInvalid" }
+  onConfirm: async (proof) => {
+    const res = await postJson("/api/auth/confirm", proof) // { password } або { code }
+    return res.ok ? undefined : failureOf(res)
+  },
+})
+const reveal = async (id: number) => {
+  try {
+    setSecret(await guard(() => fetchSecret(id)))
+  } catch (error) {
+    if (!isReauthCancelled(error)) showError(error) // «Скасувати» — не збій
+  }
+}
+return <>{/* екран */}{dialog}</>
+```
+
+- **Захищає сервер, а не діалог:** маршрут чутливої дії сам перевіряє, що підтвердження в цій сесії було щойно (кілька хвилин). Маршрут підтвердження має той самий ліміт спроб, що вхід, на обліковий запис і на адресу: інакше з чужої відкритої сесії перебирають пароль чи код. Пароль іде на сервер разом із дією — сам діалог `ReauthPrompt` з `lockWhileBusy`, дія — в `onConfirm`: поки сервер відповідає, вікно не закрити.
+- **Застосунок кодів** — `TotpSetupDialog` (QR, ключ вручну, поле коду) і `BackupCodesDialog` (резервні коди один раз) з `erp/totp-setup`; кнопки «Увімкнути» й «Вимкнути» у профілі ставите ви; увімкнення, вимкнення й нові резервні коди — через `guard`: інакше чужий із відкритої сесії прив'яже свій застосунок. `setup` — `{ secret, uri }` зі свого сервера, QR малюється в браузері. Сервер вмикає другий крок лише після правильного коду, резервні коди зберігає хешами.
+- **Де виконано вхід** — `SessionList` з `erp/session-list`: `sessions` (поточна — першою, `current: true`; `undefined` — вантажиться), `onEnd`, `onEndOthers`, `onEnded` — перечитати список. Адміністратору для співробітника — той самий список з `owner="other"`, без права — `deniedReason`. Сервер завершує сесію одразу, а не лише ховає її зі списку; чужу — лише на запит адміністратора. `id` у списку — окремий номер, а не значення cookie сесії: інакше список віддає чужі сесії.
+- **Автовихід** — `SessionTimeout` з `erp/session-timeout`, один раз усередині брами входу, не на сторінці входу: `idleMinutes` — бездіяльність по всіх вкладках разом, `expiresAt` — кінець сесії на сервері (ISO; якщо сервер віддає секунди — `new Date(Date.now() + seconds * 1000).toISOString()`, тож різниця годинників не заважає), `onExtend` — запит, що подовжує сесію, `onSignOut` — вийти на сервері й перейти на вхід (на `!res.ok` — кинути помилку: людина побачить «Не вдалося вийти»), `onExpire` — одразу прибрати дані з екрана й показати вхід і, не чекаючи, надіслати вихід на сервер: без нього cookie лишається чинною. Після входу — `broadcastAuthEvent({ type: "login" })` з `@/lib/session`: від нього рахується бездіяльність (форми кіта позначають вхід самі, вхід через провайдера чи своя форма — ні); після виходу — `{ type: "logout" }`, інші вкладки чують його через `subscribeAuthEvents`. Строк бездіяльності тримає й сервер: у браузері це лише зручність.
 - **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, мову — зберегти в себе (`onLanguageChange`, ADR-0098).
 - **Поля форми** — `FormField` з `erp/form-field` (react-hook-form + zod, розділ 3). `UnsavedChangesGuard` з `erp/form` тягне ra-core: у легкому проекті — без нього чи свій `beforeunload`. `FormSelect` без `FormField` — з `aria-label` (тип вимагає назву).
 - **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список (`hooks/use-windowed-list`) потребує шару даних кіта, вибір рядків (`hooks/use-row-selection`) — `@tanstack/react-query`: обидва поза легким набором.

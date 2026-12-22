@@ -46,7 +46,8 @@
       "pickers": "Picker & details",
       "invoice": "Invoice",
       "organization": "Organization",
-      "selection": "Switches, menus & colour"
+      "selection": "Switches, menus & colour",
+      "lightAccess": "Own-server access"
     },
     "pagesShort": {
       "appearance": "Theme",
@@ -1428,6 +1429,65 @@
       "secondHint": "It appears in the app and on documents.",
       "third": "Invite colleagues",
       "open": "Open"
+    }
+  },
+  "lightAccessPage": {
+    "title": "Own-server access",
+    "lead": "Light set: sign-in and security for a project with its own server and sign-in, without the kit's data layer. The server here is a demo inside the page.",
+    "reauth": {
+      "title": "Password again",
+      "description": "Before a sensitive action people confirm it is them: with a password or a code from the app.",
+      "password": "{{password}}: the password is accepted, any other is not",
+      "code": "{{code}}: the app code is accepted",
+      "guarded": "Show a password from the vault",
+      "direct": "Confirm with password only",
+      "shown": "Action done (demo).",
+      "cancelled": "You cancelled the confirmation, the action was not done (demo)."
+    },
+    "challenge": {
+      "title": "Code after the password",
+      "description": "Second sign-in step: an authenticator app or a backup code.",
+      "valid": "{{code}} or backup {{backup}}: sign-in confirmed",
+      "limit": "{{code}}: “Too many attempts” with a 30 s countdown",
+      "blocked": "{{code}}: no attempts left, start over only",
+      "offline": "{{code}}: no connection",
+      "done": "Sign-in confirmed (demo).",
+      "again": "Enter a code again"
+    },
+    "totp": {
+      "title": "Authenticator app",
+      "description": "The project puts the buttons in the profile, the kit gives the QR and backup code dialogs. The password and codes are the same as above.",
+      "on": "On",
+      "off": "Off",
+      "enable": "Turn on",
+      "disable": "Turn off"
+    },
+    "sessions": {
+      "title": "Where you are signed in",
+      "description": "Devices the person is signed in on now. An administrator sees the same list for others.",
+      "view": "List state",
+      "views": {
+        "own": "Own",
+        "failing": "Sign-out fails",
+        "loading": "Loading",
+        "error": "Error",
+        "admin": "Administrator",
+        "denied": "No permission",
+        "empty": "Empty"
+      },
+      "deniedReason": "Only an administrator can end other people's sessions."
+    },
+    "timeout": {
+      "title": "Automatic sign-out",
+      "description": "A warning with a countdown a minute before sign-out. Inactivity counts across all tabs together.",
+      "kinds": {
+        "idle": "Person is away",
+        "session": "Session is ending",
+        "failing": "Sign-out will fail"
+      },
+      "extended": "You keep working (demo).",
+      "signedOut": "You signed out (demo).",
+      "expired": "Time is up, showing sign-in (demo)."
     }
   },
   "lightAuthPage": {

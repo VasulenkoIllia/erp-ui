@@ -8,9 +8,6 @@ import {
   BanIcon,
   CircleCheckIcon,
   CircleXIcon,
-  MonitorIcon,
-  SmartphoneIcon,
-  TabletIcon,
   type LucideIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -19,16 +16,16 @@ import {
   useAuthErrorText,
   useErpAuthProvider,
 } from "@/registry/erp/auth-layout"
-import { ConfirmDialog } from "@/registry/erp/confirm-dialog"
 import { PageState, SectionSkeleton } from "@/registry/erp/page-state"
+import { DeviceIcon, deviceLabel } from "@/registry/erp/session-device"
+import { SessionList } from "@/registry/erp/session-list"
 import {
   ACCOUNT_QUERY_KEYS,
-  type Device,
   type SecurityOverview,
   type SignInEvent,
 } from "@/registry/lib/account"
 import { useFormat } from "@/registry/lib/format"
-import { useErpUiT, type ErpUiTranslate } from "@/registry/lib/i18n"
+import { useErpUiT } from "@/registry/lib/i18n"
 import { ukSecurity } from "@/registry/lib/i18n-uk-security"
 import { cn } from "@/registry/lib/utils"
 import { Badge } from "@/registry/ui/badge"
@@ -43,176 +40,32 @@ import { Switch } from "@/registry/ui/switch"
  * Місця й IP надає сервер (приблизно, за IP) мовою з `Accept-Language`.
  */
 
-const DEVICE_ICONS: Record<Device["type"], LucideIcon> = {
-  desktop: MonitorIcon,
-  mobile: SmartphoneIcon,
-  tablet: TabletIcon,
-}
+// Вигляд пристрою живе в erp/session-device, список сесій — в erp/session-list: без входу кіта (ADR-0119).
+export { DeviceIcon, deviceLabel }
 
-/** «Chrome, Windows»; без подробиць — тип пристрою. */
-export function deviceLabel(device: Device, t: ErpUiTranslate): string {
-  const parts = [device.browser, device.os].filter(Boolean)
-  return parts.length
-    ? parts.join(", ")
-    : t(`auth.devices.types.${device.type}`)
-}
-
-export function DeviceIcon({ device }: { device: Device }) {
-  const Icon = DEVICE_ICONS[device.type]
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <Icon aria-hidden className="size-4" />
-    </span>
-  )
-}
-
-/** Активні сесії: цей пристрій першим, «Вийти» на інших і на всіх інших одразу. */
+/** Активні сесії: цей пристрій першим, «Вийти» на інших і на всіх інших одразу (`erp/session-list`). */
 export function SessionsSection() {
-  const t = useErpUiT(ukSecurity)
   const provider = useErpAuthProvider()
   const queryClient = useQueryClient()
-  const errorText = useAuthErrorText()
-  const format = useFormat()
-  const [confirmOthers, setConfirmOthers] = React.useState(false)
-  const [ending, setEnding] = React.useState<string | null>(null)
   const query = useQuery({
     queryKey: ACCOUNT_QUERY_KEYS.sessions,
     queryFn: () => provider.account.getSessions(),
   })
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ACCOUNT_QUERY_KEYS.sessions })
-
-  if (query.isPending) return <SectionSkeleton rows={2} />
-  if (query.isError)
-    return (
-      <PageState
-        kind="error"
-        className="min-h-40"
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
-
-  const sessions = query.data
-  const others = sessions.filter((s) => !s.current)
-
   return (
-    <div className="@container space-y-4" data-slot="sessions-section">
-      <ul
-        className="divide-y rounded-lg border"
-        aria-label={t("auth.devices.sessionsTitle")}
-      >
-        {sessions.map((session) => {
-          const name = deviceLabel(session.device, t)
-          return (
-            <li
-              key={session.id}
-              className="flex flex-col gap-3 p-3 @md:flex-row @md:items-center"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <DeviceIcon device={session.device} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {name}
-                    {session.current ? (
-                      <Badge variant="success">
-                        {t("auth.devices.thisDevice")}
-                      </Badge>
-                    ) : null}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {[
-                      session.location,
-                      session.ip
-                        ? t("auth.signIns.ip", { ip: session.ip })
-                        : "",
-                      session.current
-                        ? t("auth.devices.activeNow")
-                        : t("auth.devices.lastActive", {
-                            when: format.relative(session.lastActiveAt),
-                          }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  {session.impersonatedBy ? (
-                    <p className="text-sm text-warning-foreground">
-                      {t("auth.devices.impersonatedBy", {
-                        name: session.impersonatedBy,
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-              {session.current ? null : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start @md:self-center"
-                  disabled={ending === session.id}
-                  aria-label={t("auth.devices.signOutDevice", { device: name })}
-                  onClick={() => {
-                    setEnding(session.id)
-                    provider.account
-                      .endSession(session.id)
-                      .then(() => {
-                        toast.success(t("auth.devices.signedOutDevice"))
-                        return refresh()
-                      })
-                      .catch((failure: unknown) => {
-                        toast.error(errorText(failure))
-                      })
-                      .finally(() => {
-                        setEnding(null)
-                      })
-                  }}
-                >
-                  {ending === session.id ? <Spinner aria-hidden /> : null}
-                  {t("auth.devices.signOut")}
-                </Button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {others.length ? (
-        <Button
-          variant="outline"
-          onClick={() => {
-            setConfirmOthers(true)
-          }}
-        >
-          {t("auth.devices.signOutOthers")}
-        </Button>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("auth.devices.noOthers")}
-        </p>
-      )}
-      <ConfirmDialog
-        open={confirmOthers}
-        title={t("auth.devices.signOutOthersTitle")}
-        description={t("auth.devices.signOutOthersDescription")}
-        confirmLabel={t("auth.devices.signOutOthers")}
-        destructive
-        onClose={() => {
-          setConfirmOthers(false)
-        }}
-        onConfirm={() =>
-          provider.account.endOtherSessions().then(
-            () => {
-              setConfirmOthers(false)
-              toast.success(t("auth.devices.signedOutOthers"))
-              return refresh()
-            },
-            (failure: unknown) => {
-              toast.error(errorText(failure))
-            },
-          )
-        }
-      />
-    </div>
+    <SessionList
+      sessions={query.data}
+      isError={query.isError}
+      onRetry={() => {
+        void query.refetch()
+      }}
+      onEnd={({ id }) => provider.account.endSession(id)}
+      onEndOthers={() => provider.account.endOtherSessions()}
+      onEnded={() =>
+        queryClient.invalidateQueries({
+          queryKey: ACCOUNT_QUERY_KEYS.sessions,
+        })
+      }
+    />
   )
 }
 
