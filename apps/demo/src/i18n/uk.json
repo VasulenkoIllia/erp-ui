@@ -47,7 +47,8 @@
       "invoice": "Рахунок",
       "organization": "Організація",
       "selection": "Перемикачі, меню й колір",
-      "lightAccess": "Доступ для свого сервера"
+      "lightAccess": "Доступ для свого сервера",
+      "lightLists": "Списки для свого сервера"
     },
     "pagesShort": {
       "appearance": "Вигляд",

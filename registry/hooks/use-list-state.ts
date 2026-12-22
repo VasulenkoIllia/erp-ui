@@ -1,6 +1,6 @@
 import * as React from "react"
-import type { SortPayload } from "@/registry/lib/ra-core"
 
+import type { DataTableSort } from "@/registry/lib/data-table-core"
 import { normalizeFilter, type FilterDefinition } from "@/registry/lib/filters"
 import {
   hasListParams,
@@ -78,7 +78,7 @@ export interface ListStateApi {
    */
   setLayout: (layout: string) => void
   setFilter: (filter: ListFilter, options?: { replace?: boolean }) => void
-  setSort: (sort: SortPayload) => void
+  setSort: (sort: DataTableSort) => void
   /** Перейти до виду (null — «Стандартний»): його збережений стан. */
   applyView: (view: SavedView | null) => void
   /**

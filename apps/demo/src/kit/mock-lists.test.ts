@@ -120,6 +120,11 @@ describe("lib/pins", () => {
       "c",
     ])
     expect(pinnedFirst(rows, [])).toBe(rows)
+    // `id` числом — у проекті зі своїм сервером (ADR-0120).
+    expect(pinnedFirst([{ id: 1 }, { id: 2 }], [2])).toEqual([
+      { id: 2 },
+      { id: 1 },
+    ])
     expect(isPinned({ pinned: true })).toBe(true)
     expect(isPinned({ pinned: "true" })).toBe(false)
     expect(isPinned({})).toBe(false)

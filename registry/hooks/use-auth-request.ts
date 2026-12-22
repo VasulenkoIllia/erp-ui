@@ -5,6 +5,7 @@ import {
   formatMinutesSeconds,
   useCountdown,
 } from "@/registry/hooks/use-countdown"
+import { thrownRequestFailure } from "@/registry/hooks/use-request"
 import { isApiError } from "@/registry/lib/api"
 import {
   isReauthCancelled,
@@ -13,7 +14,6 @@ import {
 } from "@/registry/lib/auth-failure"
 import { useErpUiT, type ErpUiTranslate } from "@/registry/lib/i18n"
 import { ukSignIn } from "@/registry/lib/i18n-uk-sign-in"
-import { isChunkLoadError } from "@/registry/lib/lazy"
 import { markActivity } from "@/registry/lib/session"
 
 /** Довше за це відліку не показуємо: кнопка доступна, текст «Спробуйте пізніше». */
@@ -67,20 +67,7 @@ export function authFailureText(
 export const isFieldFailure = (failure: AuthFormFailure | undefined) =>
   failure?.kind === "credentials" || failure?.kind === "codeInvalid"
 
-/**
- * Помилка для консолі — лише назва, текст і стек: об'єкт помилки HTTP-клієнта часто несе тіло запиту, тобто пароль чи
- * код, а консоль може збирати моніторинг.
- */
-function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return typeof error
-  const { name, message, stack = "" } = error
-  // Стек у Safari й Firefox не містить тексту помилки.
-  return stack.includes(message) && message
-    ? stack
-    : `${name}: ${message}\n${stack}`
-}
-
-/** Кинута помилка → причина. Помилка API кіта — за її кодом; решту (мережа, код проекту) видно в консолі. */
+/** Кинута помилка → причина: свої для входу (код, ліміт, «Скасувати»), решта — як у будь-якого запиту проекту. */
 function thrownFailure(
   error: unknown,
   t: ErpUiTranslate,
@@ -94,11 +81,7 @@ function thrownFailure(
     if (error.status === 429) return { kind: "rateLimited" }
     return { kind: "message", message: apiMessage(error) }
   }
-  console.error("erp-ui: sign-in request failed", describeError(error))
-  // Старого чанка після деплою вже немає — теж TypeError, але допоможе лише оновлення сторінки.
-  if (isChunkLoadError(error))
-    return { kind: "message", message: apiMessage(error) }
-  return error instanceof TypeError ? { kind: "offline" } : { kind: "server" }
+  return thrownRequestFailure(error, apiMessage, "sign-in request")
 }
 
 /**

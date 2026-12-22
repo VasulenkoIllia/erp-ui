@@ -87,6 +87,9 @@ export const enLists = {
     failuresTitle: "Failed: {{value}}",
     failuresDescription:
       "The action did not change these records. Those you can retry were busy or changed while the job ran.",
+    unknownResult:
+      "The server did not report how many records changed. Check the list.",
+    failuresNotice: "The action did not change these records.",
     canRetry: "can be retried",
     andMore: "and {{value}} more",
     unknownReason: "Other reason ({{code}})",

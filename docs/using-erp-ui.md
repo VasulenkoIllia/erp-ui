@@ -204,7 +204,75 @@ return <>{/* екран */}{dialog}</>
 - **Автовихід** — `SessionTimeout` з `erp/session-timeout`, один раз усередині брами входу, не на сторінці входу: `idleMinutes` — бездіяльність по всіх вкладках разом, `expiresAt` — кінець сесії на сервері (ISO; якщо сервер віддає секунди — `new Date(Date.now() + seconds * 1000).toISOString()`, тож різниця годинників не заважає), `onExtend` — запит, що подовжує сесію, `onSignOut` — вийти на сервері й перейти на вхід (на `!res.ok` — кинути помилку: людина побачить «Не вдалося вийти»), `onExpire` — одразу прибрати дані з екрана й показати вхід і, не чекаючи, надіслати вихід на сервер: без нього cookie лишається чинною. Після входу — `broadcastAuthEvent({ type: "login" })` з `@/lib/session`: від нього рахується бездіяльність (форми кіта позначають вхід самі, вхід через провайдера чи своя форма — ні); після виходу — `{ type: "logout" }`, інші вкладки чують його через `subscribeAuthEvents`. Строк бездіяльності тримає й сервер: у браузері це лише зручність.
 - **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, мову — зберегти в себе (`onLanguageChange`, ADR-0098).
 - **Поля форми** — `FormField` з `erp/form-field` (react-hook-form + zod, розділ 3). `UnsavedChangesGuard` з `erp/form` тягне ra-core: у легкому проекті — без нього чи свій `beforeunload`. `FormSelect` без `FormField` — з `aria-label` (тип вимагає назву).
-- **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список (`hooks/use-windowed-list`) потребує шару даних кіта, вибір рядків (`hooks/use-row-selection`) — `@tanstack/react-query`: обидва поза легким набором.
+- **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список вікнами (`hooks/use-windowed-list`) потребує шару даних кіта: у легкому наборі — сторінки (`pagination`).
+- **Список, з яким працюють** (ADR-0120) — вкладки з числами, фільтри, масова дія, пошук запису й закріплення: `--add erp/status-tabs,erp/list-filters,erp/selection-action,erp/record-lookup,erp/pin-button,hooks/use-list-state,hooks/use-row-selection,ui/sonner`. Усі стани — у демо, «Списки для свого сервера». Підсумок масової дії й збій закріплення — сповіщення: `<Toaster />` з `ui/sonner` один раз у корені застосунку, без нього їх не видно.
+- **Довідник для пошуку** — `RecordSource` з `lib/record-source`, один на довідник, константою поза компонентом: ним користуються і поле, і фільтр.
+
+```tsx
+// getJson — ваш помічник над fetch: на !res.ok кидає помилку, а TypeError від fetch не перехоплює.
+interface Client { id: number; name: string; code: string }
+
+export const CLIENTS: RecordSource<Client> = {
+  search: (query, { limit, signal }) =>
+    getJson(`/api/clients?${new URLSearchParams({ q: query, limit: String(limit) })}`, signal), // { records, total? }
+  load: (ids, { signal }) =>
+    getJson(`/api/clients?${new URLSearchParams(ids.map((id) => ["id", id]))}`, signal), // Client[]; видаленого немає
+  label: (client) => client.name,
+  description: (client) => client.code,
+}
+
+<RecordLookup source={CLIENTS} label="Клієнт" value={clientId} onValueChange={setClientId}
+  create={{ onCreate: (text) => openClientForm(text) }} />
+```
+
+- **Пошук запису** — `RecordLookup` з `erp/record-lookup`: `value` — `id` як у вашій базі (число лишається числом). `limit` — скільки варіантів просить поле (20): сервер має дотримати його й на порожній текст віддати перші записи; `total` потрібен для «Показано 20 з 134». Передавайте `signal` у `fetch`: відповідь на старий текст скасовується. «Створити «…»» (`create`) відкриває вашу форму, а новий запис ви ставите самі: `value` і `record` (тоді підпис видно без запиту); без права — `create.deniedReason`. У формі — всередині `FormField`, як решта полів. Довідник залежить від компанії чи виду — `key={companyId}` на полі й на `ListFilters`: той самий `id` там означає інший запис.
+- **Стан списку в адресі** — `useListState` з `hooks/use-list-state`: вкладка, фільтри й сортування переживають оновлення сторінки, «Назад» і надіслане посилання. `params` і `onParamsChange` — від вашого роутера, `views: []` — без збережених видів; `tabs`, `filters`, `defaults` — константами чи в `useMemo`. Номера сторінки в адресі немає: тримайте його в стані й скидайте на першу зі зміною фільтра.
+
+```tsx
+const [params, setParams] = useSearchParams()
+const list = useListState({ params, onParamsChange: setParams, defaults: DEFAULTS, tabs: TABS, filters: FILTERS, views: [] })
+const { state, queryFilter } = list // queryFilter = фільтри панелі й фільтр вкладки
+const query = toSearchParams({ // lib/api: status=overdue&client=17&date_gte=2026-01-01&sort=-date&page=2
+  filter: queryFilter,
+  sort: [{ field: state.sort.field, order: state.sort.order === "DESC" ? "desc" : "asc" }],
+  page,
+})
+
+<StatusTabs label="Стан рахунку" tabs={TABS} value={state.tab} onValueChange={list.setTab} counts={data?.counts} />
+<ListFilters filters={FILTERS} value={state.filter} onValueChange={list.setFilter} searchPlaceholder="Номер" />
+```
+
+- **Фільтри** — `ListFilters` з `erp/list-filters`; види (`kind`): `options` (варіанти), `date-range` (`date_gte`, `date_lte`), `money-range` (копійки, `amount_gte`, `amount_lte`) і `lookup` — запис із `source` вашого довідника. Значення приходять з адреси, тобто від людини: сервер перевіряє назви полів, типи й права, а не довіряє їм.
+- **Вкладки з числами** — `StatusTabs`: `counts` (`{ all: 57, overdue: 12 }`) рахує сервер за фільтрами панелі без фільтра вкладки (`state.filter`, не `queryFilter`); числа ще немає — видно лише назву.
+- **Масова дія** — `useSelectionAction` з `erp/selection-action`. Сервер відповідає одразу з підсумком: скільки змінено і які записи — ні, з причиною.
+
+```tsx
+const selection = useRowSelection([queryFilter]) // інший фільтр — вибір знімається
+const pay = useSelectionAction({
+  selection,
+  filter: queryFilter,
+  label: "Позначити оплаченими",
+  texts: {
+    title: (_, value) => `Позначити оплаченими: ${value}?`,
+    description: "Клієнти побачать, що рахунок оплачено.",
+    confirm: (_, value) => `Позначити ${value}`,
+  },
+  onRun: async (target) => { // { ids } або { filter, exclude } — «Вибрати всі 57»
+    const res = await postJson("/api/invoices/mark-paid", target)
+    if (!res.ok) return listFailureOf(res) // RequestFailure: { kind: "server" } чи { kind: "message", message }
+    const result = await res.json() // { succeeded: 10, failures: [{ reason: "Вже оплачено", items: [{ id: 3, title: "Р-0003" }] }] }
+    await reload().catch(showListError) // дію вже виконано: збій перечитування — не «Не вдалося виконати»
+    return result
+  },
+})
+
+<DataTable selection={selection} rowLabel={(row) => row.number} bulkActions={pay.button} … />
+{pay.dialog}
+```
+
+- **Відмова — лише коли нічого не змінено.** Кинута помилка чи `RequestFailure` з `onRun` і `onPinnedChange` лишає вікно відкритим і пропонує повторити; на `!res.ok` повертайте чи кидайте її завжди. Поки сервер відповідає, вікно не закрити, тож дайте запитові межу часу (`signal: AbortSignal.timeout(60_000)`). Після неї дія на сервері могла й виконатись: перехопіть `TimeoutError`, перечитайте список і поверніть `{ kind: "message", message: "Сервер не відповів вчасно. Перевірте список, перш ніж повторити" }`.
+- **Що має робити сервер масової дії**: перевірити права на кожен запис; `{ filter, exclude }` перетворити на записи сам, тим самим розбором, що й список, а на незнайомий ключ фільтра відмовити (422): пропущений ключ змінив би більше записів, ніж підтвердила людина; мати межу кількості (понад неї — `{ kind: "message" }` з поясненням); на повтор того самого запиту відповісти «вже зроблено», а не змінити вдруге. `reason` у невдачах — текст мовою інтерфейсу (сервер віддає код, переклад — у проекті). Без причин — `{ succeeded, failed }`: видно лише числа. Дія на хвилини (тисячі листів) — не сюди: фонова задача з прогресом є лише на шарі даних кіта (ADR-0066).
+- **Закріплення** — `PinButton` з `erp/pin-button` чи колонка `usePinButtonColumn(button)` (`button` — у `useCallback`) першою в `columns`, з `isPinned` у `DataTable`. `onPinnedChange` зберігає й перечитує список; закріплені першими ставить сервер, а малому списку на клієнті — `pinnedFirst(records, pins)` з `lib/pins`. Свою межу поверніть текстом: `{ kind: "message", message: "Можна закріпити не більше 10" }`.
 - **Перемикач, меню й колір** (ADR-0118) — теж без ra-core: `SegmentedControl` з `erp/segmented-control` («Таблиця | Дошка», «Відкрито | Лише читання | Закрито»), меню правим кліком `ContextMenu` з `ui/context-menu` (лише повторює дії видимої кнопки «⋯»), колір із даних `DataColorDot`, `DataColorBadge` з `erp/data-color` і вибір `DataColorPicker` з `erp/data-color-picker` (розділ 7), поле часу `TimeInput` з `erp/date-input`, суми знаком валюти — `setCurrencyDisplay("symbol")` (розділ 3).
 - **Екран не в корені сайту** (старий екран лишається на `/`): `base: "/new/"` у `vite.config.ts`, роутер — `createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, "") })`, посилання оболонки — `renderLink={(href) => <Link to={href} />}` з адресами без бази (`/suppliers`). Ассети, шрифти й англійські рядки кіта йдуть від бази самі; сервер віддає `index.html` на будь-яку адресу під `/new/`. Поза набором абсолютна адреса лишається у фонового файла push (`/erp-ui-push-sw.js`, ADR-0046).
 - **Модулі згодом** — сервер під контракт кіта (розділ 5) чи адаптер (розділ 5, «Наявний бекенд через адаптер»).

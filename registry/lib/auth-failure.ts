@@ -1,3 +1,5 @@
+import type { RequestFailure } from "@/registry/lib/request-failure"
+
 /**
  * Чому сервер не прийняв форму входу чи підтвердження: проект перетворює відповідь свого сервера на цей тип, а
  * форма показує причину текстом мовою інтерфейсу (ADR-0099, ADR-0119). Текст сервера іншою мовою людині не
@@ -12,10 +14,8 @@ export type AuthFormFailure =
   | { kind: "rateLimited"; retryAfterSeconds?: number }
   /** Посилання запрошення чи скидання пароля недійсне, застаріло чи вже використане. */
   | { kind: "linkInvalid" }
-  | { kind: "offline" }
-  | { kind: "server" }
-  /** Свій текст проекту мовою інтерфейсу. */
-  | { kind: "message"; message: string }
+  /** Причини будь-якого запиту: немає з'єднання, помилка сервера, свій текст проекту. */
+  | RequestFailure
 
 /** Що повертає запит форми: нічого — успіх, `AuthFormFailure` — причина відмови; кинута помилка — теж відмова. */
 export type AuthFormResult = Promise<AuthFormFailure | undefined | void>

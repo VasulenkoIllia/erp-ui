@@ -13,9 +13,8 @@
  *   подання за замовчуванням, в адресу не пишеться, невідоме — перше. Без `layouts` ключ `layout` —
  *   звичайне поле фільтра, як раніше.
  */
-import type { SortPayload } from "@/registry/lib/ra-core"
-
 import { formatSort, parseSort, type FilterValue } from "@/registry/lib/api"
+import type { DataTableSort } from "@/registry/lib/data-table-core"
 import type { StaleListParams } from "@/registry/lib/list-params"
 
 export type ListFilter = Record<string, FilterValue>
@@ -25,7 +24,7 @@ export interface ListState {
   tab: string
   /** Фільтри панелі й пошук `q`, без фільтра вкладки. */
   filter: ListFilter
-  sort: SortPayload
+  sort: DataTableSort
   /** Подання списку (ключ із `ListDefaults.layouts`); немає — список без подань. */
   layout?: string
 }
@@ -62,10 +61,10 @@ const isListKey = (key: string, defaults: ListDefaults) =>
 /** Подання за замовчуванням — перше; без подань — немає. */
 const defaultLayout = (defaults: ListDefaults) => defaults.layouts?.[0]
 
-const sameSort = (a: SortPayload, b: SortPayload) =>
+const sameSort = (a: DataTableSort, b: DataTableSort) =>
   a.field === b.field && a.order === b.order
 
-function sortToParam(sort: SortPayload): string {
+function sortToParam(sort: DataTableSort): string {
   return formatSort([
     { field: sort.field, order: sort.order === "DESC" ? "desc" : "asc" },
   ])
@@ -74,7 +73,7 @@ function sortToParam(sort: SortPayload): string {
 function sortFromParam(
   value: string | null,
   fields: readonly string[] | undefined,
-): SortPayload | null {
+): DataTableSort | null {
   const [first] = parseSort(value)
   if (!first?.field || (fields && !fields.includes(first.field))) return null
   return { field: first.field, order: first.order === "desc" ? "DESC" : "ASC" }

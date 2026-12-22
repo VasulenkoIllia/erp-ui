@@ -89,6 +89,10 @@ export const PAGES = {
   lightAccess: lazyWithPreload(() =>
     import("./LightAccessPage").then((m) => m.LightAccessPage),
   ),
+  // Списки легкого набору: вкладки з числами, фільтри, масові дії, закріплення, пошук запису (ADR-0120).
+  lightLists: lazyWithPreload(() =>
+    import("./LightListsPage").then((m) => m.LightListsPage),
+  ),
   // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
   selection: lazyWithPreload(() =>
     import("./SelectionPage").then((m) => m.SelectionPage),

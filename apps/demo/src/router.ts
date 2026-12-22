@@ -13,6 +13,7 @@ export const ROUTES = {
   pickers: "/pickers",
   selection: "/selection",
   lightAccess: "/light-access",
+  lightLists: "/light-lists",
   icons: "/icons",
   cursors: "/cursors",
   shortcuts: "/shortcuts",

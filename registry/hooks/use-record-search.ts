@@ -1,4 +1,3 @@
-import * as React from "react"
 import { keepPreviousData } from "@tanstack/react-query"
 import {
   useGetList,
@@ -8,9 +7,16 @@ import {
 } from "@/registry/lib/ra-core"
 
 import { useCompanyId } from "@/registry/hooks/use-company"
+import { useDebouncedValue } from "@/registry/hooks/use-debounced-value"
 import { isApiError } from "@/registry/lib/api"
 import { companyScope } from "@/registry/lib/company-scope"
 import type { ListFilter } from "@/registry/lib/list-state"
+import {
+  RECORD_SEARCH_DEBOUNCE_MS,
+  RECORD_SEARCH_LIMIT,
+  type RecordById,
+  type RecordSearch,
+} from "@/registry/lib/record-source"
 
 /**
  * Дані вибору запису (UI40, ADR-0023): пошук на сервері й запис поточного значення.
@@ -20,10 +26,9 @@ import type { ListFilter } from "@/registry/lib/list-state"
  * - `useRecordById` — запис значення для підпису поля: щойно вибраний — без запиту, інакше `getOne`.
  */
 
-/** Пауза після останньої літери — як у пошуку FilterBar. */
-export const RECORD_SEARCH_DEBOUNCE_MS = 300
-/** Скільки варіантів показує список; решту знаходить уточнений пошук. */
-export const RECORD_SEARCH_LIMIT = 20
+// Живуть у lib/record-source, щоб поле вибору для свого сервера не тягнуло ra-core (ADR-0120); старий шлях лишається.
+export { RECORD_SEARCH_DEBOUNCE_MS, RECORD_SEARCH_LIMIT }
+export type { RecordById, RecordSearch }
 
 export interface RecordSearchOptions {
   resource: string
@@ -35,22 +40,6 @@ export interface RecordSearchOptions {
   perPage?: number
   /** Шукати лише тоді, коли список відкрито. */
   enabled: boolean
-}
-
-export interface RecordSearch<T> {
-  records: readonly T[]
-  /** Скільки всього збігів на сервері: більше за `records` — підказка уточнити пошук. */
-  total: number
-  /** Перших варіантів ще немає. */
-  isPending: boolean
-  /** Чекаємо паузу чи відповідь, а на екрані — попередні варіанти. */
-  isSearching: boolean
-  /** Показані варіанти — не для тексту поля пошуку: пауза ще йде чи відповідь на новий текст не прийшла. */
-  isStale: boolean
-  error: unknown
-  retry: () => void
-  /** Текст, за яким шукали; варіанти — його, коли `isStale` немає. */
-  query: string
 }
 
 const NO_FILTER: ListFilter = {}
@@ -101,14 +90,6 @@ export function useRecordSearch<T extends RaRecord>({
   }
 }
 
-export interface RecordById<T> {
-  record: T | null
-  isPending: boolean
-  /** Запису немає (видалили) — 404. */
-  isMissing: boolean
-  error: unknown
-}
-
 /**
  * Запис значення поля; `known` — щойно вибраний чи створений запис, тоді без запиту. Порожній рядок
  * (типове значення форми) — так само, як `null`: значення немає.
@@ -135,18 +116,4 @@ export function useRecordById<T extends RaRecord>(
     isMissing: isApiError(error) && error.status === 404,
     error,
   }
-}
-
-/** Значення, що змінилось `delayMs` тому й більше не змінювалось. */
-function useDebouncedValue(value: string, delayMs: number): string {
-  const [settled, setSettled] = React.useState(value)
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setSettled(value)
-    }, delayMs)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [value, delayMs])
-  return settled
 }
