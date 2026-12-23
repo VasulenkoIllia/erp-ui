@@ -126,6 +126,7 @@ export function selectItem<V extends FieldValues>(
             ref={input.ref}
             items={items}
             value={String(input.value)}
+            missingLabel={labelOf?.(String(input.value))}
             onValueChange={input.onChange}
             onBlur={input.onBlur}
           />

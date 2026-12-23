@@ -15,6 +15,7 @@ import {
   getChosenAppearance,
   pickAppearance,
   setChosenAppearance,
+  setChosenKept,
   subscribeAppearance,
   type Appearance,
 } from "@/registry/lib/appearance"
@@ -133,6 +134,7 @@ export async function syncPreferences(
     if (isStopped || run !== latestRun) return
     isLoaded = true
     isChosenKnown = Boolean(remote.chosen)
+    setChosenKept(isChosenKnown)
     const local = getChosenAppearance()
     const merged = mergeChosen(start, remote)
     // Серверу без `chosen` вибір із кешу не надсилаємо до першої зміни, як раніше.

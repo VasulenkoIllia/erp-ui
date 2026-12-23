@@ -19,6 +19,7 @@ export const ruBase = {
     clear: "Очистить",
     yes: "Да",
     no: "Нет",
+    notInList: "нет в списке",
   },
   nav: {
     title: "Навигация",

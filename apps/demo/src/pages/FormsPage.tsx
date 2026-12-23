@@ -26,6 +26,7 @@ import { Textarea } from "@/registry/ui/textarea"
 import { useDemoTranslation } from "@/i18n"
 import { ukFormsPage } from "@/i18n/pages"
 
+import { MissingOptionSection } from "./missing-option-section"
 import { PageHeader } from "./PageHeader"
 import { RepeatingRowsSection } from "./repeating-rows-section"
 import { Section } from "./Section"
@@ -392,6 +393,7 @@ export function FormsPage() {
         <InvoiceForm />
       </Section>
       <StandaloneSelectSection />
+      <MissingOptionSection />
       <RepeatingRowsSection />
       <ConfirmSection />
     </div>

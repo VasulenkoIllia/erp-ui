@@ -6,8 +6,41 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 // erp-ui: основа — shadcn base-nova/select (shadcn 4.21.4, 13.10.2026); правки erp-ui позначено «erp-ui:».
 // erp-ui: пункт списку без cursor-default — руку дає правило курсорів у tokens/base.css (ADR-0107);
 // стрілки прокрутки лишають cursor-default: вони гортають наведенням, а не натиском.
+// erp-ui: значення міняє лише людина (ADR-0124). Пункт вибраного значення зник зі списку — Base UI 1.9 сам кличе
+// onValueChange з початковим значенням чи null, і форма зберегла б те, чого ніхто не вибирав.
 
-const Select = SelectPrimitive.Root
+/** Причина й подія, з якими Base UI кличе зміну без події браузера: і сам, і за літерою на закритому полі. */
+const NO_REASON = "none"
+const NO_EVENT = "base-ui"
+
+/** Чи людина саме друкує на кнопці поля. */
+const SelectTypingContext =
+  React.createContext<React.RefObject<boolean> | null>(null)
+
+function Select<Value, Multiple extends boolean | undefined = false>({
+  onValueChange,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const typingRef = React.useRef(false)
+  return (
+    <SelectTypingContext value={typingRef}>
+      <SelectPrimitive.Root<Value, Multiple>
+        {...props}
+        onValueChange={(value, details) => {
+          const isUnexplained =
+            details.reason === NO_REASON && details.event.type === NO_EVENT
+          if (isUnexplained && !typingRef.current) {
+            details.cancel()
+            return
+          }
+          // Одна клавіша — один вибір: зміна списку, яку він спричинив, — уже не людина.
+          typingRef.current = false
+          onValueChange?.(value, details)
+        }}
+      />
+    </SelectTypingContext>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
@@ -35,13 +68,25 @@ function SelectTrigger({
   className,
   size = "default",
   children,
+  onKeyDown,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: "sm" | "default"
 }) {
+  const typingRef = React.useContext(SelectTypingContext)
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
+      onKeyDown={(event) => {
+        // erp-ui: цей обробник іде перед пошуком за літерою в Base UI, а мікрозадача — одразу після нього.
+        if (typingRef) {
+          typingRef.current = true
+          queueMicrotask(() => {
+            typingRef.current = false
+          })
+        }
+        onKeyDown?.(event)
+      }}
       data-size={size}
       className={cn(
         "touch-target relative flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:not-focus-visible:ring-3 aria-invalid:not-focus-visible:ring-destructive/20 data-placeholder:text-muted-foreground data-readonly:bg-muted data-[size=default]:h-control data-[size=sm]:h-7 data-[size=sm]:rounded-md *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:not-focus-visible:ring-destructive/40 dark:data-readonly:bg-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

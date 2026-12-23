@@ -926,6 +926,19 @@
         "south": "South wholesale",
         "west": "West logistics"
       }
+    },
+    "missing": {
+      "title": "An option left the list",
+      "description": "Choose “Ads”, then switch it off in the dictionary, as a colleague would. The field never changes its value on its own: the value stays with a note until the person chooses another one.",
+      "label": "Source",
+      "placeholder": "Choose a source",
+      "disable": "A colleague switched “Ads” off in the dictionary",
+      "saved": "The form will save: {{value}}",
+      "sources": {
+        "site": "Website",
+        "ads": "Ads",
+        "fair": "Trade fair"
+      }
     }
   },
   "pickersPage": {

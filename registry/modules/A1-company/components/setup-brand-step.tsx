@@ -1,5 +1,10 @@
+import { useRef } from "react"
+
 import { CompanyImages } from "@/components/erp/company-images"
-import { CompanyPaletteSelect } from "@/components/erp/company-selects"
+import {
+  CompanyPaletteSelect,
+  OwnPaletteNote,
+} from "@/components/erp/company-selects"
 import { FormField } from "@/components/erp/form"
 import { useErpUiT } from "@/lib/i18n"
 import { ukCompany } from "@/lib/i18n-uk-company"
@@ -15,8 +20,9 @@ export function SetupBrandStep({
   showLogo: boolean
 }) {
   const t = useErpUiT(ukCompany)
+  const root = useRef<HTMLDivElement>(null)
   return (
-    <div className="space-y-6">
+    <div ref={root} className="space-y-6">
       {showLogo ? <CompanyImages /> : null}
       <FormField
         control={form.control}
@@ -31,6 +37,11 @@ export function SetupBrandStep({
             onValueChange={field.onChange}
           />
         )}
+      />
+      <OwnPaletteNote
+        finalFocus={() =>
+          root.current?.querySelector<HTMLElement>('[role="combobox"]') ?? null
+        }
       />
     </div>
   )

@@ -20,6 +20,7 @@ export const deBase = {
     clear: "Leeren",
     yes: "Ja",
     no: "Nein",
+    notInList: "nicht in der Liste",
   },
   nav: {
     title: "Navigation",

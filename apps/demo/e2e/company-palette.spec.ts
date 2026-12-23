@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test"
 import {
   chooseInSubmenu,
   expectNoA11yViolations,
+  expectNoHorizontalScroll,
   openWith,
   STORAGE_KEY,
   topbarUserMenu,
@@ -117,5 +118,61 @@ test.describe("палітра компанії", () => {
 
     await forgetBrowser(page)
     await reopen(page, "teal")
+  })
+
+  // Підказка адміністраторові зі своєю палітрою (ADR-0124): форма реквізитів і крок майстра модуля A1.
+  const note = (page: Page) => page.locator('[data-slot="own-palette-note"]')
+  const showCompanyPalette = (page: Page) =>
+    note(page).getByRole("button", { name: "Показувати мені палітру компанії" })
+
+  test("у реквізитах адміністратор бачить, що в нього своя палітра, і вмикає палітру компанії", async ({
+    page,
+  }) => {
+    await openWithCompanyPalette(page, "teal")
+    await page.goto("/#/m/A1/company")
+    const palette = page.getByRole("combobox", { name: "Палітра компанії" })
+    await expect(palette).toBeVisible()
+    await expect(note(page)).toBeHidden()
+
+    await topbarUserMenu(page).click()
+    await chooseInSubmenu(page, /Палітра/, "Графіт")
+    // Перше натискання закриває підменю, друге — меню.
+    await page.keyboard.press("Escape")
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("menu")).toHaveCount(0)
+    await expectChosen(page, ["palette"])
+    await expect(note(page)).toContainText("У вас своя палітра: Графіт")
+    await expectNoA11yViolations(page)
+
+    // Інша палітра для всіх: у себе адміністратор змін не бачить, доки не натисне кнопку.
+    await palette.click()
+    await page.getByRole("option", { name: "Теракота" }).click()
+    await page.getByRole("button", { name: "Зберегти", exact: true }).click()
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "збережено" }),
+    ).toBeVisible()
+    await expect(html(page)).toHaveAttribute("data-palette", "graphite")
+
+    await showCompanyPalette(page).click()
+    await expect(html(page)).toHaveAttribute("data-palette", "terracotta")
+    await expect(note(page)).toBeHidden()
+    await expect(palette).toBeFocused()
+    await expectChosen(page, [])
+  })
+
+  test("у майстрі першого запуску — та сама підказка, на телефоні вміщається", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openWith(page, { palette: "graphite" }, "/#/m/A1/setup")
+    await page.getByLabel("ЄДРПОУ").fill("32855961")
+    await page.getByRole("button", { name: "Далі", exact: true }).click()
+    await expect(note(page)).toContainText("У вас своя палітра: Графіт")
+    await expectNoHorizontalScroll(page)
+    await showCompanyPalette(page).click()
+    await expect(note(page)).toBeHidden()
+    await expect(
+      page.getByRole("combobox", { name: "Палітра компанії" }),
+    ).toBeFocused()
   })
 })

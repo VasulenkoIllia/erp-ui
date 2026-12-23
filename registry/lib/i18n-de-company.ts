@@ -53,6 +53,9 @@ export const deCompany = {
     paletteNone: "Wie die Marke",
     paletteHint:
       "Standard für alle im Unternehmen; jeder kann in den Darstellungseinstellungen eine eigene wählen.",
+    ownPalette:
+      "Sie haben eine eigene Farbpalette: {{palette}}. Die Palette des Unternehmens sehen alle, die keine andere gewählt haben.",
+    resetOwnPalette: "Palette des Unternehmens anzeigen",
     save: "Speichern",
     saved: "Stammdaten gespeichert",
     logo: "Logo",

@@ -16,6 +16,7 @@ export const ukBase = {
     clear: "Очистити",
     yes: "Так",
     no: "Ні",
+    notInList: "немає в списку",
   },
   nav: {
     title: "Навігація",
