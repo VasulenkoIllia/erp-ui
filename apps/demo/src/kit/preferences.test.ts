@@ -15,6 +15,7 @@ import { createApiClient } from "@/registry/lib/api"
 import {
   getAppearance,
   getChosenAppearance,
+  getChosenKept,
   initAppearance,
   resetAppearance,
   setAppearance,
@@ -359,6 +360,35 @@ describe("відповідь сервера", () => {
     release[0]?.()
     await savedOnServer({ theme: "dark", palette: "graphite" })
     expect(stored).toEqual([["theme"], ["palette", "theme"]])
+  })
+})
+
+describe("чи запам'ятає сервер, що свого вибору більше немає (ADR-0124)", () => {
+  it("так — сервер із chosen, ні — наявний сервер", async () => {
+    serveChosen()
+    await signIn()
+    expect(getChosenKept()).toBe(true)
+
+    server.resetHandlers()
+    serveFive(FIVE)
+    await signIn()
+    expect(getChosenKept()).toBe(false)
+  })
+
+  it("сервер лежав на вході — відомо з першою відповіддю", async () => {
+    serveFive()
+    await signIn()
+    server.resetHandlers()
+    const state = serveChosen()
+    state.down = 503
+    await signIn()
+    expect(getChosenKept()).toBe(false)
+
+    state.down = 0
+    setAppearance({ theme: "dark" })
+    await vi.waitFor(() => {
+      expect(getChosenKept()).toBe(true)
+    })
   })
 })
 

@@ -207,6 +207,7 @@ function useLeadItems(form: UseFormReturn<LeadFormValues>) {
               ref={field.ref}
               items={sourceItems}
               value={field.value}
+              missingLabel={sources.byId.get(field.value ?? "")?.label}
               onValueChange={field.onChange}
               onBlur={field.onBlur}
             />

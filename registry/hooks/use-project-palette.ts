@@ -6,6 +6,7 @@ import * as React from "react"
 
 import {
   getChosenAppearance,
+  getChosenKept,
   getProjectPalette,
   resetAppearance,
   setProjectPalette,
@@ -34,6 +35,11 @@ export interface PaletteChoice {
   own: Palette | null
   /** Забути свою палітру: «Як у проекті». */
   resetOwn: () => void
+  /**
+   * Сервер вподобань кіта (`syncPreferences`) запам'ятає, що своєї палітри більше немає (`chosen`, ADR-0123). `false` —
+   * він цього не вміє чи ще не відповів: `resetOwn` діяв би до наступного входу. Своє сховище проекту кіт не знає.
+   */
+  isResetKept: boolean
 }
 
 const ownPalette = () => getChosenAppearance().palette ?? null
@@ -53,5 +59,10 @@ export function usePaletteChoice(): PaletteChoice {
     ownPalette,
     ownPalette,
   )
-  return { project, own, resetOwn }
+  const isResetKept = React.useSyncExternalStore(
+    subscribeAppearance,
+    getChosenKept,
+    getChosenKept,
+  )
+  return { project, own, resetOwn, isResetKept }
 }

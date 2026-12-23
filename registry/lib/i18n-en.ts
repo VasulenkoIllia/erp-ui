@@ -40,6 +40,7 @@ export const en = {
     clear: "Clear",
     yes: "Yes",
     no: "No",
+    notInList: "not in the list",
   },
   nav: {
     title: "Navigation",
@@ -1229,6 +1230,9 @@ export const en = {
     paletteNone: "Same as the brand",
     paletteHint:
       "The default for everyone in the company; anyone can pick their own in appearance settings.",
+    ownPalette:
+      "You use your own palette: {{palette}}. The company palette is shown to people who have not picked another one.",
+    resetOwnPalette: "Show me the company palette",
     save: "Save",
     saved: "Company details saved",
     logo: "Logo",

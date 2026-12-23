@@ -255,3 +255,60 @@ test.describe("форми: поведінка (ADR-0015)", () => {
     await expect(word).toHaveValue("")
   })
 })
+
+/** Вибране значення зникло зі списку, поки форма відкрита (ADR-0124). */
+test.describe("поле-список: варіант зник", () => {
+  const field = (page: Page) =>
+    page.getByRole("combobox", { name: "Джерело", exact: true })
+  const switchOff = (page: Page) =>
+    page.getByRole("switch", { name: "Колега вимкнув «Рекламу» в довіднику" })
+  const saved = (page: Page) => page.getByTestId("saved-source")
+
+  for (const theme of ["light", "dark"] as const)
+    test(`вибране лишається з поміткою, поки людина не вибере інше, ${theme}`, async ({
+      page,
+    }) => {
+      await openWith(page, { theme }, PATH)
+      await field(page).click()
+      await page.getByRole("option", { name: "Реклама" }).click()
+      await switchOff(page).click()
+      await expect(field(page)).toContainText("Реклама · немає в списку")
+      await expect(saved(page)).toHaveText("Форма збереже: ads")
+      await expectNoA11yViolations(page)
+
+      await field(page).click()
+      await expect(page.getByRole("option")).toHaveText([
+        "Реклама · немає в списку",
+        "Сайт",
+        "Виставка",
+      ])
+      await expectNoA11yViolations(page)
+      await page.getByRole("option", { name: "Виставка" }).click()
+      await expect(saved(page)).toHaveText("Форма збереже: fair")
+      await expect(field(page)).not.toContainText("немає в списку")
+    })
+
+  test("літера на закритому полі вибирає, а оновлений список — ні", async ({
+    page,
+  }) => {
+    // Англійською: Playwright натискає справжньою клавішею лише латинські літери.
+    await openWith(page, { language: "en" }, PATH)
+    const source = page.getByRole("combobox", { name: "Source", exact: true })
+    const result = page.getByTestId("saved-source")
+    await source.focus()
+    // Пункти з'являються в документі трохи згодом після фокуса.
+    await expect(page.getByRole("option", { includeHidden: true })).toHaveCount(
+      3,
+    )
+    await page.keyboard.press("a")
+    await expect(result).toHaveText("The form will save: ads")
+    await page
+      .getByRole("switch", { name: "A colleague switched “Ads” off" })
+      .click()
+    await expect(source).toContainText("Ads · not in the list")
+    await expect(result).toHaveText("The form will save: ads")
+    await source.focus()
+    await page.keyboard.press("t")
+    await expect(result).toHaveText("The form will save: fair")
+  })
+})

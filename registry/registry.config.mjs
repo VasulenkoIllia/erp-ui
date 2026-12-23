@@ -2303,7 +2303,7 @@ export const CODE_ITEMS = {
   "hooks/use-project-palette": {
     title: "Палітра проекту",
     description:
-      "useProjectPalette(палітра зі свого сервера) — застосувати палітру, яку адміністратор обрав для всіх (undefined — ще вантажиться, null — не обирали); usePaletteChoice — палітра проекту, своя палітра людини й «Як у проекті». Без ra-core (ADR-0121).",
+      "useProjectPalette(палітра зі свого сервера) — застосувати палітру, яку адміністратор обрав для всіх (undefined — ще вантажиться, null — не обирали); usePaletteChoice — палітра проекту, своя палітра людини, «Як у проекті» і чи запам'ятає це сервер вподобань. Без ra-core (ADR-0121).",
     status: "beta",
     demo: "lightAppearance",
     spec: ["§6.2"],
@@ -3645,7 +3645,7 @@ export const CODE_ITEMS = {
   "erp/company-selects": {
     title: "Вибір типу й палітри компанії",
     description:
-      "CompanyKindSelect і CompanyPaletteSelect: спільні для форми реквізитів і майстра першого запуску.",
+      "CompanyKindSelect, CompanyPaletteSelect і OwnPaletteNote (підказка адміністраторові, що обрав собі свою палітру, з «Показувати мені палітру компанії», ADR-0124): спільні для форми реквізитів і майстра першого запуску.",
     status: "beta",
     demo: "company",
     spec: ["A1"],
@@ -4261,7 +4261,7 @@ export const CODE_ITEMS = {
   "erp/form-select": {
     title: "Вибір у формі",
     description:
-      "FormSelect: одне значення з короткого списку для FormField чи без форми (тип, статус, варіант поля розширення); значення — рядок чи число (id з бази); «покинуто» — коли список закрили, ref — на кнопку поля. Окремо від erp/form, щоб список не їхав у кожну сторінку з формою (ADR-0026); не тягне ні react-hook-form, ні ra-core (ADR-0099).",
+      "FormSelect: одне значення з короткого списку для FormField чи без форми (тип, статус, варіант поля розширення); значення — рядок чи число (id з бази); «покинуто» — коли список закрили, ref — на кнопку поля; вибране значення, що зникло зі списку, лишається з поміткою «немає в списку» (missingLabel — його назва із запису, ADR-0124). Окремо від erp/form, щоб список не їхав у кожну сторінку з формою (ADR-0026); не тягне ні react-hook-form, ні ra-core (ADR-0099).",
     status: "beta",
     demo: "contacts",
     spec: ["§8.2", "§8.3"],
@@ -4528,7 +4528,8 @@ export const CODE_ITEMS = {
   },
   "ui/select": {
     title: "Список вибору",
-    description: "Select на Base UI; висота з токена щільності.",
+    description:
+      "Select на Base UI; висота з токена щільності; значення міняє лише людина: зниклий зі списку пункт його не змінює (ADR-0124).",
     status: "beta",
     demo: "primitives",
   },

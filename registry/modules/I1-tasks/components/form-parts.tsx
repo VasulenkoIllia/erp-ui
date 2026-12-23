@@ -143,6 +143,7 @@ export function useCommonItems<V extends CommonFormValues>(
               label: option.label,
             }))}
             value={String(input.value)}
+            missingLabel={statuses.byId.get(String(input.value))?.label}
             onValueChange={input.onChange}
             onBlur={input.onBlur}
           />

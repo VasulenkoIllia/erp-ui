@@ -307,9 +307,8 @@ export function ColumnDeleteDialog<T>({
           <Select
             items={items}
             value={target?.id ?? null}
-            onValueChange={(next: string | null, { reason }) => {
-              // Вибраний пункт зник — Base UI сам повертає початковий: такого вибору людина не робила.
-              if (!next || (reason === "none" && !target)) return
+            onValueChange={(next: string | null) => {
+              if (!next) return
               setChosen(next)
               setError(undefined)
             }}

@@ -184,6 +184,8 @@ let projectPalette: Palette | null = null
 let preview: Palette | null = null
 /** Обране користувачем — перекриває типові. */
 let chosen: Partial<Appearance> = {}
+/** Сервер зберігає, що саме людина обрала сама (`setChosenKept`). */
+let isChosenKept = false
 const listeners = new Set<() => void>()
 
 function notify(): void {
@@ -253,6 +255,20 @@ export function resetAppearance(key: keyof Appearance): void {
   setChosenAppearance(
     Object.fromEntries(Object.entries(chosen).filter(([name]) => name !== key)),
   )
+}
+
+/**
+ * Чи зберігає сервер, що саме людина обрала сама (`chosen`, ADR-0123): тоді забутий вибір не повернеться з наступним
+ * входом. Ставить `syncPreferences` за відповіддю сервера; поки її немає — `false`.
+ */
+export function getChosenKept(): boolean {
+  return isChosenKept
+}
+
+export function setChosenKept(isKept: boolean): void {
+  if (isKept === isChosenKept) return
+  isChosenKept = isKept
+  notify()
 }
 
 /** Палітра, яку бачить кожен, хто не обрав собі свою. */
