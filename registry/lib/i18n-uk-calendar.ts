@@ -48,6 +48,11 @@ export const ukCalendar = {
     events_other: "{{value}} події",
     limit:
       "Показано {{shown}} з {{total}}. Щоб побачити решту, уточніть фільтр чи виберіть коротший період.",
+    create: {
+      action: "Створити",
+      on: "{{action}}, {{date}}",
+      noRight: "Немає права створювати",
+    },
     event: {
       open: "Відкрити",
       move: "Перенести…",

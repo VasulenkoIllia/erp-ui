@@ -67,6 +67,8 @@ const SHOT_PAGES = {
   lightLists: "/#/light-lists",
   // Палітра проекту для свого сервера (крок Л3, ADR-0121): розділ адміністратора, меню людини, вибір окремо.
   lightAppearance: "/#/light-appearance",
+  // Дошка й календар для свого сервера (крок Л4, ADR-0122): колонки змінює людина, подія з порожнього дня.
+  lightBoards: "/#/light-boards",
   icons: "/#/icons",
   // Курсори (крок Б14, ADR-0107): зразки руки, «заборонено» й інших видів.
   cursors: "/#/cursors",
@@ -196,6 +198,9 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
           .evaluate((image: HTMLImageElement) => image.complete),
       )
       .toBe(true)
+  // Дошка й календар: чанк календаря вже є, видно події, а не скелетон сітки.
+  if (pageId === "lightBoards")
+    await expect(page.locator("[data-calendar-event]").first()).toBeVisible()
   // Палітра проекту: «сервер» сторінки відповів, видно вибір, а не скелетон.
   if (pageId === "lightAppearance")
     await expect(

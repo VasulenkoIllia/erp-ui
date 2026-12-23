@@ -97,6 +97,10 @@ export const PAGES = {
   lightAppearance: lazyWithPreload(() =>
     import("./LightAppearancePage").then((m) => m.LightAppearancePage),
   ),
+  // Дошка й календар легкого набору: свої колонки, створення кліком (ADR-0122).
+  lightBoards: lazyWithPreload(() =>
+    import("./LightBoardsPage").then((m) => m.LightBoardsPage),
+  ),
   // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
   selection: lazyWithPreload(() =>
     import("./SelectionPage").then((m) => m.SelectionPage),

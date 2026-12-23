@@ -149,6 +149,8 @@ const DEFAULTS: Omit<ListDefaults, "layouts"> = {
   sortFields: ["startsAt"],
 }
 
+const onCreate = vi.fn()
+
 function MeetingsCalendar(props: ListReportContentProps) {
   return (
     <ListCalendar<Meeting>
@@ -162,6 +164,7 @@ function MeetingsCalendar(props: ListReportContentProps) {
       denialText={(_action, code) =>
         code === "done" ? "Проведену нараду не переносять" : undefined
       }
+      onCreate={onCreate}
     />
   )
 }
@@ -231,6 +234,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   toast.dismiss()
+  onCreate.mockClear()
   // Наради — за годинником Києва: календар у тому самому поясі, а не в поясі процесу (у CI — UTC).
   setUserTimeZone(KYIV)
   // Вузький контейнер — список тижня: FullCalendar у jsdom не міряє клітинок місяця.
@@ -347,6 +351,24 @@ describe("ListCalendar", () => {
         name: "Немає права переносити події",
       }),
     ).toBeInTheDocument()
+  })
+
+  it("«Створити» — за правом create: з ним день модулю, без нього причина (ADR-0122)", async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderCalendar(fakeServer())
+    await user.click(await screen.findByRole("button", { name: /^Створити, / }))
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith({
+      date: TODAY,
+      time: "",
+      allDay: false,
+    })
+    unmount()
+
+    renderCalendar(fakeServer(), readOnly())
+    const denied = await screen.findByRole("button", { name: "Створити" })
+    expect(denied).toHaveAccessibleDescription("Немає права створювати")
+    await user.click(denied)
+    expect(onCreate).toHaveBeenCalledTimes(1)
   })
 
   it("403 на запит — «Немає доступу» замість календаря", async () => {

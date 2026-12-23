@@ -17,6 +17,11 @@ import timeGridPlugin from "@fullcalendar/react/timegrid"
 import { XIcon } from "lucide-react"
 
 import {
+  periodOf,
+  useCalendarCreate,
+  type CalendarCreate,
+} from "@/registry/erp/calendar-create"
+import {
   CalendarEventContent,
   CalendarEventMenu,
   EVENT_PROP,
@@ -39,7 +44,7 @@ import {
   type CalendarRange,
   type CalendarView,
 } from "@/registry/lib/calendar-events"
-import { isCalendarDate, todayIn } from "@/registry/lib/dates"
+import { isCalendarDate, todayIn, type DateRange } from "@/registry/lib/dates"
 import { useFormat } from "@/registry/lib/format"
 import { useErpUiT, useLanguage, type Language } from "@/registry/lib/i18n"
 import { ukCalendar } from "@/registry/lib/i18n-uk-calendar"
@@ -72,7 +77,7 @@ const NO_PERSON_COLOR = "var(--muted-foreground)"
 /** Перша година, до якої тиждень і день прокручуються на старті. */
 const SCROLL_TIME = "08:00:00"
 
-export interface CalendarViewsProps {
+export interface CalendarViewsProps extends CalendarCreate {
   label: string
   events: readonly CalendarEvent[]
   people: readonly CalendarPerson[]
@@ -109,7 +114,9 @@ export default function CalendarViews(props: CalendarViewsProps) {
   const { language } = useLanguage()
   const controller = useCalendarController()
   const root = React.useRef<HTMLDivElement>(null)
-  const title = useViewTitle(controller.view, timeZone)
+  const period = controller.view && periodOf(controller.view, timeZone)
+  const title = usePeriodTitle(period, controller.view?.type)
+  const create = useCalendarCreate(props, period, timeZone)
   // Меню й вікно тримають `id`, а подію беруть з `events`: оновлення з сервера (замок, перенесення) видно одразу.
   const [menuId, setMenuId] = React.useState<string | null>(null)
   const [movingId, setMovingId] = React.useState<string | null>(null)
@@ -161,6 +168,7 @@ export default function CalendarViews(props: CalendarViewsProps) {
         onNext={() => {
           controller.next()
         }}
+        action={create.action}
       />
       {props.status}
       {props.state}
@@ -168,6 +176,7 @@ export default function CalendarViews(props: CalendarViewsProps) {
         data-slot="calendar-grid"
         aria-busy={props.busy}
         hidden={Boolean(props.state)}
+        onPointerDownCapture={create.onPointerDownCapture}
       >
         <CalendarSkin
           controller={controller}
@@ -189,6 +198,8 @@ export default function CalendarViews(props: CalendarViewsProps) {
           eventDurationEditable={false}
           events={inputs}
           {...handlers}
+          dateClick={create.dateClick}
+          canCreate={create.canCreate}
           popoverCloseContent={closeIcon}
           allDayText={t("calendar.allDay")}
           noEventsText={t("calendar.noEvents")}
@@ -396,18 +407,16 @@ function useCalendarLocale(language: Language): LocaleInput {
 }
 
 /**
- * Назва періоду форматом кіта: «грудень 2026», «30 листопада – 6 грудня 2026», «8 грудня 2026». FullCalendar
- * дає миті початку й кінця (не включно) у поясі календаря.
+ * Назва періоду форматом кіта: «грудень 2026», «30 листопада – 6 грудня 2026», «8 грудня 2026».
  */
-function useViewTitle(
-  view: ReturnType<typeof useCalendarController>["view"],
-  timeZone: string | undefined,
+function usePeriodTitle(
+  period: DateRange | undefined,
+  viewType: string | undefined,
 ): string {
   const format = useFormat()
-  if (!view) return ""
-  const from = todayIn(timeZone, view.currentStart)
-  const to = todayIn(timeZone, new Date(view.currentEnd.getTime() - 1))
-  if (view.type === FC_VIEWS.month) return format.date(from, "monthYear")
+  if (!period) return ""
+  const { from, to } = period
+  if (viewType === FC_VIEWS.month) return format.date(from, "monthYear")
   if (from === to) return format.date(from, "long")
   return format.dateRange(from, to, "long")
 }

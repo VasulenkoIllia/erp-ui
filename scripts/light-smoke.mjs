@@ -8,8 +8,10 @@
  *
  * Перевіряє: кіт не ставить ra-core і не чіпає роутер проекту; typecheck і збірка; ассети, шрифти й чанк англійських
  * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця,
- * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), палітра проекту (ADR-0121), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
- * довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
+ * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), палітра проекту (ADR-0121), нова колонка дошки й подія
+ * з порожнього дня (ADR-0122), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють
+ * під `/new/`, англійська довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого
+ * стану цієї копії кіта, без GitHub.
  */
 /* global document, getComputedStyle -- функцію page.evaluate виконує браузер */
 import {
@@ -226,6 +228,24 @@ async function assertProjectPalette(page, origin) {
   expect(swatch.trim() !== "", "у темах проекту немає токена --palette-teal")
 }
 
+/** Дошка й календар (ADR-0122): колонку додано й переставлено з меню, клік по дню сітки дає дату нової події. */
+async function assertPlanning(page, url) {
+  await page.goto(url)
+  await page.getByRole("button", { name: "Додати колонку" }).click()
+  await page.getByLabel("Назва нової колонки").fill("Перевірка")
+  await page.keyboard.press("Enter")
+  await page.getByRole("button", { name: "Дії з колонкою «Перевірка»" }).click()
+  await page.getByRole("menuitem", { name: "Перемістити ліворуч" }).click()
+  await page
+    .locator("[data-kanban-slot]")
+    .nth(1)
+    .getByRole("heading", { level: 2, name: /^Перевірка/ })
+    .waitFor()
+  // Порожній день сітки: клітинка без ролі, тож клік — за датою.
+  await page.locator("[data-date]").nth(10).click()
+  await page.getByText(/^Нова подія: \d{4}-\d{2}-\d{2}$/).waitFor()
+}
+
 /** Сторінки під `/new/` у Chromium: вхід, оболонка, безпека, англійська, новий пароль; без запитів із помилкою. */
 async function assertInBrowser(dist) {
   const { chromium } = createRequire(path.join(root, "apps/demo/package.json"))(
@@ -276,6 +296,7 @@ async function assertInBrowser(dist) {
 
     await assertLists(page, `${origin}${BASE}invoices`)
     await assertProjectPalette(page, origin)
+    await assertPlanning(page, `${origin}${BASE}planning`)
 
     // Вхід і безпека (ADR-0119): вихід на пристрої просить пароль ще раз, після нього повторюється сам.
     await page.goto(`${origin}${BASE}access`)

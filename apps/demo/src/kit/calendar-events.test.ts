@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   calendarRangeFilter,
+  clickedSlot,
   eventStartParts,
   isSameMove,
   movedEvent,
+  periodSlot,
   personColor,
 } from "@/registry/lib/calendar-events"
 
@@ -92,6 +94,56 @@ describe("movedEvent", () => {
         KYIV,
       ),
     ).toEqual({ start: "2026-12-30", end: "2027-01-02", allDay: true })
+  })
+})
+
+describe("clickedSlot (ADR-0122)", () => {
+  const click = (dateStr: string, allDay = false, isMonth = false) =>
+    clickedSlot({ dateStr, allDay }, { isMonth, timeZone: KYIV })
+
+  it("година — день і час у поясі календаря, а не пристрою", () => {
+    expect(click("2026-12-08T00:30:00+02:00")).toEqual({
+      date: "2026-12-08",
+      time: "00:30",
+      allDay: false,
+    })
+    expect(click("2026-12-07T22:30:00Z").date).toBe("2026-12-08")
+  })
+
+  it("день місяця — без часу, але не «весь день»; рядок «весь день» — «весь день»", () => {
+    expect(click("2026-12-08", true, true)).toEqual({
+      date: "2026-12-08",
+      time: "",
+      allDay: false,
+    })
+    expect(click("2026-12-08", true)).toEqual({
+      date: "2026-12-08",
+      time: "",
+      allDay: true,
+    })
+  })
+
+  it("перехід часу: на літній і на зимовий — година, яку показує годинник", () => {
+    expect(click("2026-03-29T00:30:00Z").time).toBe("02:30")
+    expect(click("2026-03-29T01:30:00Z").time).toBe("04:30")
+    // 03:30 того дня буває двічі.
+    expect(click("2026-10-25T00:30:00Z").time).toBe("03:30")
+    expect(click("2026-10-25T01:30:00Z").time).toBe("03:30")
+    expect(click("2026-10-25T02:30:00Z").time).toBe("04:30")
+  })
+})
+
+describe("periodSlot (ADR-0122)", () => {
+  const december = { from: "2026-12-01", to: "2026-12-31" }
+  it("сьогодні в періоді (і на його межах) — сьогодні, інакше перший день", () => {
+    expect(periodSlot(december, "2026-12-23")).toEqual({
+      date: "2026-12-23",
+      time: "",
+      allDay: false,
+    })
+    expect(periodSlot(december, "2026-12-31").date).toBe("2026-12-31")
+    expect(periodSlot(december, "2027-01-01").date).toBe("2026-12-01")
+    expect(periodSlot(december, "2026-11-30").date).toBe("2026-12-01")
   })
 })
 

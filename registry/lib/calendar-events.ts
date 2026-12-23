@@ -1,6 +1,6 @@
 /**
- * Події календаря без React і без FullCalendar (UI08, ADR-0105): тип події, кольори людей, період запиту й
- * нове місце події після перенесення. Їх беруть `erp/event-calendar` і `templates/list-calendar`.
+ * Події календаря без React і без FullCalendar (UI08, ADR-0105): тип події, кольори людей, період запиту, нове
+ * місце події після перенесення й порожнє місце, де створюють нову (ADR-0122). Їх беруть `erp/event-calendar` і `templates/list-calendar`.
  *
  * - Подія з часом — мітки ISO 8601 (`2026-12-08T08:00:00.000Z`), показ — у поясі користувача. Подія на весь
  *   день — календарні дати, `end` не включно (`2026-12-09` → `2026-12-10` — один день), як у FullCalendar і RFC 5545.
@@ -15,6 +15,7 @@ import {
   instantIn,
   todayIn,
   type CalendarDate,
+  type DateRange,
 } from "@/registry/lib/dates"
 import { formatDate } from "@/registry/lib/format-core"
 
@@ -65,6 +66,16 @@ export interface CalendarRange {
   end: string
   startDate: CalendarDate
   endDate: CalendarDate
+}
+
+/** Порожнє місце календаря, де створюють подію: готові значення полів дати й часу нової форми. */
+export interface CalendarSlot {
+  /** День у поясі календаря. */
+  date: CalendarDate
+  /** Початок «HH:mm» у поясі календаря; `""` — вибрано лише день. */
+  time: string
+  /** Вибрано рядок «весь день» (тиждень, день). У місяці — `false`: день вибрано, а годину ще ні. */
+  allDay: boolean
 }
 
 /** Номер кольору людини (1…5) за її місцем у переліку; людини немає в переліку — `undefined`. */
@@ -121,6 +132,29 @@ export function movedEvent(
         : new Date(start.getTime() + duration).toISOString(),
     allDay: false,
   }
+}
+
+/**
+ * Місце, по якому клацнули: день чи мітка часу з поясом від FullCalendar. Часу, якого в поясі немає (перехід на
+ * літній), календар не дає: мітка вже зсунута.
+ */
+export function clickedSlot(
+  { dateStr, allDay }: { dateStr: string; allDay: boolean },
+  { isMonth, timeZone }: { isMonth: boolean; timeZone: string | undefined },
+): CalendarSlot {
+  return {
+    ...eventStartParts({ start: dateStr, allDay }, timeZone),
+    allDay: allDay && !isMonth,
+  }
+}
+
+/** Місце для кнопки «Створити»: сьогодні, якщо воно в періоді (межі включно), інакше перший день періоду. */
+export function periodSlot(
+  { from, to }: DateRange,
+  today: CalendarDate,
+): CalendarSlot {
+  const isTodayShown = from <= today && today <= to
+  return { date: isTodayShown ? today : from, time: "", allDay: false }
 }
 
 /** Чи подію вже поставили на це місце: вікно «Перенести…» без змін нічого не надсилає. */

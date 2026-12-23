@@ -43,6 +43,11 @@ export const enCalendar = {
     events_other: "{{value}} events",
     limit:
       "Showing {{shown}} of {{total}}. To see the rest, narrow the filter or pick a shorter period.",
+    create: {
+      action: "Create",
+      on: "{{action}}, {{date}}",
+      noRight: "You can't create events",
+    },
     event: {
       open: "Open",
       move: "Move…",

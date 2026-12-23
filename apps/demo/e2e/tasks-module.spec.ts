@@ -253,6 +253,53 @@ test.describe("I1: календар, повтор і віхи", () => {
     )
   })
 
+  test("календар: клік по порожньому дню й «Створити задачу» — форма зі строком, нова задача на своєму дні", async ({
+    page,
+  }) => {
+    await openWith(page, {}, `${TASKS}?layout=calendar`)
+    await expect(calendarEvent(page, MILESTONE_ID)).toBeVisible()
+    const create = page.getByRole("button", { name: /^Створити задачу, / })
+    await calendarDay(page, "2026-12-22").click({ position: { x: 12, y: 60 } })
+    const form = page.getByRole("dialog", { name: "Нова задача" })
+    await expect(form.getByRole("textbox", { name: "Строк" })).toHaveValue(
+      "22.12.2026",
+    )
+    await form
+      .getByRole("textbox", { name: "Назва", exact: true })
+      .fill("Підготувати договір")
+    await form.getByRole("button", { name: "Створити", exact: true }).click()
+    await expect(form).toBeHidden()
+    await expect(
+      calendarDay(page, "2026-12-22").getByRole("button", {
+        name: /Підготувати договір/,
+      }),
+    ).toBeVisible()
+    await expect(create).toBeFocused()
+
+    // З клавіатури — кнопка: сьогодні, бо воно на екрані.
+    await create.press("Enter")
+    await expect(form.getByRole("textbox", { name: "Строк" })).toHaveValue(
+      "02.12.2026",
+    )
+    await page.keyboard.press("Escape")
+    await expect(form).toBeHidden()
+    await expect(create).toBeFocused()
+  })
+
+  test("календар без права створювати: кнопка з причиною, клік по дню нічого не робить", async ({
+    page,
+  }) => {
+    await openWith(page, {}, `${TASKS}?layout=calendar`, { user: USERS.lead })
+    await expect(calendarEvent(page, MILESTONE_ID)).toBeVisible()
+    await expect(
+      page.locator('[data-slot="calendar"]').getByRole("button", {
+        name: "Створити задачу",
+      }),
+    ).toHaveAccessibleDescription("Немає права створювати задачі")
+    await calendarDay(page, "2026-12-22").click({ position: { x: 12, y: 60 } })
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+  })
+
   test("повтор: «Готово» — наступна задача на дату розкладу, посилання з картки", async ({
     page,
   }) => {

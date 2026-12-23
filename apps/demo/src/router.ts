@@ -15,6 +15,7 @@ export const ROUTES = {
   lightAccess: "/light-access",
   lightLists: "/light-lists",
   lightAppearance: "/light-appearance",
+  lightBoards: "/light-boards",
   icons: "/icons",
   cursors: "/cursors",
   shortcuts: "/shortcuts",

@@ -2,6 +2,9 @@ import * as React from "react"
 import { ChevronsLeftIcon } from "lucide-react"
 
 import type { KanbanColumn } from "@/registry/erp/kanban"
+import { useColumnDraggable } from "@/registry/erp/kanban-column-drag"
+import { ColumnMenu, ColumnRename } from "@/registry/erp/kanban-column-edit"
+import type { ColumnsEditor } from "@/registry/erp/kanban-columns-editor"
 import {
   ANY_LANE,
   useCardDraggable,
@@ -25,7 +28,8 @@ import { Skeleton } from "@/registry/ui/skeleton"
 /**
  * Частина erp/kanban: шапка колонки (назва з кількістю, сума, згортання, швидке створення, стан),
  * перемикач колонки на вузькому контейнері, клітинка колонки в доріжці з картками; шапка й клітинка —
- * місця, куди кидають картку (erp/kanban-drag). Ставиться разом з erp/kanban.
+ * місця, куди кидають картку (erp/kanban-drag); меню й поле назви колонки — erp/kanban-column-edit. Ставиться разом з
+ * erp/kanban.
  */
 
 const SKELETON_CARDS = 3
@@ -84,16 +88,27 @@ export function ColumnHead<T>({
   headingId,
   collapsed,
   onToggle,
+  editor,
+  board,
 }: {
   column: KanbanColumn<T>
   headingId: string
   collapsed: boolean
   onToggle: ((column: string, collapsed: boolean) => void) | undefined
+  /** Зміна колонок людиною; без нього — ні меню, ні перетягування колонки. */
+  editor?: ColumnsEditor<T>
+  /** Дошка, на якій колонку перетягують; на вузькому контейнері немає. */
+  board?: string
 }) {
   const t = useErpUiT(ukBoard)
   const format = useFormat()
   const total =
     column.total === undefined ? undefined : format.number(column.total)
+  const isRenaming = editor?.renamingId === column.id && !collapsed
+  const title = React.useRef<HTMLHeadingElement>(null)
+  const isDraggable =
+    board !== undefined && editor?.canMove && !collapsed && !isRenaming
+  useColumnDraggable(title, isDraggable ? { board, id: column.id } : undefined)
   if (collapsed)
     return (
       <div data-kanban-column={column.id} className="min-w-0">
@@ -128,9 +143,15 @@ export function ColumnHead<T>({
     >
       <div className="flex items-start gap-2">
         <h2
+          ref={title}
           id={headingId}
           tabIndex={-1}
-          className="flex min-w-0 flex-1 items-baseline gap-2 text-sm font-medium break-words outline-none"
+          className={cn(
+            "flex min-w-0 flex-1 items-baseline gap-2 text-sm font-medium break-words outline-none",
+            // Під час перейменування назву замінює поле, а списку карток вона ще потрібна.
+            isRenaming && "sr-only",
+            isDraggable && "cursor-grab [-webkit-touch-callout:none]",
+          )}
         >
           <span className="min-w-0">{column.label}</span>
           {total === undefined ? null : (
@@ -140,7 +161,15 @@ export function ColumnHead<T>({
             </span>
           )}
         </h2>
-        {onToggle ? (
+        {editor && isRenaming ? (
+          <div className="min-w-0 flex-1">
+            <ColumnRename column={column} editor={editor} />
+          </div>
+        ) : null}
+        {editor && !isRenaming ? (
+          <ColumnMenu column={column} editor={editor} />
+        ) : null}
+        {onToggle && !isRenaming ? (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -181,7 +210,7 @@ export interface CellDrag<T> {
   onDrop: (card: string, column: string) => void
 }
 
-/** Шапка колонки в рядку шапок: сюди теж кидають картку (доріжка не змінюється). */
+/** Шапка колонки в рядку шапок: сюди теж кидають картку (доріжка не змінюється) й поруч — іншу колонку. */
 export function HeadSlot<T>({
   column,
   drag,
@@ -198,11 +227,26 @@ export function HeadSlot<T>({
     (card, to) => drag?.onDrop(card, to),
   )
   return (
-    <div ref={ref} className={cn("min-w-0 rounded-lg", DROP_OVER)}>
+    <div
+      ref={ref}
+      data-kanban-slot={column}
+      className={cn(
+        "relative min-w-0 rounded-lg data-dragging:opacity-40",
+        DROP_OVER,
+        COLUMN_EDGE,
+      )}
+    >
       {children}
     </div>
   )
 }
+
+/**
+ * Риска в проміжку між колонками: з цього боку стане перетягнута колонка (erp/kanban-column-drag). З краю дошки проміжку
+ * немає, а прокрутка обрізала б риску — там вона на самій колонці.
+ */
+const COLUMN_EDGE =
+  "data-[drop-edge=before]:before:absolute data-[drop-edge=before]:before:inset-y-0 data-[drop-edge=before]:before:-start-2 data-[drop-edge=before]:before:w-1 data-[drop-edge=before]:before:rounded-full data-[drop-edge=before]:before:bg-primary first:data-[drop-edge=before]:before:start-0 last:data-[drop-edge=after]:after:end-0 data-[drop-edge=after]:after:absolute data-[drop-edge=after]:after:inset-y-0 data-[drop-edge=after]:after:-end-2 data-[drop-edge=after]:after:w-1 data-[drop-edge=after]:after:rounded-full data-[drop-edge=after]:after:bg-primary"
 
 /** Підсвітка місця, над яким тримають картку (атрибут ставить erp/kanban-drag). */
 const DROP_OVER =

@@ -49,7 +49,8 @@
       "selection": "Switches, menus & colour",
       "lightAccess": "Own-server access",
       "lightLists": "Own-server lists",
-      "lightAppearance": "Own-server appearance"
+      "lightAppearance": "Own-server appearance",
+      "lightBoards": "Own-server board"
     },
     "pagesShort": {
       "appearance": "Theme",
@@ -1816,6 +1817,53 @@
       "reports": "Reporting",
       "payroll": "Payroll",
       "audit": "Audit"
+    }
+  },
+  "lightBoardsPage": {
+    "title": "Own-server board and calendar",
+    "lead": "The light set: people add, rename, reorder and delete board columns themselves and create an event by clicking an empty day or hour. No kit data layer. The server here is a demo inside the page.",
+    "board": {
+      "title": "A board with your own columns",
+      "description": "Column actions are in the “⋯” menu next to its name; on a wide screen a column can also be dragged by its name. Deleting asks where to move the cards.",
+      "label": "Tasks",
+      "modeLabel": "How the server answers a board change",
+      "modes": {
+        "works": "Saves",
+        "offline": "No connection",
+        "message": "Own message"
+      },
+      "limit": "Columns can be changed only during working hours"
+    },
+    "calendar": {
+      "title": "Calendar with creation",
+      "description": "Click an empty day or hour: the form opens with that date. Without a mouse there is the “New meeting” button: today if it is on screen, otherwise the first day of the period.",
+      "label": "Meetings",
+      "create": "New meeting",
+      "rightLabel": "Permission to create",
+      "rights": {
+        "allowed": "Can create",
+        "denied": "No permission"
+      },
+      "denied": "A manager can create meetings"
+    },
+    "form": {
+      "heading": "New meeting",
+      "description": "Without a time the meeting takes the whole day.",
+      "allDay": "An all-day meeting. Enter a time if it is known.",
+      "title": "Name",
+      "titleRequired": "Enter the meeting name",
+      "date": "Date",
+      "dateRequired": "Enter the date",
+      "time": "Time",
+      "timeInvalid": "Enter a time, for example 09:30",
+      "submit": "Create",
+      "cancel": "Cancel"
+    },
+    "states": {
+      "title": "Other board states",
+      "empty": "No columns yet",
+      "denied": "No permission to change columns",
+      "deniedReason": "The head of department changes the columns"
     }
   }
 }

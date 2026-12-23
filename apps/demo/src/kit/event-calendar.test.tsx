@@ -323,4 +323,66 @@ describe("EventCalendar", () => {
     await user.keyboard("{Enter}")
     expect(screen.queryByRole("menu")).toBeNull()
   })
+
+  it("«Створити»: сьогодні, в іншому місяці — перше число; дату чути в назві кнопки (ADR-0122)", async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+    render(
+      <EventCalendar
+        label="Наради"
+        events={EVENTS}
+        timeZone={KYIV}
+        onRangeChange={vi.fn()}
+        onCreate={onCreate}
+        createLabel="Нова нарада"
+      />,
+    )
+    const create = await screen.findByRole("button", { name: /^Нова нарада/ })
+    expect(create).toHaveAccessibleName(
+      `Нова нарада, ${formatDate(TODAY, "long", "uk")}`,
+    )
+    await user.click(create)
+    expect(onCreate).toHaveBeenLastCalledWith({
+      date: TODAY,
+      time: "",
+      allDay: false,
+    })
+    await user.click(screen.getByRole("button", { name: "Наступний місяць" }))
+    const nextMonth = addDays(TODAY.slice(0, 8) + "01", 31).slice(0, 8) + "01"
+    await waitFor(() => {
+      expect(create).toHaveAccessibleName(
+        `Нова нарада, ${formatDate(nextMonth, "long", "uk")}`,
+      )
+    })
+    await user.click(create)
+    expect(onCreate).toHaveBeenLastCalledWith({
+      date: nextMonth,
+      time: "",
+      allDay: false,
+    })
+    expect(create).toHaveFocus()
+  })
+
+  it("без onCreate кнопки немає; без права — неактивна з причиною (ADR-0122)", async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+    const calendar = (denied?: string) => (
+      <EventCalendar
+        label="Наради"
+        events={EVENTS}
+        timeZone={KYIV}
+        onRangeChange={vi.fn()}
+        {...(denied ? { onCreate, createDenied: denied } : {})}
+      />
+    )
+    const { rerender } = render(calendar())
+    await screen.findByRole("button", { name: "Сьогодні" })
+    expect(screen.queryByRole("button", { name: /^Створити/ })).toBeNull()
+
+    rerender(calendar("Створює керівник"))
+    const create = await screen.findByRole("button", { name: "Створити" })
+    expect(create).toHaveAccessibleDescription("Створює керівник")
+    await user.click(create)
+    expect(onCreate).not.toHaveBeenCalled()
+  })
 })

@@ -9,6 +9,9 @@ import {
   type PhotoEncodeOptions,
   type PhotoRect,
 } from "@/registry/lib/photo-frame"
+import { dropIndex, moveItem } from "@/registry/lib/reorder"
+
+export { dropIndex }
 
 /** Фото, як його вибрали, до обрізання. Адресу `url` відкликає поле, коли фото прибирають. */
 export interface ChosenPhoto {
@@ -96,21 +99,8 @@ export function movePhoto(
 ): PhotoChoice {
   const from = choice.photos.findIndex((photo) => photo.url === url)
   const to = Math.min(Math.max(index, 0), choice.photos.length - 1)
-  const photo = choice.photos[from]
-  if (!photo || from === to) return choice
-  const photos = choice.photos.filter((each) => each.url !== url)
-  photos.splice(to, 0, photo)
-  return { ...choice, photos }
-}
-
-/** Місце фото з `from`, яке кинули перед фото `over` чи після нього: решта зсувається на його місце. */
-export function dropIndex(
-  from: number,
-  over: number,
-  edge: "before" | "after",
-): number {
-  const target = edge === "before" ? over : over + 1
-  return target > from ? target - 1 : target
+  if (from < 0 || from === to) return choice
+  return { ...choice, photos: moveItem(choice.photos, from, to) }
 }
 
 /** Нова рамка фото. Та сама рамка лишає вибір тим самим об'єктом: проект бачить, що нічого не змінилось. */
