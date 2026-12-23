@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import type { CalendarView } from "@/registry/lib/calendar-events"
@@ -13,6 +14,7 @@ import { Button } from "@/registry/ui/button"
  * - Назва періоду — заголовок `h2` в області `aria-live`: скрінрідер чує новий місяць чи тиждень після переходу.
  * - Вид — кнопки з `aria-pressed` у групі «Вигляд календаря», як перемикач подань списку; з одним видом групи
  *   немає.
+ * - Після видів — «Створити», якщо календар дає створювати (erp/calendar-create).
  */
 
 /** Вибраний вид: смужка під підписом (контраст ≥ 3:1, WCAG 1.4.11), у режимі високого контрасту — рамка. */
@@ -29,6 +31,8 @@ export interface CalendarToolbarProps {
   onToday: () => void
   onPrevious: () => void
   onNext: () => void
+  /** Після кнопок видів: «Створити» (erp/calendar-create). */
+  action?: React.ReactNode
   className?: string
 }
 
@@ -41,6 +45,7 @@ export function CalendarToolbar({
   onToday,
   onPrevious,
   onNext,
+  action,
   className,
 }: CalendarToolbarProps) {
   const t = useErpUiT(ukCalendar)
@@ -88,27 +93,30 @@ export function CalendarToolbar({
           {title}
         </h2>
       </div>
-      {views.length > 1 ? (
-        <div
-          role="group"
-          aria-label={t("calendar.views.label")}
-          className="flex shrink-0 flex-wrap gap-1"
-        >
-          {views.map((id) => (
-            <Button
-              key={id}
-              variant={id === view ? "secondary" : "ghost"}
-              aria-pressed={id === view}
-              className={PRESSED_MARK}
-              onClick={() => {
-                if (id !== view) onViewChange(id)
-              }}
-            >
-              {t(`calendar.views.${id}`)}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {views.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t("calendar.views.label")}
+            className="flex shrink-0 flex-wrap gap-1"
+          >
+            {views.map((id) => (
+              <Button
+                key={id}
+                variant={id === view ? "secondary" : "ghost"}
+                aria-pressed={id === view}
+                className={PRESSED_MARK}
+                onClick={() => {
+                  if (id !== view) onViewChange(id)
+                }}
+              >
+                {t(`calendar.views.${id}`)}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        {action}
+      </div>
     </div>
   )
 }

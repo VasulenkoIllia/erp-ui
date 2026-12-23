@@ -89,10 +89,13 @@ function useTaskFormValues(
     }),
     [ext, toDraft],
   )
-  const emptyValues = (projectId: string | null): TaskFormValues => ({
+  const emptyValues = (
+    projectId: string | null,
+    dueDate: string,
+  ): TaskFormValues => ({
     title: "",
     status: DEFAULT_TASK_STATUS,
-    dueDate: "",
+    dueDate,
     recurrence: toDraft(undefined),
     description: "",
     ...ext.values(),
@@ -106,6 +109,8 @@ export interface TaskFormDialogProps {
   readonly task?: Task
   /** Проект нової задачі (з картки проекту); без нього — особиста. */
   readonly projectId?: string | null
+  /** Строк нової задачі (день календаря); без нього — порожній. */
+  readonly dueDate?: string
   readonly onClose: () => void
   readonly onSaved: (task: Task) => void
   /** Куди повернути фокус після закриття: кнопка, що відкрила форму. */
@@ -116,6 +121,7 @@ export interface TaskFormDialogProps {
 export function TaskFormDialog({
   task,
   projectId = null,
+  dueDate = "",
   onClose,
   onSaved,
   finalFocus,
@@ -149,7 +155,7 @@ export function TaskFormDialog({
     resource: TASKS,
     record: task,
     schema,
-    defaultValues: task ? toValues(task) : emptyValues(projectId),
+    defaultValues: task ? toValues(task) : emptyValues(projectId, dueDate),
     recordSchema,
     toPayload: (values, keys, target) => ({
       ...changedFields(values, MODULE_FIELDS, keys),

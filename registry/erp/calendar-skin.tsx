@@ -61,11 +61,15 @@ const dayRowCommonClasses: CalendarOptions = {
 }
 
 export type CalendarSkinProps = CalendarOptions &
-  Required<Pick<CalendarOptions, "popoverCloseContent">>
+  Required<Pick<CalendarOptions, "popoverCloseContent">> & {
+    // erp-ui: клік по порожньому місцю створює подію (ADR-0122) — рука на днях і годинах.
+    canCreate?: boolean
+  }
 
 // erp-ui: memo — меню, вікно й рядок стану календаря не перемальовують сітку (опції від власника стабільні).
 export const CalendarSkin = React.memo(function CalendarSkin({
   views: userViews,
+  canCreate = false,
   ...restOptions
 }: CalendarSkinProps) {
   return (
@@ -171,7 +175,13 @@ export const CalendarSkin = React.memo(function CalendarSkin({
           ) : null}
         </>
       )}
-      dayCellClass={(info) => cn("border", info.isDisabled && "bg-muted")}
+      dayCellClass={(info) =>
+        cn(
+          "border",
+          info.isDisabled && "bg-muted",
+          canCreate && !info.inPopover && "cursor-pointer",
+        )
+      }
       dayCellTopClass={(info) =>
         cn(
           "flex flex-row",
@@ -202,7 +212,13 @@ export const CalendarSkin = React.memo(function CalendarSkin({
         "group absolute end-2 top-2 size-8 items-center justify-center rounded-full hover:bg-accent",
         FOCUS_RING,
       )}
-      dayLaneClass={(info) => cn("border", info.isDisabled && "bg-muted")}
+      dayLaneClass={(info) =>
+        cn(
+          "border",
+          info.isDisabled && "bg-muted",
+          canCreate && "cursor-pointer",
+        )
+      }
       dayLaneInnerClass={(info) =>
         info.isStack ? "m-1" : info.isNarrow ? "mx-px" : "ms-0.5 me-2"
       }

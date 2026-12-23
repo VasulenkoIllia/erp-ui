@@ -49,7 +49,8 @@
       "selection": "Перемикачі, меню й колір",
       "lightAccess": "Доступ для свого сервера",
       "lightLists": "Списки для свого сервера",
-      "lightAppearance": "Вигляд для свого сервера"
+      "lightAppearance": "Вигляд для свого сервера",
+      "lightBoards": "Дошка для свого сервера"
     },
     "pagesShort": {
       "appearance": "Вигляд",

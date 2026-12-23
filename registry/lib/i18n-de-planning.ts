@@ -40,6 +40,36 @@ export const dePlanning = {
       created: "„{{name}}“ in der Spalte „{{column}}“ erstellt",
       failed: "Die Karte konnte nicht erstellt werden: {{message}}",
     },
+    nameFailed: "„{{name}}“ konnte nicht gespeichert werden: {{message}}",
+    columns: {
+      add: "Spalte hinzufügen",
+      addLabel: "Name der neuen Spalte",
+      added: "Spalte „{{column}}“ hinzugefügt",
+      empty: "Noch keine Spalten",
+      menu: "Aktionen für die Spalte „{{column}}“",
+      rename: "Umbenennen",
+      renameLabel: "Neuer Name der Spalte „{{column}}“",
+      renamed: "Die Spalte heißt jetzt „{{column}}“",
+      save: "Speichern",
+      moveLeft: "Nach links verschieben",
+      moveRight: "Nach rechts verschieben",
+      moved:
+        "Spalte „{{column}}“ ist jetzt an Position {{place}} von {{total}}",
+      moveFailed:
+        "Spalte „{{column}}“ konnte nicht verschoben werden: {{message}}",
+      delete: "Spalte löschen",
+      lastReason: "Die letzte Spalte kann nicht gelöscht werden",
+      deleteTitle: "Spalte „{{column}}“ löschen?",
+      deleteDescription:
+        "Alle Karten dieser Spalte werden in die gewählte Spalte verschoben.",
+      deleteCount: "Derzeit auf dem Board: {{value}}.",
+      deleteTo: "Karten verschieben nach",
+      deleteToChoose: "Spalte auswählen",
+      deleteToGone:
+        "Die gewählte Spalte gibt es nicht mehr. Wählen Sie eine andere",
+      deleted:
+        "Spalte „{{column}}“ gelöscht, ihre Karten sind jetzt in „{{target}}“",
+    },
     card: {
       actions: "Aktionen: {{label}}",
       moveTo: "Verschieben nach…",
@@ -110,6 +140,11 @@ export const dePlanning = {
     events_other: "{{value}} Termine",
     limit:
       "{{shown}} von {{total}} angezeigt. Um den Rest zu sehen, grenzen Sie den Filter ein oder wählen Sie einen kürzeren Zeitraum.",
+    create: {
+      action: "Erstellen",
+      on: "{{action}}, {{date}}",
+      noRight: "Keine Berechtigung zum Erstellen",
+    },
     event: {
       open: "Öffnen",
       move: "Verschieben…",

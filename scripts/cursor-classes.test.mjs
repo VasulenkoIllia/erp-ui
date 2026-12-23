@@ -9,8 +9,14 @@ import { test } from "node:test"
  */
 const root = path.resolve(import.meta.dirname, "..")
 
-/** Де клас руки потрібен: на видимому елементі немає ні тега, ні ролі, за якими його знайде правило. */
-const POINTER_ALLOWED = new Set(["registry/ui/slider.tsx"])
+/**
+ * Де клас руки потрібен: на видимому елементі немає ні тега, ні ролі, за якими його знайде правило. Повзунок і
+ * порожній день чи година календаря, клік по яких створює подію (ADR-0122).
+ */
+const POINTER_ALLOWED = new Set([
+  "registry/ui/slider.tsx",
+  "registry/erp/calendar-skin.tsx",
+])
 /** Де стрілка свідома: стрілки прокрутки списку вибору гортають наведенням, а не натиском. */
 const DEFAULT_ALLOWED = new Set(["registry/ui/select.tsx"])
 

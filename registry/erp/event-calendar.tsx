@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import type { CalendarCreate } from "@/registry/erp/calendar-create"
 import type { CalendarRenderLink } from "@/registry/erp/calendar-event"
 import type { CalendarViewsProps } from "@/registry/erp/calendar-views"
 import { ErrorBoundary, ReloadPageAction } from "@/registry/erp/error-boundary"
@@ -41,6 +42,9 @@ import { Button } from "@/registry/ui/button"
  *   події — ініціали чи ім'я (колір не єдина ознака).
  * - Перенесення: мишею (перетягнути подію цілком) і з клавіатури (меню події → «Перенести…»). Подія з `moveReason`
  *   не тягнеться, у меню — причина. Без `onMove` — лише перегляд: у меню «Відкрити», без адреси меню немає.
+ * - Створення (`onCreate`, ADR-0122): клік по порожньому дню чи годині й кнопка в панелі дають день і час у поясі
+ *   календаря; форму відкриває власник. Фокус тоді на кнопці: її й дайте формі для повернення (`finalFocus`). Без права —
+ *   `createDenied`: кнопка з причиною, клік нічого не робить.
  */
 
 export type { CalendarRenderLink }
@@ -65,7 +69,7 @@ const LazyCalendarViews = lazyWithPreload<CalendarViewsProps>(() =>
 /** Почати вантажити FullCalendar заздалегідь (наведення на перемикач подань, вільний час браузера). */
 export const preloadEventCalendar = LazyCalendarViews.preload
 
-export interface EventCalendarProps {
+export interface EventCalendarProps extends CalendarCreate {
   /** Назва області календаря для скрінрідера: «Наради». */
   label: string
   events: readonly CalendarEvent[]

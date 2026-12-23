@@ -21,6 +21,7 @@ import {
   type CalendarMove,
   type CalendarPerson,
   type CalendarRange,
+  type CalendarSlot,
 } from "@/registry/lib/calendar-events"
 import { companyScope } from "@/registry/lib/company-scope"
 import { isCalendarDate } from "@/registry/lib/dates"
@@ -46,6 +47,8 @@ import { Spinner } from "@/registry/ui/spinner"
  * - Перенесення — зміна полів початку й кінця з версією запису чи своя дія модуля (`move`); оптимістично, 409 і 404
  *   повертають подію з поясненням. Без права `update`, з позначкою запису (`deniedActions`), коли запис редагує
  *   інший (`lockedBy`) чи це повтор серії (`isRecurring`) — причина в меню події, подію не тягнуть (SPEC §8.4).
+ * - Створення (`onCreate`, ADR-0122): клік по порожньому дню чи годині й кнопка в панелі календаря; форму з цією датою
+ *   відкриває модуль. Без права `create` кнопка неактивна з причиною, клік нічого не робить.
  * - Стани (SPEC §8.1): скелетон замість сітки, оновлення з видимими подіями, нічого не знайдено зі скиданням
  *   фільтрів (сітка лишається: можна перейти до іншого періоду), помилка з повтором і офлайн замість сітки (панель
  *   періоду лишається), немає доступу, «Оновлено о…», «Редагує …», лише перегляд. Вибору й масових дій календар
@@ -73,6 +76,12 @@ export interface ListCalendarOptions<T extends RaRecord> {
   lockedBy?: (record: T) => string | undefined
   /** Причина без права `update`: «Переносити наради може організатор». */
   moveDenied?: string
+  /** Створити запис на цьому місці календаря: відкрити форму з датою; без нього створення з календаря немає. */
+  onCreate?: (slot: CalendarSlot) => void
+  /** Кнопка створення: «Нова нарада»; за замовчуванням — «Створити». */
+  createLabel?: string
+  /** Причина без права `create`: «Створювати задачі може керівник». */
+  createDenied?: string
   /** Слова модуля для кодів заборони запису (`deniedActions`). */
   denialText?: RecordDenialText
   /** Адреса запису для «Відкрити». */
@@ -116,6 +125,7 @@ export function ListCalendar<T extends RaRecord>(props: ListCalendarProps<T>) {
     props,
     update.canAccess === true || isAccessPending,
   )
+  const create = useCreateFromCalendar(props)
   const { pending, moveEvent } = useCalendarMoves<T>({
     resource,
     fields,
@@ -150,6 +160,7 @@ export function ListCalendar<T extends RaRecord>(props: ListCalendarProps<T>) {
         onRangeChange={onRangeChange}
         // Без права подія не тягнеться, а в меню — причина (SPEC §8.4), тож `onMove` є, щойно права відомі.
         onMove={isAccessPending ? undefined : onMove}
+        {...create}
         renderLink={props.renderLink}
         busy={list.isFetching}
         status={<CalendarStatus {...props} list={list} />}
@@ -157,6 +168,31 @@ export function ListCalendar<T extends RaRecord>(props: ListCalendarProps<T>) {
       />
     </div>
   )
+}
+
+/** Створення з календаря за правом `create`; поки права вантажаться — ні кнопки, ні причини. */
+function useCreateFromCalendar<T extends RaRecord>({
+  resource,
+  onCreate,
+  createLabel,
+  createDenied,
+}: Pick<
+  ListCalendarProps<T>,
+  "resource" | "onCreate" | "createLabel" | "createDenied"
+>) {
+  const t = useErpUiT(ukCalendar)
+  const { canAccess, isPending } = useCanAccess({
+    resource,
+    action: "create",
+    enabled: onCreate !== undefined,
+  })
+  if (!onCreate || isPending) return {}
+  return canAccess
+    ? { onCreate, createLabel }
+    : {
+        createLabel,
+        createDenied: createDenied ?? t("calendar.create.noRight"),
+      }
 }
 
 type ListResult<T extends RaRecord> = ReturnType<typeof useGetList<T>>

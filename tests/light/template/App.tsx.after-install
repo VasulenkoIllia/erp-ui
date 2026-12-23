@@ -15,8 +15,10 @@ import {
 import { AppShell, type NavGroup } from "@/components/erp/app-shell"
 import { AuthCard } from "@/components/erp/auth-card"
 import { DataTable } from "@/components/erp/data-table"
+import { EventCalendar } from "@/components/erp/event-calendar"
 import { FormField } from "@/components/erp/form-field"
 import { FormSelect } from "@/components/erp/form-select"
+import { Kanban, type KanbanColumn } from "@/components/erp/kanban"
 import {
   ListFilters,
   type ListFilterDefinition,
@@ -40,12 +42,14 @@ import { useAppearance } from "@/hooks/use-appearance"
 import { useListState } from "@/hooks/use-list-state"
 import { useProjectPalette } from "@/hooks/use-project-palette"
 import { useRowSelection } from "@/hooks/use-row-selection"
+import type { CalendarSlot } from "@/lib/calendar-events"
 import type { DataTableColumn } from "@/lib/data-table-core"
 import { IconProvider } from "@/lib/icons"
 import { useErpUiT } from "@/lib/i18n"
 import { ukSignIn } from "@/lib/i18n-uk-sign-in"
 import type { ListDefaults, ListTab } from "@/lib/list-state"
 import type { RecordSource } from "@/lib/record-source"
+import { moveItem } from "@/lib/reorder"
 
 /** Пароль, з яким «сервер» тестового проекту пускає (свій сервер проекту, а не контракт кіта). */
 export const SMOKE_PASSWORD = "smoke-password-12"
@@ -486,6 +490,54 @@ function InvitePage() {
   )
 }
 
+interface Task {
+  id: string
+}
+
+const STAGES: KanbanColumn<Task>[] = [
+  { id: "new", label: "Нові", cards: [] },
+  { id: "done", label: "Готово", cards: [] },
+]
+
+/** Колонки дошки, які змінює людина, і створення з порожнього дня календаря (ADR-0122). */
+function PlanningPage() {
+  const [stages, setStages] = useState(STAGES)
+  const [slot, setSlot] = useState<CalendarSlot>()
+  return (
+    <Shell activeId="planning">
+      <Kanban
+        label="Задачі"
+        columns={stages}
+        getCardId={(task) => task.id}
+        renderCard={(task) => task.id}
+        narrow={false}
+        columnsEdit={{
+          onAdd: async (label) => {
+            await Promise.resolve()
+            setStages((now) => [...now, { id: label, label, cards: [] }])
+          },
+          onMove: async (id, index) => {
+            await Promise.resolve()
+            setStages((now) => {
+              const from = now.findIndex((stage) => stage.id === id)
+              return moveItem(now, from, index)
+            })
+          },
+        }}
+      />
+      <EventCalendar
+        label="Наради"
+        events={[]}
+        timeZone="Europe/Kyiv"
+        onRangeChange={() => undefined}
+        onCreate={setSlot}
+      />
+      {slot ? <p>Нова подія: {slot.date}</p> : null}
+      <Toaster />
+    </Shell>
+  )
+}
+
 const router = createBrowserRouter(
   [
     { path: "/login", element: <LoginPage /> },
@@ -495,6 +547,7 @@ const router = createBrowserRouter(
     { path: "/invoices", element: <InvoicesPage /> },
     { path: "/access", element: <AccessPage /> },
     { path: "/appearance", element: <AppearancePage /> },
+    { path: "/planning", element: <PlanningPage /> },
   ],
   { basename: import.meta.env.BASE_URL.replace(/\/$/, "") },
 )
