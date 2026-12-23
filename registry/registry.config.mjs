@@ -427,6 +427,22 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "UI03"],
   },
+  "lib/record-source": {
+    title: "Довідник проекту",
+    description:
+      "RecordSource: як проект зі своїм сервером шукає записи за текстом, читає їх за id і називає — для вибору запису й фільтра; RecordSearch і RecordById — стан пошуку, спільний із вибором запису на шарі даних кіта. Без React і ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§17"],
+  },
+  "lib/request-failure": {
+    title: "Причина відмови запиту",
+    description:
+      "RequestFailure: немає з'єднання, помилка сервера чи свій текст проекту — для запитів проекту зі своїм сервером; describeError — помилка для консолі без тіла запиту (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.2", "§8.3"],
+  },
   "lib/record-label": {
     title: "Підпис запису з довідника",
     description:
@@ -883,10 +899,42 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "§17"],
   },
+  "hooks/use-debounced-value": {
+    title: "Значення після паузи",
+    description:
+      "useDebouncedValue: рядок, що не змінювався вказаний час, — пошук чекає паузу після останньої літери (ADR-0023).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40"],
+  },
+  "hooks/use-request": {
+    title: "Запит проекту",
+    description:
+      "useRequest: запит проекту зі своїм сервером для масової дії чи закріплення — відповідь, текст причини відмови мовою інтерфейсу чи «Скасувати» в повторному підтвердженні; помилку, крім помилок API кіта, видно в консолі. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.2"],
+  },
+  "hooks/use-record-source": {
+    title: "Дані довідника проекту",
+    description:
+      "useSourceSearch: пошук варіантів у довіднику проекту (RecordSource) — пауза після останньої літери, скасування попереднього запиту, повтор, офлайн; useSourceRecords і useSourceRecordById — записи за id для підписів. Без бібліотеки даних (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§8.1"],
+  },
+  "hooks/use-pin-state": {
+    title: "Стан закріплення",
+    description:
+      "usePinState: вибраний стан, поки запит іде, без повторних натискань, оголошення для скрінрідера; запит дає hooks/use-pin чи erp/pin-button. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§7", "§10"],
+  },
   "hooks/use-row-selection": {
     title: "Вибір рядків",
     description:
-      "useRowSelection(scope): вибір для DataTable і масових дій — окремі записи чи всі за фільтром; інший фільтр чи компанія скидають вибір, сортування й сторінка — ні (ADR-0018).",
+      "useRowSelection(scope): вибір для DataTable і масових дій — окремі записи чи всі за фільтром; інший фільтр чи компанія скидають вибір, сортування й сторінка — ні (ADR-0018); без react-query (ADR-0120).",
     status: "beta",
     demo: "data",
     spec: ["§8.1"],
@@ -2548,6 +2596,14 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "§9", "§10"],
   },
+  "erp/pin-button": {
+    title: "Закріпити вгорі: свій сервер",
+    description:
+      "PinButton: перемикач aria-pressed у рядку списку (іконка з назвою запису) чи в шапці картки (з підписом); запит робить проект, відмова — сповіщення з причиною; фокус іде за записом на нове місце; usePinButtonColumn — колонка таблиці: перша й липка, на телефоні — дія картки. Без ra-core (ADR-0120); на шарі даних кіта — erp/pin-toggle.",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§7", "§9", "§10"],
+  },
   "erp/pin-toggle": {
     title: "Закріпити вгорі",
     description:
@@ -2571,6 +2627,38 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "data",
     spec: ["UI03", "UI38", "§7", "§9", "§10"],
+  },
+  "erp/list-filters": {
+    title: "Панель фільтрів: свій сервер",
+    description:
+      "ListFilters: пошук із паузою, «Фільтри» з лічильником (поповер, на вузькому контейнері — нижня шторка), чипи з «Прибрати» й «Скинути фільтри»; види фільтрів — варіанти, період, діапазон суми й запис довідника проекту (lookup). Без ra-core (ADR-0120); на шарі даних кіта — erp/filter-bar.",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI38", "§7", "§9", "§10"],
+  },
+  "erp/filter-bar-parts": {
+    title: "Вигляд панелі фільтрів",
+    description:
+      "Частина erp/filter-bar і erp/list-filters: пошук із паузою, кнопка «Фільтри» з поповером чи нижньою шторкою; форму панелі й назву запису ресурсу дає той, хто її ставить. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI38"],
+  },
+  "erp/filter-chips": {
+    title: "Чипи фільтрів",
+    description:
+      "Частина erp/filter-bar і erp/list-filters: активні фільтри з «Прибрати» й «Скинути фільтри», фокус після прибирання — на сусідній чип чи «Фільтри». Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "§10"],
+  },
+  "erp/filter-panel-parts": {
+    title: "Поля форми фільтрів",
+    description:
+      "Частина erp/filter-panel і erp/list-filters: поля за описом фільтрів, чернетка, «Застосувати» одним запитом, помилка діапазону біля поля. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "§8.3"],
   },
   "erp/filter-panel": {
     title: "Форма фільтрів",
@@ -2719,10 +2807,34 @@ export const CODE_ITEMS = {
   "erp/job-failures": {
     title: "Невдачі масової дії",
     description:
-      "Частина erp/job-progress: діалог «Подробиці» з причинами невдач групами, кількістю й першими записами та «Повторити (N)»; невдачі повтору й попередніх задач — одна група на причину (ADR-0018). Ставиться разом з erp/job-progress.",
+      "Частина erp/job-progress і erp/selection-action: підсумок дії й діалог «Подробиці» з причинами невдач групами, кількістю й першими записами та «Повторити (N)»; невдачі повтору й попередніх задач — одна група на причину (ADR-0018). Без ra-core (ADR-0120).",
     status: "beta",
     demo: "data",
     spec: ["PF15", "§8.1"],
+  },
+  "erp/selection-action": {
+    title: "Масова дія: свій сервер",
+    description:
+      "useSelectionAction: кнопка панелі вибраного (без права — неактивна з причиною), підтвердження з кількістю й кнопкою-наслідком, поле причини, запит проекту й підсумок — «Готово 10 з 12, не вдалося: 2» з «Подробиці» (причини й записи); відмова — сповіщення, вікно лишається; після дії вибір знімається, фокус — на таблицю. Без ra-core (ADR-0120); фоновою задачею сервера кіта — erp/bulk-action.",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.1", "§8.2", "§8.4"],
+  },
+  "erp/bulk-action-parts": {
+    title: "Частини масової дії",
+    description:
+      "Частина erp/bulk-action і erp/selection-action: кнопка панелі вибраного, знімок вибору, підтвердження з полем причини, повернення фокуса на таблицю. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.1", "§8.2"],
+  },
+  "erp/reason-field": {
+    title: "Причина дії",
+    description:
+      "TransitionReasonField: поле причини дії над документом чи масової дії — обов'язкова чи ні, межа довжини контракту, помилка під полем. Без ra-core (ADR-0057, ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.3"],
   },
   "erp/bulk-action": {
     title: "Масова дія зі списку",
@@ -3587,10 +3699,42 @@ export const CODE_ITEMS = {
     demo: "pickers",
     spec: ["UI40", "UI38", "§8.1", "§8.3", "§9", "§10"],
   },
+  "erp/record-lookup": {
+    title: "Вибір запису: свій сервер",
+    description:
+      "RecordLookup: те саме поле, що erp/record-picker, для проекту зі своїм сервером — пошук, записи за id і назву дає RecordSource проекту; «Створити…» з текстом пошуку (без права — неактивне з причиною), запис значення можна передати готовим. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "UI38", "§8.1", "§8.3", "§9", "§10"],
+  },
+  "erp/record-picker-field": {
+    title: "Поле вибору запису",
+    description:
+      "Частина erp/record-picker і erp/record-lookup: кнопка з підписом, список із пошуком під полем, на телефоні — нижня шторка, «Очистити», лише читання. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "UI38", "§9"],
+  },
+  "erp/record-source-labels": {
+    title: "Назви записів довідника",
+    description:
+      "Частина erp/list-filters: назви вибраних записів довідника проекту в чипі фільтра одним запитом; «Завантаження…», «Запис не знайдено», «Не вдалося завантажити запис». Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI40"],
+  },
+  "erp/record-choice": {
+    title: "Вибір запису без джерела даних",
+    description:
+      "Частина erp/record-picker і erp/record-lookup: стан поля (список, пошук, значення), клавіші (літера на закритому полі відкриває пошук, Enter на застарілих варіантах нічого не вибирає), варіанти й «Створити…», рядок стану для скрінрідера, підпис значення. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§8.1", "§10"],
+  },
   "erp/record-picker-parts": {
     title: "Частини вибору запису",
     description:
-      "Частина erp/record-picker: стан поля (список, пошук, значення), клавіші (літера на закритому полі відкриває пошук, Enter на застарілих варіантах нічого не вибирає), варіанти й «Створити…», рядок стану для скрінрідера, підпис значення. Ставиться разом з erp/record-picker.",
+      "Частина erp/record-picker: пошук, запис значення й право на «Створити…» із шару даних кіта; стан поля, клавіші й варіанти — erp/record-choice.",
     status: "beta",
     demo: "pickers",
     spec: ["UI40", "§8.1", "§10"],
@@ -4944,6 +5088,7 @@ export const LIGHT_SET = [
   "erp/kanban",
   "erp/kanban-card",
   "erp/kanban-quick-create",
+  "erp/list-filters",
   "erp/login-form",
   "erp/multi-select",
   "erp/number-input",
@@ -4954,12 +5099,18 @@ export const LIGHT_SET = [
   "erp/photo-gallery",
   "erp/photo-input",
   "erp/photo-strip",
+  "erp/pin-button",
   "erp/product-grid",
   "erp/reauth-prompt",
+  "erp/record-lookup",
   "erp/segmented-control",
+  "erp/selection-action",
   "erp/session-list",
   "erp/session-timeout",
   "erp/status-badge",
+  "erp/status-tabs",
   "erp/totp-setup",
   "erp/user-menu",
+  "hooks/use-list-state",
+  "hooks/use-row-selection",
 ]

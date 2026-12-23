@@ -8,7 +8,7 @@
  *
  * Перевіряє: кіт не ставить ra-core і не чіпає роутер проекту; typecheck і збірка; ассети, шрифти й чанк англійських
  * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця,
- * вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
+ * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
  * довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
  */
 /* global document -- функцію page.evaluate виконує браузер */
@@ -52,6 +52,8 @@ const SMOKE_PASSWORD = "smoke-password-12"
 /** Пакети, яких кіт легкому проекту не ставить; роутер проекту — його власний запис. */
 const FORBIDDEN = ["ra-core", "msw"]
 const ROUTER = "react-router"
+/** `ui/*`, які шаблон бере сам: сповіщення масової дії показує `<Toaster />` проекту. */
+const TEMPLATE_UI = ["ui/sonner"]
 const BROWSER_TIMEOUT_MS = 15_000
 /** Токен запрошення в `#`: формат «сервера» шаблону (`App.tsx.after-install`, `TOKEN`). */
 const INVITE_TOKEN = "invite-token-0123456789"
@@ -159,6 +161,53 @@ function serveDist(dist) {
   })
 }
 
+/** Списки й пошук (ADR-0120): вибір запису, фільтр в адресі, масова дія з «Подробиці», закріплення. */
+async function assertLists(page, url) {
+  await page.goto(url)
+  await page.getByRole("combobox", { name: "Постачальник рахунку" }).click()
+  await page.getByRole("option", { name: /^Опт Південь/ }).click()
+  await page
+    .getByRole("combobox", { name: "Постачальник рахунку" })
+    .filter({ hasText: "Опт Південь" })
+    .waitFor()
+
+  await page.getByRole("button", { name: "Фільтри" }).click()
+  await page.getByLabel("Постачальник", { exact: true }).click()
+  await page.getByRole("option", { name: /^Опт Південь/ }).click()
+  await page.getByRole("button", { name: "Застосувати" }).click()
+  await page.waitForURL(`${url}?supplier=42`)
+  await page
+    .getByRole("list", { name: "Активні фільтри" })
+    .getByText("Опт Південь")
+    .waitFor()
+  await page.getByRole("tab", { name: "Усі 2" }).waitFor()
+
+  await page.getByRole("button", { name: "Закріпити вгорі: R-3" }).click()
+  // Стан кнопки видно ще до відповіді; збережене закріплення — це новий порядок рядків.
+  await page
+    .getByRole("row")
+    .nth(1)
+    .getByRole("button", { name: "Закріпити вгорі: R-3", pressed: true })
+    .waitFor()
+
+  await page.getByRole("tab", { name: "Оплачені 1" }).click()
+  await page.waitForURL(`${url}?tab=paid&supplier=42`)
+  await page.goBack()
+  await page.getByRole("tab", { name: "Усі 2", selected: true }).waitFor()
+
+  await page
+    .getByRole("checkbox", { name: "Вибрати рядки на сторінці" })
+    .click()
+  await page.getByRole("button", { name: "Оплатити", exact: true }).click()
+  await page.getByRole("button", { name: "Оплатити 2" }).click()
+  await page.getByText("Готово 1 з 2, не вдалося: 1").waitFor()
+  await page.getByRole("button", { name: "Подробиці" }).click()
+  await page
+    .getByRole("dialog", { name: "Не вдалося: 1" })
+    .getByText("Вже оплачено: 1")
+    .waitFor()
+}
+
 /** Сторінки під `/new/` у Chromium: вхід, оболонка, безпека, англійська, новий пароль; без запитів із помилкою. */
 async function assertInBrowser(dist) {
   const { chromium } = createRequire(path.join(root, "apps/demo/package.json"))(
@@ -206,6 +255,8 @@ async function assertInBrowser(dist) {
       )
     })
     expect(geist, `шрифт Geist не завантажено під ${BASE}`)
+
+    await assertLists(page, `${origin}${BASE}invoices`)
 
     // Вхід і безпека (ADR-0119): вихід на пристрої просить пароль ще раз, після нього повторюється сам.
     await page.goto(`${origin}${BASE}access`)
@@ -261,7 +312,8 @@ try {
   )
   await startProject(dir, temp)
   const before = readJson(path.join(dir, "package.json"))
-  await kit(dir, COMMAND, toHead("--items", LIGHT_SET.join(",")))
+  const items = [...LIGHT_SET, ...TEMPLATE_UI]
+  await kit(dir, COMMAND, toHead("--items", items.join(",")))
   assertDependencies(dir, before)
   await commitAll(dir, "erp-ui: легкий набір")
   renameSync(

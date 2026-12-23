@@ -1,9 +1,9 @@
 import * as React from "react"
-import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 import { useDataProvider } from "@/registry/lib/ra-core"
 import { toast } from "sonner"
 
-import { JobFailuresDialog, mergeFailures } from "@/registry/erp/job-failures"
+import { JobOutcome, mergeFailures } from "@/registry/erp/job-failures"
 import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
 import {
   isJobPollFailing,
@@ -112,16 +112,6 @@ function useReason(failureLabel: JobProgressOptions["failureLabel"]) {
       : isKnownDenialReason(code)
         ? t(`recordAccess.${code}`)
         : t("jobs.unknownReason", { code }))
-}
-
-/**
- * Фокус пішов у діалог «Подробиці» (портал поза областю сповіщень): sonner, коли фокус виходить з
- * області, повертає його на елемент, з якого в неї зайшли. Тут не треба — діалог тримає фокус сам.
- */
-const keepFocusInDialog = (event: React.FocusEvent) => {
-  const next = event.relatedTarget
-  if (next instanceof Element && next.closest('[role="dialog"]'))
-    event.stopPropagation()
 }
 
 function JobToast({
@@ -268,7 +258,6 @@ export function JobResult({
   const format = useFormat()
   const reason = useReason(options.failureLabel)
   const retry = useRetry(job, onRetried)
-  const [details, setDetails] = React.useState(false)
   const failures = mergeFailures([...job.failures, ...carried])
   if (job.status === "failed")
     return (
@@ -286,47 +275,14 @@ export function JobResult({
           failed: format.number(job.failed),
         })
       : t("jobs.done", { value: format.number(job.succeeded) }))
-  const Icon = failures.length ? TriangleAlertIcon : CircleCheckIcon
   return (
-    <>
-      <p className="flex items-start gap-2 text-sm">
-        <Icon
-          aria-hidden
-          className={
-            failures.length
-              ? "mt-0.5 size-4 shrink-0 text-warning-foreground"
-              : "mt-0.5 size-4 shrink-0 text-success-foreground"
-          }
-        />
-        {text}
-      </p>
-      {failures.length ? (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setDetails(true)
-            }}
-            onBlur={keepFocusInDialog}
-          >
-            {t("jobs.details")}
-          </Button>
-          {retry.button}
-        </div>
-      ) : null}
-      {details ? (
-        <JobFailuresDialog
-          failures={failures}
-          title={options.title}
-          reason={reason}
-          retry={retry.button}
-          onClose={() => {
-            setDetails(false)
-          }}
-        />
-      ) : null}
-    </>
+    <JobOutcome
+      text={text}
+      failures={failures}
+      title={options.title}
+      reason={reason}
+      retry={retry.button}
+    />
   )
 }
 

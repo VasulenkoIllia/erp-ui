@@ -5,25 +5,26 @@ import {
   ConflictDialog,
   type ConflictField,
 } from "@/registry/erp/conflict-dialog"
+import { TransitionReasonField } from "@/registry/erp/reason-field"
 import type {
   TransitionConflict as Conflict,
   TransitionOutcome,
   TransitionRecord,
 } from "@/registry/hooks/use-record-transition"
-import { TRANSITION_REASON_MAX_LENGTH } from "@/registry/lib/document-lifecycle"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukDocuments } from "@/registry/lib/i18n-uk-documents"
 import type {
   ModuleTransition,
   TransitionConfirmText,
 } from "@/registry/lib/statuses"
-import { Field, FieldError, FieldLabel } from "@/registry/ui/field"
-import { Textarea } from "@/registry/ui/textarea"
 
 /**
  * Діалоги панелі дій документа (PF03, ADR-0057): підтвердження з причиною й конфлікт версій. Окремо від
  * `erp/document-action-bar`, щоб файл панелі лишався коротким; самі по собі не потрібні.
  */
+
+// Поле живе в erp/reason-field, щоб масова дія для свого сервера не тягнула ra-core (ADR-0120); старий шлях лишається.
+export { TransitionReasonField }
 
 /** Незворотні дії життєвого циклу питають підтвердження й без поля причини. */
 const CONFIRMED_ACTIONS = ["submit", "cancel", "reverse"] as const
@@ -187,48 +188,5 @@ export function TransitionDialog({
         ) : null
       }
     />
-  )
-}
-
-/**
- * Поле причини дії (ADR-0057): підпис за тим, чи причина обов'язкова, межа довжини контракту, помилка
- * під полем. Діалог дії над документом і масової дії (erp/bulk-action, ADR-0066).
- */
-export function TransitionReasonField({
-  ref,
-  reason,
-  value,
-  error,
-  onChange,
-}: {
-  ref?: React.Ref<HTMLTextAreaElement>
-  reason: "required" | "optional"
-  value: string
-  error: string | null
-  onChange: (value: string) => void
-}) {
-  const t = useErpUiT(ukDocuments)
-  const id = React.useId()
-  return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={`${id}-reason`}>
-        {reason === "required"
-          ? t("documentActions.reason")
-          : t("documentActions.reasonOptional")}
-      </FieldLabel>
-      <Textarea
-        ref={ref}
-        id={`${id}-reason`}
-        value={value}
-        maxLength={TRANSITION_REASON_MAX_LENGTH}
-        required={reason === "required"}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(event) => {
-          onChange(event.target.value)
-        }}
-      />
-      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
-    </Field>
   )
 }

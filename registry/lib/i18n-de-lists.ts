@@ -95,6 +95,9 @@ export const deLists = {
     failuresTitle: "Fehlgeschlagen: {{value}}",
     failuresDescription:
       "Diese Datensätze hat die Aktion nicht geändert. Die wiederholbaren waren während des Vorgangs in Bearbeitung oder wurden geändert.",
+    unknownResult:
+      "Der Server hat nicht gemeldet, wie viele Datensätze geändert wurden. Prüfen Sie die Liste.",
+    failuresNotice: "Diese Datensätze hat die Aktion nicht geändert.",
     canRetry: "wiederholbar",
     andMore: "und {{value}} weitere",
     unknownReason: "Anderer Grund ({{code}})",

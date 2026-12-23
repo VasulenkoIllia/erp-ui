@@ -38,14 +38,18 @@ export const isPinned = (record: object): boolean =>
  * решта в отриманому порядку. Без закріплених — той самий масив (без копії 10 000 записів). Для
  * моків і серверів на TypeScript.
  */
-export function pinnedFirst<T extends { id: string }>(
+export function pinnedFirst<T extends { id: string | number }>(
   records: readonly T[],
-  pins: readonly string[],
+  pins: readonly (string | number)[],
 ): readonly T[] {
   if (pins.length === 0) return records
-  const rank = new Map(pins.map((id, index) => [id, index]))
+  const rank = new Map(pins.map((id, index) => [String(id), index]))
+  const rankOf = (record: T) => rank.get(String(record.id))
   const pinned = records
-    .filter((record) => rank.has(record.id))
-    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
-  return [...pinned, ...records.filter((record) => !rank.has(record.id))]
+    .filter((record) => rankOf(record) !== undefined)
+    .sort((a, b) => (rankOf(a) ?? 0) - (rankOf(b) ?? 0))
+  return [
+    ...pinned,
+    ...records.filter((record) => rankOf(record) === undefined),
+  ]
 }

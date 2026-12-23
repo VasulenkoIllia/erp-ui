@@ -95,6 +95,9 @@ export const ruLists = {
     failuresTitle: "Не удалось: {{value}}",
     failuresDescription:
       "Эти записи действие не изменило. Те, что можно повторить, были заняты или изменились во время задачи.",
+    unknownResult:
+      "Сервер не сообщил, сколько записей изменено. Проверьте список.",
+    failuresNotice: "Эти записи действие не изменило.",
     canRetry: "можно повторить",
     andMore: "и ещё {{value}}",
     unknownReason: "Другая причина ({{code}})",

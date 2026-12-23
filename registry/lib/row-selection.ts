@@ -18,6 +18,25 @@ export const EMPTY_SELECTION: RowSelectionState = {
   ids: new Set(),
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value) as object)
+
+/**
+ * Набір записів, у якому вибирають (фільтр, компанія), одним рядком: порядок ключів фільтра нічого не міняє.
+ * Те саме, що `hashKey` react-query, але без пакета: вибір потрібен і проекту зі своїм сервером (ADR-0120).
+ */
+export function selectionScopeKey(scope: readonly unknown[]): string {
+  return JSON.stringify(scope, (_, value: unknown) =>
+    isPlainObject(value)
+      ? Object.fromEntries(
+          Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : value,
+  )
+}
+
 export function isRowSelected(state: RowSelectionState, id: string): boolean {
   return state.mode === "all" ? !state.except.has(id) : state.ids.has(id)
 }

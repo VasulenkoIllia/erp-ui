@@ -47,7 +47,8 @@
       "invoice": "Invoice",
       "organization": "Organization",
       "selection": "Switches, menus & colour",
-      "lightAccess": "Own-server access"
+      "lightAccess": "Own-server access",
+      "lightLists": "Own-server lists"
     },
     "pagesShort": {
       "appearance": "Theme",
@@ -1429,6 +1430,104 @@
       "secondHint": "It appears in the app and on documents.",
       "third": "Invite colleagues",
       "open": "Open"
+    }
+  },
+  "lightListsPage": {
+    "title": "Own-server lists",
+    "lead": "Light set: tabs with counts, filters, bulk actions, pinning and record search for a project with its own server, without the kit's data layer. The server here is a demo inside the page.",
+    "invoices": {
+      "title": "Invoices",
+      "description": "The tab, filters and sorting live in the page address: Back returns the previous filter. Select invoices to see bulk actions.",
+      "modeLabel": "Server reply to a bulk action",
+      "modes": {
+        "reasons": "With reasons",
+        "numbers": "Numbers only",
+        "offline": "No connection",
+        "message": "Own text"
+      },
+      "tabs": {
+        "all": "All",
+        "draft": "Drafts",
+        "sent": "Sent",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
+      "statuses": {
+        "draft": "Draft",
+        "sent": "Sent",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
+      "number": "Number",
+      "client": "Client",
+      "date": "Date",
+      "amount": "Amount",
+      "status": "Status",
+      "search": "Number or client",
+      "pinLimit": "You can pin up to {{max}} invoices. Unpin one to pin another.",
+      "monthClosed": "The month is closed for changes. Contact the accountant.",
+      "reasons": {
+        "paid": "The invoice is already paid",
+        "draft": "Send the draft to the client first"
+      },
+      "pay": {
+        "label": "Mark as paid",
+        "title_one": "Mark {{value}} invoice as paid?",
+        "title_other": "Mark {{value}} invoices as paid?",
+        "description": "Clients will see the payment in their account.",
+        "confirm_one": "Mark {{value}} invoice",
+        "confirm_other": "Mark {{value}} invoices"
+      },
+      "remove": {
+        "label": "Delete",
+        "title_one": "Delete {{value}} invoice?",
+        "title_other": "Delete {{value}} invoices?",
+        "description": "The invoices will leave the list. The accountant will see the reason.",
+        "confirm_one": "Delete {{value}} invoice",
+        "confirm_other": "Delete {{value}} invoices"
+      },
+      "send": {
+        "label": "Send",
+        "denied": "Only an accountant can send invoices."
+      }
+    },
+    "lookup": {
+      "title": "Record search",
+      "description": "The field looks up a client on the project's server as you type. The last option creates a new client with the typed text.",
+      "modeLabel": "Directory reply",
+      "modes": {
+        "works": "Works",
+        "empty": "Empty",
+        "failing": "Error",
+        "offline": "No connection"
+      },
+      "client": "Invoice client",
+      "hint": "Try “ромашка” or a name that does not exist.",
+      "newName": "New client",
+      "created": "Client “{{name}}” created (demo)."
+    },
+    "states": {
+      "title": "Field states",
+      "description": "The name of the selected record: at once when the project already has the record, or with a request by its number.",
+      "known": "Record at hand",
+      "loaded": "Name from the server",
+      "missing": "Record deleted",
+      "failed": "Directory did not reply",
+      "denied": "No permission to create",
+      "deniedReason": "Only a manager can create clients.",
+      "invalid": "With an error",
+      "required": "Choose a client.",
+      "readOnly": "Read-only",
+      "disabled": "Disabled"
+    },
+    "pin": {
+      "title": "Pinning in a card header",
+      "description": "The same button with a label. A server refusal returns it to the previous state.",
+      "kinds": {
+        "works": "Saves",
+        "limit": "Limit reached",
+        "offline": "No connection"
+      }
     }
   },
   "lightAccessPage": {
