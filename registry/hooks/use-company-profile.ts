@@ -4,7 +4,7 @@
  * - Спільний кеш під `COMPANY_QUERY_KEYS.profile` + компанія для сторінки налаштувань і кореня
  *   застосунку: після перемикання компанії профіль попередньої не показується.
  * - У корені застосунку дає палітру компанії за замовчуванням (SPEC §6.2):
- *   `useBrandAppearance(useCompanyProfile(Boolean(me)).data?.palette)`.
+ *   `useBrandAppearance(useCompanyProfile(Boolean(me)).data?.palette)`; останню браузер пам'ятає (ADR-0123).
  * - Потребує `CoreAdminContext` (authProvider із lib/auth і QueryClient).
  */
 import { useQuery } from "@tanstack/react-query"

@@ -501,7 +501,13 @@ export function createPlatformHandlers({
       signUp: methods.signUp,
     }),
 
-    ...createMeHandlers({ baseUrl, flow, sentCode, defaultPreferences }),
+    ...createMeHandlers({
+      baseUrl,
+      flow,
+      sentCode,
+      defaultPreferences,
+      brandPalette: () => brandingNow()?.palette,
+    }),
 
     mockEndpoint(
       baseUrl,

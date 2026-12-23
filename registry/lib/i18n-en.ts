@@ -88,6 +88,7 @@ export const en = {
     language: "Language",
     darkSidebar: "Dark sidebar",
     asProject: "Same as the project",
+    asCompany: "Same as the company",
   },
   palettes: {
     sapphire: "Sapphire",

@@ -663,6 +663,7 @@ function Shell({
                     avatarUrl: me.avatarUrl,
                   }}
                   onSignOut={signOut}
+                  showCompanyPalette
                 >
                   <DropdownMenuItem
                     onClick={() => {

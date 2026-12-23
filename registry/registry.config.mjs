@@ -598,7 +598,7 @@ export const CODE_ITEMS = {
   "lib/appearance": {
     title: "Вподобання вигляду",
     description:
-      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next; палітра проекту, яку обрав адміністратор (setProjectPalette, браузер пам'ятає останню), «Як у проекті» (resetAppearance), примірка без збереження (previewPalette) — ADR-0121.",
+      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next; палітра проекту, яку обрав адміністратор (setProjectPalette), і палітра компанії чи бренду (setBrandAppearance): браузер пам'ятає останню; «Як у проекті» (resetAppearance), примірка без збереження (previewPalette) — ADR-0121, ADR-0123.",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "§11", "PF11"],
@@ -774,7 +774,7 @@ export const CODE_ITEMS = {
   "lib/preferences": {
     title: "Вподобання на сервері",
     description:
-      "syncPreferences: після входу застосовує вподобання з /me/preferences і зберігає кожну зміну (PF11).",
+      "syncPreferences: після входу застосовує вподобання з /me/preferences і зберігає кожну зміну, яку зробила людина; chosen каже серверу, що обрано, наявний сервер отримує п'ять значень, як раніше (PF11, ADR-0123).",
     status: "beta",
     demo: "data",
     spec: ["PF11", "§6.2"],
@@ -2382,7 +2382,7 @@ export const CODE_ITEMS = {
   "erp/user-menu": {
     title: "Меню користувача",
     description:
-      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), «Як у проекті» серед палітр — showProjectPalette (ADR-0121), обрану мову зберігає у себе (onLanguageChange).",
+      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), «Як у проекті» серед палітр — showProjectPalette (ADR-0121), «Як у компанії» — showCompanyPalette (ADR-0123), обрану мову зберігає у себе (onLanguageChange).",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "PF11"],

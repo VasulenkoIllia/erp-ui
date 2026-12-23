@@ -66,6 +66,7 @@ export const ukBase = {
     language: "Мова",
     darkSidebar: "Темний сайдбар",
     asProject: "Як у проекті",
+    asCompany: "Як у компанії",
   },
   palettes: {
     sapphire: "Сапфір",

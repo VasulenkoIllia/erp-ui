@@ -69,6 +69,7 @@ export const ruBase = {
     language: "Язык",
     darkSidebar: "Тёмная боковая панель",
     asProject: "Как в проекте",
+    asCompany: "Как в компании",
   },
   palettes: {
     sapphire: "Сапфир",
