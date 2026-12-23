@@ -122,4 +122,18 @@ describe("DataColorPicker", () => {
     expect(screen.queryByRole("radio", { checked: true })).toBeNull()
     expect(screen.queryByText(/dataColors/)).toBeNull()
   })
+
+  it("значення змінилось після появи — Tab заходить на вибраний колір", async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <DataColorPicker aria-label="Колір" value="blue" />,
+    )
+    rerender(<DataColorPicker aria-label="Колір" value="teal" />)
+    await user.tab()
+    expect(screen.getByRole("radio", { name: "Бірюзовий" })).toHaveFocus()
+    rerender(<DataColorPicker aria-label="Колір" value={null} />)
+    expect(
+      screen.getAllByRole("radio").filter((item) => item.tabIndex === 0),
+    ).toHaveLength(1)
+  })
 })

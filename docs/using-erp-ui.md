@@ -202,7 +202,7 @@ return <>{/* екран */}{dialog}</>
 - **Застосунок кодів** — `TotpSetupDialog` (QR, ключ вручну, поле коду) і `BackupCodesDialog` (резервні коди один раз) з `erp/totp-setup`; кнопки «Увімкнути» й «Вимкнути» у профілі ставите ви; увімкнення, вимкнення й нові резервні коди — через `guard`: інакше чужий із відкритої сесії прив'яже свій застосунок. `setup` — `{ secret, uri }` зі свого сервера, QR малюється в браузері. Сервер вмикає другий крок лише після правильного коду, резервні коди зберігає хешами.
 - **Де виконано вхід** — `SessionList` з `erp/session-list`: `sessions` (поточна — першою, `current: true`; `undefined` — вантажиться), `onEnd`, `onEndOthers`, `onEnded` — перечитати список. Адміністратору для співробітника — той самий список з `owner="other"`, без права — `deniedReason`. Сервер завершує сесію одразу, а не лише ховає її зі списку; чужу — лише на запит адміністратора. `id` у списку — окремий номер, а не значення cookie сесії: інакше список віддає чужі сесії.
 - **Автовихід** — `SessionTimeout` з `erp/session-timeout`, один раз усередині брами входу, не на сторінці входу: `idleMinutes` — бездіяльність по всіх вкладках разом, `expiresAt` — кінець сесії на сервері (ISO; якщо сервер віддає секунди — `new Date(Date.now() + seconds * 1000).toISOString()`, тож різниця годинників не заважає), `onExtend` — запит, що подовжує сесію, `onSignOut` — вийти на сервері й перейти на вхід (на `!res.ok` — кинути помилку: людина побачить «Не вдалося вийти»), `onExpire` — одразу прибрати дані з екрана й показати вхід і, не чекаючи, надіслати вихід на сервер: без нього cookie лишається чинною. Після входу — `broadcastAuthEvent({ type: "login" })` з `@/lib/session`: від нього рахується бездіяльність (форми кіта позначають вхід самі, вхід через провайдера чи своя форма — ні); після виходу — `{ type: "logout" }`, інші вкладки чують його через `subscribeAuthEvents`. Строк бездіяльності тримає й сервер: у браузері це лише зручність.
-- **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, мову — зберегти в себе (`onLanguageChange`, ADR-0098).
+- **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, «Як у проекті» — увімкнути (`showProjectPalette`, ADR-0121), мову — зберегти в себе (`onLanguageChange`, ADR-0098).
 - **Поля форми** — `FormField` з `erp/form-field` (react-hook-form + zod, розділ 3). `UnsavedChangesGuard` з `erp/form` тягне ra-core: у легкому проекті — без нього чи свій `beforeunload`. `FormSelect` без `FormField` — з `aria-label` (тип вимагає назву).
 - **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список вікнами (`hooks/use-windowed-list`) потребує шару даних кіта: у легкому наборі — сторінки (`pagination`).
 - **Список, з яким працюють** (ADR-0120) — вкладки з числами, фільтри, масова дія, пошук запису й закріплення: `--add erp/status-tabs,erp/list-filters,erp/selection-action,erp/record-lookup,erp/pin-button,hooks/use-list-state,hooks/use-row-selection,ui/sonner`. Усі стани — у демо, «Списки для свого сервера». Підсумок масової дії й збій закріплення — сповіщення: `<Toaster />` з `ui/sonner` один раз у корені застосунку, без нього їх не видно.
@@ -273,6 +273,33 @@ const pay = useSelectionAction({
 - **Відмова — лише коли нічого не змінено.** Кинута помилка чи `RequestFailure` з `onRun` і `onPinnedChange` лишає вікно відкритим і пропонує повторити; на `!res.ok` повертайте чи кидайте її завжди. Поки сервер відповідає, вікно не закрити, тож дайте запитові межу часу (`signal: AbortSignal.timeout(60_000)`). Після неї дія на сервері могла й виконатись: перехопіть `TimeoutError`, перечитайте список і поверніть `{ kind: "message", message: "Сервер не відповів вчасно. Перевірте список, перш ніж повторити" }`.
 - **Що має робити сервер масової дії**: перевірити права на кожен запис; `{ filter, exclude }` перетворити на записи сам, тим самим розбором, що й список, а на незнайомий ключ фільтра відмовити (422): пропущений ключ змінив би більше записів, ніж підтвердила людина; мати межу кількості (понад неї — `{ kind: "message" }` з поясненням); на повтор того самого запиту відповісти «вже зроблено», а не змінити вдруге. `reason` у невдачах — текст мовою інтерфейсу (сервер віддає код, переклад — у проекті). Без причин — `{ succeeded, failed }`: видно лише числа. Дія на хвилини (тисячі листів) — не сюди: фонова задача з прогресом є лише на шарі даних кіта (ADR-0066).
 - **Закріплення** — `PinButton` з `erp/pin-button` чи колонка `usePinButtonColumn(button)` (`button` — у `useCallback`) першою в `columns`, з `isPinned` у `DataTable`. `onPinnedChange` зберігає й перечитує список; закріплені першими ставить сервер, а малому списку на клієнті — `pinnedFirst(records, pins)` з `lib/pins`. Свою межу поверніть текстом: `{ kind: "message", message: "Можна закріпити не більше 10" }`.
+- **Палітра проекту** (ADR-0121) — адміністратор обирає одну з п'яти палітр для всіх: `--add erp/project-palette`. Усі стани — у демо, «Вигляд для свого сервера».
+
+```tsx
+// Корінь застосунку, один раз: палітра для всіх, хто не обрав собі іншу. Вона потрібна й на сторінці входу, тож
+// віддавайте її без входу; якщо маршрут закритий — сторінку входу малює палітра, яку браузер запам'ятав.
+const { settings, isError, reload } = useSettings() // ваш запит; settings: undefined — ще вантажиться
+useProjectPalette(settings ? (settings.palette ?? null) : undefined)
+
+// Сторінка налаштувань, у вашій картці чи розділі з заголовком
+<ProjectPalette
+  value={settings ? (settings.palette ?? null) : undefined}
+  isError={isError} // без нього збій запиту — вічний скелетон
+  onRetry={reload}
+  onSave={async (palette) => {
+    const res = await putJson("/api/settings/palette", { palette })
+    if (!res.ok) return listFailureOf(res) // RequestFailure; без цього відмову сервера сприйнято як успіх
+    await reload().catch(showError)
+  }}
+  deniedReason={isAdmin ? undefined : "Доступно для ролі «Адміністратор»"}
+/>
+```
+
+- `undefined` — налаштування ще вантажаться: лишається палітра з минулого разу. `null` — палітру не обирали: діє типова з `initAppearance`. Сервер, що пропускає порожнє поле, дає `undefined`, тому `?? null`.
+- Вибір палітри проекту видно одразу, але лише в того, хто обирає, і лише до «Скасувати» чи переходу. Адміністраторові зі своєю палітрою розділ пояснює, чому зміни не видно, і пропонує повернутися до палітри проекту. `<Toaster />` з `ui/sonner` — у корені: «Палітру проекту збережено» — сповіщення.
+- Меню людини: `<UserMenu showProjectPalette … />` додає «Як у проекті» першим у список палітр. Якщо ви зберігаєте вподобання людини на сервері, беріть `getChosenAppearance()` з `@/lib/appearance`: палітри там немає — значить «Як у проекті». Прочитали вподобання із сервера, а палітри в них немає — `resetAppearance("palette")`: інакше другий пристрій лишить стару й поверне її на сервер. Для вподобань PF11 (`syncPreferences`) пункт не вмикайте: вони завжди зберігають палітру.
+- Щоб сторінка не блимала типовою палітрою, скрипт в `index.html` — із розділу 4 (рядок `erp-ui:project-palette`). Типову палітру не «Сапфір» пишіть і там, і в `initAppearance({ ...DEFAULT_APPEARANCE, palette: "teal" })`.
+- Сервер палітри: одне поле на проект, значення — одна з назв `PALETTES` (`sapphire`, `graphite`, `indigo`, `teal`, `terracotta`; перевірка — `z.enum(PALETTES)` з `lib/appearance-core`), змінює лише адміністратор. Вибір у своїй формі чи майстрі — `PalettePicker` з `erp/palette-picker`.
 - **Перемикач, меню й колір** (ADR-0118) — теж без ra-core: `SegmentedControl` з `erp/segmented-control` («Таблиця | Дошка», «Відкрито | Лише читання | Закрито»), меню правим кліком `ContextMenu` з `ui/context-menu` (лише повторює дії видимої кнопки «⋯»), колір із даних `DataColorDot`, `DataColorBadge` з `erp/data-color` і вибір `DataColorPicker` з `erp/data-color-picker` (розділ 7), поле часу `TimeInput` з `erp/date-input`, суми знаком валюти — `setCurrencyDisplay("symbol")` (розділ 3).
 - **Екран не в корені сайту** (старий екран лишається на `/`): `base: "/new/"` у `vite.config.ts`, роутер — `createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, "") })`, посилання оболонки — `renderLink={(href) => <Link to={href} />}` з адресами без бази (`/suppliers`). Ассети, шрифти й англійські рядки кіта йдуть від бази самі; сервер віддає `index.html` на будь-яку адресу під `/new/`. Поза набором абсолютна адреса лишається у фонового файла push (`/erp-ui-push-sw.js`, ADR-0046).
 - **Модулі згодом** — сервер під контракт кіта (розділ 5) чи адаптер (розділ 5, «Наявний бекенд через адаптер»).
@@ -508,9 +535,12 @@ useRoutes([
 ```html
 <script>
   ;(function () {
-    var root = document.documentElement, a = {}
-    try { a = JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {} } catch (e) {}
-    root.dataset.palette = a.palette || "sapphire"
+    var root = document.documentElement, a = {}, project = null
+    try {
+      project = localStorage.getItem("erp-ui:project-palette") // палітра проекту з минулого разу (ADR-0121)
+      a = JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {}
+    } catch (e) {}
+    root.dataset.palette = a.palette || project || "sapphire" // sapphire — типова палітра вашого проекту
     root.classList.toggle("dark", a.theme === "dark" ||
       (a.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
     if (a.density === "compact") root.dataset.density = "compact"

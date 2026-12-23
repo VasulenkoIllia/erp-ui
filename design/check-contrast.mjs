@@ -103,13 +103,26 @@ export function dataColorPairs(dataColors) {
   })
 }
 
+/** Зразок палітри у виборі палітри (ADR-0121): основний колір кожної палітри — на поверхнях кожної, ≥ 3:1. */
+export function swatchPairs(palettes) {
+  return Object.keys(palettes).flatMap((id) =>
+    ["card", "background", "popover", "accent"].map((surface) => [
+      `palette.${id}`,
+      surface,
+      3,
+    ]),
+  )
+}
+
 /** Похідні токени: так само, як --color-primary-hover у generate-themes.mjs. */
 const DERIVED = {
   primaryHover: (mode) => mixOklab(mode.primary.css, mode.foreground.css, 0.15),
 }
 
-function color(mode, key, data) {
+function color(mode, key, data, swatches) {
   if (DERIVED[key]) return DERIVED[key](mode)
+  const swatch = /^palette\.(\w+)$/.exec(key)
+  if (swatch) return swatches[swatch[1]]
   const dataKey = /^data\.(\w+)\.(\w+)$/.exec(key)
   if (dataKey) {
     const token = data?.[dataKey[1]]?.[dataKey[2]]
@@ -129,11 +142,15 @@ function evaluate({ dataColors, ...palettes }, pairs) {
     for (const modeName of ["light", "dark"]) {
       const mode = p[modeName]
       const data = dataColors?.[modeName]
+      const swatches = Object.fromEntries(
+        Object.entries(palettes).map(([id, one]) => [
+          id,
+          one[modeName].primary.css,
+        ]),
+      )
+      const of = (key) => color(mode, key, data, swatches)
       for (const [fg, bg, min] of pairs) {
-        const ratio =
-          Math.round(
-            contrastRatio(color(mode, fg, data), color(mode, bg, data)) * 100,
-          ) / 100
+        const ratio = Math.round(contrastRatio(of(fg), of(bg)) * 100) / 100
         rows.push({
           palette,
           mode: modeName,
@@ -149,9 +166,14 @@ function evaluate({ dataColors, ...palettes }, pairs) {
 }
 
 export function checkContrast(tokens) {
-  if (!tokens.dataColors) throw new Error("Немає кольорів даних (dataColors)")
+  const { dataColors, ...palettes } = tokens
+  if (!dataColors) throw new Error("Немає кольорів даних (dataColors)")
   return {
-    report: evaluate(tokens, [...PAIRS, ...dataColorPairs(tokens.dataColors)]),
+    report: evaluate(tokens, [
+      ...PAIRS,
+      ...dataColorPairs(dataColors),
+      ...swatchPairs(palettes),
+    ]),
     advisory: evaluate(tokens, ADVISORY),
   }
 }

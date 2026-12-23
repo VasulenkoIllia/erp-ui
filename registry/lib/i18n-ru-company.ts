@@ -1,13 +1,14 @@
 /**
  * Рядки кіта російською (простір імен `erp-ui`, ADR-0110): налаштування компанії, назви модулів, панель
- * розробника, чек-лист «Почніть роботу», майстер, web push і блокування редагування. Ті самі ключі, що в
- * `i18n-uk-company.ts`, `i18n-uk-modules.ts`, `i18n-uk-dev-panel.ts`, `i18n-uk-setup.ts`, `i18n-uk-wizard.ts`,
+ * розробника, палітра проекту, чек-лист «Почніть роботу», майстер, web push і блокування редагування. Ті самі ключі, що в
+ * `i18n-uk-company.ts`, `i18n-uk-project-palette.ts`, `i18n-uk-modules.ts`, `i18n-uk-dev-panel.ts`, `i18n-uk-setup.ts`, `i18n-uk-wizard.ts`,
  * `i18n-uk-push.ts` і `i18n-uk-realtime.ts`; входять у `lib/i18n-ru`. Множини тут немає.
  */
 import type { ErpUiTranslation } from "@/registry/lib/i18n-uk"
 import type { ukCompany } from "@/registry/lib/i18n-uk-company"
 import type { ukDevPanel } from "@/registry/lib/i18n-uk-dev-panel"
 import type { ukModules } from "@/registry/lib/i18n-uk-modules"
+import type { ukProjectPalette } from "@/registry/lib/i18n-uk-project-palette"
 import type { ukPush } from "@/registry/lib/i18n-uk-push"
 import type { ukRealtime } from "@/registry/lib/i18n-uk-realtime"
 import type { ukSetup } from "@/registry/lib/i18n-uk-setup"
@@ -260,8 +261,19 @@ export const ruCompany = {
     reason: "Запись сейчас редактирует {{name}}",
     lost: "Запись теперь редактирует {{name}}. Ваши изменения не потеряны: при сохранении вы увидите сравнение.",
   },
+  projectPalette: {
+    label: "Палитра проекта",
+    hint: "Её видят все, кто не выбрал себе другую.",
+    preview: "Пока так видите только вы.",
+    save: "Сохранить для всех",
+    saved: "Палитра проекта сохранена",
+    failed: "Не удалось сохранить: {{message}}",
+    own: "У вас своя палитра: {{palette}}. Палитра проекта появится у вас, когда уберёте свою.",
+    resetOwn: "Показывать мне палитру проекта",
+  },
 } satisfies ErpUiTranslation<
   typeof ukCompany &
+    typeof ukProjectPalette &
     typeof ukModules &
     typeof ukDevPanel &
     typeof ukSetup &

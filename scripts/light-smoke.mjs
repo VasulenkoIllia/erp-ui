@@ -8,10 +8,10 @@
  *
  * Перевіряє: кіт не ставить ra-core і не чіпає роутер проекту; typecheck і збірка; ассети, шрифти й чанк англійських
  * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця,
- * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
+ * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), палітра проекту (ADR-0121), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська
  * довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
  */
-/* global document -- функцію page.evaluate виконує браузер */
+/* global document, getComputedStyle -- функцію page.evaluate виконує браузер */
 import {
   cpSync,
   existsSync,
@@ -208,6 +208,24 @@ async function assertLists(page, url) {
     .waitFor()
 }
 
+/** Палітра проекту (ADR-0121): збережена діє одразу, на іншій сторінці й з першого кадру після перезавантаження. */
+async function assertProjectPalette(page, origin) {
+  const teal = page.locator("html[data-palette=teal]")
+  await page.goto(`${origin}${BASE}appearance`)
+  await page.getByRole("radio", { name: "Бірюза" }).click()
+  await page.getByRole("button", { name: "Зберегти для всіх" }).click()
+  await page.getByText("Палітру проекту збережено").waitFor()
+  // Сторінка входу налаштувань не питає: палітру дає лише пам'ять браузера.
+  await page.goto(`${origin}${BASE}login`)
+  await teal.waitFor({ state: "attached" })
+  const swatch = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue(
+      "--palette-teal",
+    ),
+  )
+  expect(swatch.trim() !== "", "у темах проекту немає токена --palette-teal")
+}
+
 /** Сторінки під `/new/` у Chromium: вхід, оболонка, безпека, англійська, новий пароль; без запитів із помилкою. */
 async function assertInBrowser(dist) {
   const { chromium } = createRequire(path.join(root, "apps/demo/package.json"))(
@@ -257,6 +275,7 @@ async function assertInBrowser(dist) {
     expect(geist, `шрифт Geist не завантажено під ${BASE}`)
 
     await assertLists(page, `${origin}${BASE}invoices`)
+    await assertProjectPalette(page, origin)
 
     // Вхід і безпека (ADR-0119): вихід на пристрої просить пароль ще раз, після нього повторюється сам.
     await page.goto(`${origin}${BASE}access`)

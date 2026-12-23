@@ -60,6 +60,11 @@ function SegmentedControl<Value extends string>({
   className,
   ...props
 }: SegmentedControlProps<Value>) {
+  // Base UI ставить зупинку Tab при монтуванні: значення, що прийшло пізніше, лишило б її на невибраному варіанті.
+  // Без значення, поза набором чи на вимкненому варіанті зупинку лишаємо Base UI, інакше її не було б зовсім.
+  const tabStop = options.find(
+    (option) => option.value === props.value && !option.disabled,
+  )?.value
   // Обгортка: у `Field` кожна дитина стає на всю ширину (`*:w-full`), а доріжка має лишатися за вмістом.
   return (
     <div
@@ -83,6 +88,9 @@ function SegmentedControl<Value extends string>({
             disabled={option.disabled}
             aria-label={option.ariaLabel}
             data-slot="segmented-control-item"
+            {...(tabStop !== undefined && {
+              tabIndex: option.value === tabStop ? 0 : -1,
+            })}
             className={cn(SEGMENT, fullWidth && "flex-1")}
           >
             {option.label}

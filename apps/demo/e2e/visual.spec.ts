@@ -65,6 +65,8 @@ const SHOT_PAGES = {
   lightAccess: "/#/light-access",
   // Списки й пошук для свого сервера (крок Л2b, ADR-0120): вкладки з числами, фільтри, масові дії, вибір запису.
   lightLists: "/#/light-lists",
+  // Палітра проекту для свого сервера (крок Л3, ADR-0121): розділ адміністратора, меню людини, вибір окремо.
+  lightAppearance: "/#/light-appearance",
   icons: "/#/icons",
   // Курсори (крок Б14, ADR-0107): зразки руки, «заборонено» й інших видів.
   cursors: "/#/cursors",
@@ -194,6 +196,15 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
           .evaluate((image: HTMLImageElement) => image.complete),
       )
       .toBe(true)
+  // Палітра проекту: «сервер» сторінки відповів, видно вибір, а не скелетон.
+  if (pageId === "lightAppearance")
+    await expect(
+      page
+        .locator('[data-slot="project-palette"]')
+        .first()
+        .getByRole("radio")
+        .first(),
+    ).toBeVisible()
   // Журнал і сповіщення: кнопка над списком стає активною з приходом даних, і axe не має застати перехід.
   if (pageId === "audit")
     await expect(

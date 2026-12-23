@@ -14,6 +14,7 @@ export const ROUTES = {
   selection: "/selection",
   lightAccess: "/light-access",
   lightLists: "/light-lists",
+  lightAppearance: "/light-appearance",
   icons: "/icons",
   cursors: "/cursors",
   shortcuts: "/shortcuts",

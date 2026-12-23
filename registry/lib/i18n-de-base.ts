@@ -67,6 +67,7 @@ export const deBase = {
     density: "Dichte",
     language: "Sprache",
     darkSidebar: "Dunkle Seitenleiste",
+    asProject: "Wie im Projekt",
   },
   palettes: {
     sapphire: "Saphir",

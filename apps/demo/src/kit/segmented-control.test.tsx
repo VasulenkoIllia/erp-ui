@@ -78,6 +78,21 @@ describe("SegmentedControl", () => {
     expect(screen.getByRole("button", { name: "Після" })).toHaveFocus()
   })
 
+  it("значення змінилось після появи — Tab заходить на вибраний сегмент; зупинка є й без вибору", async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<Controlled value="table" />)
+    rerender(<Controlled value="board" />)
+    await user.tab()
+    expect(screen.getByRole("radio", { name: "Дошка" })).toHaveFocus()
+    // Без вибору й на вимкненому варіанті зупинку тримає Base UI: одна, а не жодної.
+    for (const value of [null, "calendar"] as const) {
+      rerender(<Controlled value={value} />)
+      expect(
+        screen.getAllByRole("radio").filter((item) => item.tabIndex === 0),
+      ).toHaveLength(1)
+    }
+  })
+
   it("лише читання: у порядку Tab, вибір не змінюється", async () => {
     const user = userEvent.setup()
     const onPick = vi.fn()

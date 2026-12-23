@@ -24,6 +24,7 @@ import {
 import { LoginForm, SetPasswordForm } from "@/components/erp/login-form"
 import { PageState } from "@/components/erp/page-state"
 import { usePinButtonColumn } from "@/components/erp/pin-button"
+import { ProjectPalette } from "@/components/erp/project-palette"
 import { RecordLookup } from "@/components/erp/record-lookup"
 import { useReauthPrompt } from "@/components/erp/reauth-prompt"
 import { useSelectionAction } from "@/components/erp/selection-action"
@@ -37,6 +38,7 @@ import { Input } from "@/components/ui/input"
 import { Toaster } from "@/components/ui/sonner"
 import { useAppearance } from "@/hooks/use-appearance"
 import { useListState } from "@/hooks/use-list-state"
+import { useProjectPalette } from "@/hooks/use-project-palette"
 import { useRowSelection } from "@/hooks/use-row-selection"
 import type { DataTableColumn } from "@/lib/data-table-core"
 import { IconProvider } from "@/lib/icons"
@@ -404,6 +406,34 @@ function AccessPage() {
   )
 }
 
+/** «Сервер» палітри проекту: поле налаштувань, що переживає перезавантаження. */
+const PALETTE_FIELD = "smoke-server-palette"
+
+/** Вигляд (ADR-0121): палітра проекту для всіх і «Як у проекті» в меню людини. */
+function AppearancePage() {
+  const [palette, setPalette] = useState<string | null>()
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setPalette(localStorage.getItem(PALETTE_FIELD))
+    })
+  }, [])
+  useProjectPalette(palette)
+  return (
+    <Shell activeId="appearance">
+      <ProjectPalette
+        value={palette}
+        onSave={async (next) => {
+          await Promise.resolve()
+          localStorage.setItem(PALETTE_FIELD, next)
+          setPalette(next)
+        }}
+      />
+      <UserMenu user={{ name: "Леся Гончар" }} showProjectPalette />
+      <Toaster />
+    </Shell>
+  )
+}
+
 function LoginPage() {
   const t = useErpUiT(ukSignIn)
   const navigate = useNavigate()
@@ -464,6 +494,7 @@ const router = createBrowserRouter(
     { path: "/suppliers", element: <SuppliersPage /> },
     { path: "/invoices", element: <InvoicesPage /> },
     { path: "/access", element: <AccessPage /> },
+    { path: "/appearance", element: <AppearancePage /> },
   ],
   { basename: import.meta.env.BASE_URL.replace(/\/$/, "") },
 )

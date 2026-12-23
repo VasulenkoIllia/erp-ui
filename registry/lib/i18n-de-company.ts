@@ -1,13 +1,14 @@
 /**
  * Рядки кіта німецькою (простір імен `erp-ui`, ADR-0110): налаштування компанії, назви модулів, панель
- * розробника, чек-лист «Почніть роботу», майстер, web push і реальний час. Ті самі ключі, що в
- * `i18n-uk-company.ts`, `i18n-uk-modules.ts`, `i18n-uk-dev-panel.ts`, `i18n-uk-setup.ts`, `i18n-uk-wizard.ts`,
+ * розробника, палітра проекту, чек-лист «Почніть роботу», майстер, web push і реальний час. Ті самі ключі, що в
+ * `i18n-uk-company.ts`, `i18n-uk-project-palette.ts`, `i18n-uk-modules.ts`, `i18n-uk-dev-panel.ts`, `i18n-uk-setup.ts`, `i18n-uk-wizard.ts`,
  * `i18n-uk-push.ts` і `i18n-uk-realtime.ts`; входять у `lib/i18n-de`. Множина: `_one/_other`.
  */
 import type { ErpUiTranslation } from "@/registry/lib/i18n-uk"
 import type { ukCompany } from "@/registry/lib/i18n-uk-company"
 import type { ukDevPanel } from "@/registry/lib/i18n-uk-dev-panel"
 import type { ukModules } from "@/registry/lib/i18n-uk-modules"
+import type { ukProjectPalette } from "@/registry/lib/i18n-uk-project-palette"
 import type { ukPush } from "@/registry/lib/i18n-uk-push"
 import type { ukRealtime } from "@/registry/lib/i18n-uk-realtime"
 import type { ukSetup } from "@/registry/lib/i18n-uk-setup"
@@ -263,8 +264,19 @@ export const deCompany = {
     reason: "{{name}} bearbeitet diesen Datensatz gerade",
     lost: "{{name}} bearbeitet diesen Datensatz jetzt. Ihre Änderungen gehen nicht verloren: Beim Speichern sehen Sie einen Vergleich.",
   },
+  projectPalette: {
+    label: "Farbpalette des Projekts",
+    hint: "Alle, die keine eigene gewählt haben, sehen sie.",
+    preview: "Vorerst sehen nur Sie das so.",
+    save: "Für alle speichern",
+    saved: "Farbpalette des Projekts gespeichert",
+    failed: "Speichern fehlgeschlagen: {{message}}",
+    own: "Sie haben eine eigene Farbpalette: {{palette}}. Die Palette des Projekts sehen Sie, sobald Sie Ihre eigene entfernen.",
+    resetOwn: "Palette des Projekts anzeigen",
+  },
 } satisfies ErpUiTranslation<
   typeof ukCompany &
+    typeof ukProjectPalette &
     typeof ukModules &
     typeof ukDevPanel &
     typeof ukSetup &

@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>erp-ui · легкий набір</title>
+    <!-- Як у посібнику (розділ 4): палітра проекту з минулого разу — до завантаження JS (ADR-0121). -->
+    <script>
+      ;(function () {
+        var root = document.documentElement,
+          a = {},
+          project = null
+        try {
+          project = localStorage.getItem("erp-ui:project-palette")
+          a =
+            JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {}
+        } catch (e) {}
+        root.dataset.palette = a.palette || project || "sapphire"
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

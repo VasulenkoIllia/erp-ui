@@ -29,6 +29,7 @@ import { ukShortcuts } from "@/registry/lib/i18n-uk-shortcuts"
 import { ukSignIn } from "@/registry/lib/i18n-uk-sign-in"
 import { ukPush } from "@/registry/lib/i18n-uk-push"
 import { ukRealtime } from "@/registry/lib/i18n-uk-realtime"
+import { ukProjectPalette } from "@/registry/lib/i18n-uk-project-palette"
 import { ukRecurrence } from "@/registry/lib/i18n-uk-recurrence"
 import { ukRichText } from "@/registry/lib/i18n-uk-rich-text"
 import { ukTimeline } from "@/registry/lib/i18n-uk-timeline"
@@ -79,6 +80,7 @@ export const uk = {
   ...ukRecurrence,
   ...ukCalendar,
   ...ukDataColors,
+  ...ukProjectPalette,
 }
 
 export type ErpUiMessages = typeof uk
@@ -108,6 +110,7 @@ export const ukParts: Readonly<Record<string, object>> = {
   ukPhotos,
   ukPrint,
   ukProfile,
+  ukProjectPalette,
   ukPush,
   ukRealtime,
   ukRecords,

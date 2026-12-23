@@ -12,6 +12,8 @@
  * Data colors (--data-<name>, -soft, -foreground; ADR-0118) are identical in every palette: a dot ≥ 3:1 and
  * text ≥ 4.5:1 on its soft fill and on the page, card, muted and accent surfaces (dot also on popover and sidebar),
  * both modes (check-contrast.mjs, dataColorPairs).
+ * Palette swatches (--palette-<id>; ADR-0121): the primary colour of every palette, whatever palette is on — a dot in
+ * the palette picker, ≥ 3:1 on the page, card, popover and accent surfaces (check-contrast.mjs, swatchPairs).
  */
 
 :root {
@@ -568,6 +570,26 @@
   --sidebar-ring: oklch(0.75 0.14 52);
 }
 
+/* Palette swatches — light */
+:root,
+[data-theme="light"] {
+  --palette-sapphire: oklch(0.53 0.2 262);
+  --palette-indigo: oklch(0.51 0.22 277);
+  --palette-graphite: oklch(0.22 0.006 270);
+  --palette-teal: oklch(0.5 0.09 192);
+  --palette-terracotta: oklch(0.55 0.17 40);
+}
+/* Palette swatches — dark */
+@media not print {
+  :root.dark {
+    --palette-sapphire: oklch(0.72 0.14 255);
+    --palette-indigo: oklch(0.73 0.13 280);
+    --palette-graphite: oklch(0.94 0.004 270);
+    --palette-teal: oklch(0.75 0.11 185);
+    --palette-terracotta: oklch(0.75 0.14 52);
+  }
+}
+
 /* Data colors — light */
 :root,
 [data-theme="light"] {
@@ -638,7 +660,7 @@
   }
 }
 
-/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, …).
+/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, bg-palette-teal, …).
  * The standard shadcn tokens are mapped in registry/tokens/base.css. */
 @theme inline {
   --color-success: var(--success);
@@ -658,6 +680,11 @@
   /* Hover основної кнопки: зсув до --foreground, тобто завжди «від» тексту кнопки —
    * контраст з primary-foreground лише зростає (перевіряє check-contrast, пара primaryHover). */
   --color-primary-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-palette-sapphire: var(--palette-sapphire);
+  --color-palette-indigo: var(--palette-indigo);
+  --color-palette-graphite: var(--palette-graphite);
+  --color-palette-teal: var(--palette-teal);
+  --color-palette-terracotta: var(--palette-terracotta);
   --color-data-gray: var(--data-gray);
   --color-data-gray-soft: var(--data-gray-soft);
   --color-data-gray-foreground: var(--data-gray-foreground);
