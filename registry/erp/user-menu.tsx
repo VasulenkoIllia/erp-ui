@@ -41,7 +41,8 @@ import {
  * Тема, палітра, щільність, сайдбар і мова змінюються через lib/appearance — одразу для всього застосунку.
  * `children` — пункти проекту (профіль, налаштування) між вподобаннями й виходом.
  * `showPalette`, `showDensity` — проект ховає пункт, якого йому не треба (за замовчуванням видно);
- * `showProjectPalette` — у списку палітр ще й «Як у проекті» (палітру проекту обирає адміністратор, ADR-0121);
+ * `showProjectPalette`, `showCompanyPalette` — у списку палітр ще й «Як у проекті» (палітру проекту обирає
+ * адміністратор, ADR-0121) чи «Як у компанії» (палітра з налаштувань компанії, ADR-0123);
  * `onLanguageChange` — мова, щойно людина обрала в меню іншу (зберегти на сервері проекту).
  * Мови — мови проекту (`createI18n({ languages })`, ADR-0110, доповнення); одна мова — пункту «Мова» немає.
  */
@@ -69,9 +70,15 @@ export interface UserMenuProps {
   showPalette?: boolean
   /**
    * Першим у списку палітр — «Як у проекті»: людина повертається від своєї палітри до палітри проекту. Для проекту зі
-   * своїм сервером; вподобання PF11 (lib/preferences) зберігають палітру завжди, і там пункт не втримається.
+   * своїм сервером (ADR-0121).
    */
   showProjectPalette?: boolean
+  /**
+   * Те саме з написом «Як у компанії»: палітра з налаштувань компанії, а немає її — бренду. Для входу кіта: сервер
+   * має зберігати `chosen` у `/me/preferences` (ADR-0123), інакше чинна палітра компанії запишеться людині як її
+   * власна. Разом із `showProjectPalette` не вмикайте: палітра проекту сильніша за палітру компанії.
+   */
+  showCompanyPalette?: boolean
   /** Пункт «Щільність»; `false` — проект з однією щільністю. */
   showDensity?: boolean
   /**
@@ -82,36 +89,39 @@ export interface UserMenuProps {
   children?: React.ReactNode
 }
 
-/** Значення пункту «Як у проекті»: своєї палітри в людини немає. */
-const AS_PROJECT = "project"
+/** Значення пункту «Як у проекті» чи «Як у компанії»: своєї палітри в людини немає. */
+const NOT_OWN = "default"
 
-function PaletteItem({ withProject }: { withProject: boolean }) {
+function PaletteItem({
+  notOwnLabel,
+}: {
+  /** Напис пункту, що повертає спільну палітру; `null` — пункту немає. */
+  notOwnLabel: string | null
+}) {
   const t = useErpUiT()
   const [appearance, setAppearance] = useAppearance()
   const { own, resetOwn } = usePaletteChoice()
-  const value = withProject ? (own ?? AS_PROJECT) : appearance.palette
+  const value = notOwnLabel ? (own ?? NOT_OWN) : appearance.palette
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
         <SHELL_ICONS.palette aria-hidden />
         {t("appearance.palette")}
         <span className="ml-auto text-muted-foreground">
-          {value === AS_PROJECT
-            ? t("appearance.asProject")
-            : t(`palettes.${value}`)}
+          {value === NOT_OWN ? notOwnLabel : t(`palettes.${value}`)}
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-44">
         <DropdownMenuRadioGroup
           value={value}
-          onValueChange={(next: Palette | typeof AS_PROJECT) => {
-            if (next === AS_PROJECT) resetOwn()
+          onValueChange={(next: Palette | typeof NOT_OWN) => {
+            if (next === NOT_OWN) resetOwn()
             else setAppearance({ palette: next })
           }}
         >
-          {withProject ? (
-            <DropdownMenuRadioItem value={AS_PROJECT}>
-              {t("appearance.asProject")}
+          {notOwnLabel ? (
+            <DropdownMenuRadioItem value={NOT_OWN}>
+              {notOwnLabel}
             </DropdownMenuRadioItem>
           ) : null}
           {PALETTES.map((palette) => (
@@ -130,6 +140,7 @@ export function UserMenu({
   onSignOut,
   showPalette = true,
   showProjectPalette = false,
+  showCompanyPalette = false,
   showDensity = true,
   onLanguageChange,
   children,
@@ -139,6 +150,7 @@ export function UserMenu({
   const languages = useProjectLanguages()
   // Збережена мова, якої немає серед мов проекту, показується українською (ADR-0110, доповнення).
   const language = projectLanguage(appearance.language, languages)
+  const projectLabel = showProjectPalette ? t("appearance.asProject") : null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -189,7 +201,13 @@ export function UserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
 
-        {showPalette ? <PaletteItem withProject={showProjectPalette} /> : null}
+        {showPalette ? (
+          <PaletteItem
+            notOwnLabel={
+              showCompanyPalette ? t("appearance.asCompany") : projectLabel
+            }
+          />
+        ) : null}
 
         {showDensity ? (
           <DropdownMenuSub>

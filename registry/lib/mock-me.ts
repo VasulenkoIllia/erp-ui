@@ -3,7 +3,7 @@
  * підтвердження, зміна email і пароля, експорт і видалення даних (GDPR), вихід, вподобання PF11.
  * Обробники бере `createPlatformHandlers` (`lib/mock-auth`); профіль, фото й безпека акаунта —
  * `lib/mock-account`. Ролі й права в профілі — у компанії запиту (`X-Company-Id`, без нього —
- * активна компанія сесії, ADR-0034).
+ * активна компанія сесії, ADR-0034). Вподобання мок віддає зі списком обраного `chosen` (ADR-0123).
  */
 import type { HttpHandler } from "msw/http"
 
@@ -13,12 +13,14 @@ import {
   type AuthFactor,
   type Me,
 } from "@/registry/lib/auth"
+import { DEFAULT_APPEARANCE, type Palette } from "@/registry/lib/appearance"
 import {
   mockFactorTypes,
   mockProfile,
   passwordChanged,
 } from "@/registry/lib/mock-account"
 import { RESEND_SECONDS } from "@/registry/lib/mock-account-state"
+import { mockCompanyPalette } from "@/registry/lib/mock-company"
 import {
   mockRequestPermissions,
   mockUserRolesIn,
@@ -41,8 +43,10 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import type { SignInFlow } from "@/registry/lib/mock-sign-in-flow"
+import type { EndpointResult } from "@/registry/lib/endpoints"
 import {
   PREFERENCES_ENDPOINTS,
+  preferencesSchema,
   type Preferences,
 } from "@/registry/lib/preferences"
 
@@ -55,9 +59,46 @@ export interface MeMockOptions {
   /** Код, який мок «надсилає» в листах і приймає в повторному підтвердженні. */
   sentCode: string
   defaultPreferences?: Partial<Preferences>
+  /** Палітра бренду (`GET /auth/methods` → `branding`): діє, коли в компанії своєї немає. */
+  brandPalette?: () => Palette | undefined
 }
 
 const PREFS_KEY = (userId: string) => `erp-ui:mock-preferences:${userId}`
+
+type StoredPreferences = EndpointResult<typeof PREFERENCES_ENDPOINTS.get>
+
+const KEYS = preferencesSchema.keyof().options
+
+/**
+ * Запис без `chosen` (зроблений до ADR-0123 чи надісланий вкладкою зі старим кодом): обраним вважаємо все, крім
+ * палітри, що збігається з типовою в якійсь із компаній людини. Так само сервер проекту раз обробляє наявні записи.
+ */
+function withChosen(
+  preferences: StoredPreferences,
+  typicalPalettes: readonly Palette[],
+): StoredPreferences {
+  if (preferences.chosen) return preferences
+  const { palette } = preferences
+  const isTypical = palette !== undefined && typicalPalettes.includes(palette)
+  return {
+    ...preferences,
+    chosen: KEYS.filter(
+      (key) =>
+        preferences[key] !== undefined && !(key === "palette" && isTypical),
+    ),
+  }
+}
+
+/** Відповідь `GET`: лише обрані значення й список. Необраного стара вкладка не застосує як вибір. */
+const onlyChosen = (preferences: StoredPreferences): StoredPreferences => ({
+  ...Object.fromEntries(
+    KEYS.filter((key) => preferences.chosen?.includes(key)).map((key) => [
+      key,
+      preferences[key],
+    ]),
+  ),
+  chosen: preferences.chosen,
+})
 
 /**
  * Профіль людини з її ролями й правами в компанії запиту (ADR-0034); під «Увійти як…» — лише
@@ -99,8 +140,29 @@ export function createMeHandlers({
   flow,
   sentCode,
   defaultPreferences,
+  brandPalette,
 }: MeMockOptions): HttpHandler[] {
   const { findUser, reauthRequired, weakPassword, reused, validation } = flow
+
+  /** Палітри, які людина бачить без власного вибору: кожної її компанії, інакше бренду, інакше типова. */
+  const typicalPalettes = (user: MockUser): Palette[] => {
+    const shared = brandPalette?.() ?? DEFAULT_APPEARANCE.palette
+    return user.companies.length
+      ? user.companies.map(({ id }) => mockCompanyPalette(id) ?? shared)
+      : [shared]
+  }
+
+  const storePreferences = (user: MockUser, preferences: StoredPreferences) => {
+    try {
+      globalThis.localStorage?.setItem(
+        PREFS_KEY(user.id),
+        JSON.stringify(preferences),
+      )
+    } catch {
+      // Не збереглося — мок однаково відповідає успіхом.
+    }
+  }
+
   return [
     mockEndpoint(baseUrl, AUTH_ENDPOINTS.sessionExtend, () => {
       const user = currentMockUser()
@@ -246,28 +308,30 @@ export function createMeHandlers({
     mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.get, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
+      let stored: StoredPreferences | null = null
       try {
         const raw = globalThis.localStorage?.getItem(PREFS_KEY(user.id))
-        return json(
-          raw ? (JSON.parse(raw) as Preferences) : (defaultPreferences ?? {}),
-        )
+        if (raw) stored = JSON.parse(raw) as StoredPreferences
       } catch {
-        return json(defaultPreferences ?? {})
+        // Пошкоджений стан — як у людини без вподобань.
       }
+      const preferences = withChosen(
+        stored ?? defaultPreferences ?? {},
+        typicalPalettes(user),
+      )
+      // Старий запис обробляємо раз: далі палітра компанії може змінитись, і порівняння дало б інше.
+      if (stored && !stored.chosen) storePreferences(user, preferences)
+      return json(onlyChosen(preferences))
     }),
 
     mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.save, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
-      const prefs = (await request.json()) as Preferences
-      try {
-        globalThis.localStorage?.setItem(
-          PREFS_KEY(user.id),
-          JSON.stringify(prefs),
-        )
-      } catch {
-        // Не збереглося — мок однаково відповідає успіхом.
-      }
+      const prefs = withChosen(
+        (await request.json()) as StoredPreferences,
+        typicalPalettes(user),
+      )
+      storePreferences(user, prefs)
       return json(prefs)
     }),
   ]

@@ -12,7 +12,7 @@
 import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
-import { PALETTES } from "@/registry/lib/appearance"
+import { PALETTES, toPalette, type Palette } from "@/registry/lib/appearance"
 import {
   COMPANY_ENDPOINTS,
   COMPANY_IMAGE_MAX_BYTES,
@@ -46,8 +46,25 @@ import { validateUaId, type UaIdKind } from "@/registry/lib/ua-ids"
 
 const KEY = (companyId: string) => `erp-ui:mock-company:${companyId}`
 
-/** Початкові профілі останніх створених обробників: з них інші моки читають пояс компанії. */
+/** Початкові профілі останніх створених обробників: з них інші моки читають пояс і палітру компанії. */
 let seededProfiles: Record<string, MockCompanyProfile> = {}
+
+/** Поле профілю компанії: збережене в налаштуваннях, інакше початкове. */
+function profileValue(
+  companyId: string | null | undefined,
+  key: keyof MockCompanyProfile,
+): unknown {
+  if (!companyId) return undefined
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY(companyId))
+    const saved: unknown = raw ? JSON.parse(raw) : null
+    if (typeof saved === "object" && saved !== null && key in saved)
+      return (saved as MockCompanyProfile)[key]
+  } catch {
+    // Пошкоджений стан (не JSON) — початковий профіль, як у `load` обробників.
+  }
+  return seededProfiles[companyId]?.[key]
+}
 
 /**
  * Часовий пояс компанії в моках (`timezone` профілю, ADR-0112): збережений у налаштуваннях компанії,
@@ -56,18 +73,14 @@ let seededProfiles: Record<string, MockCompanyProfile> = {}
 export function mockCompanyTimeZone(
   companyId: string | null | undefined,
 ): string | undefined {
-  if (!companyId) return undefined
-  let zone: unknown = seededProfiles[companyId]?.timezone
-  try {
-    const raw = globalThis.localStorage?.getItem(KEY(companyId))
-    const saved: unknown = raw ? JSON.parse(raw) : null
-    if (typeof saved === "object" && saved !== null && "timezone" in saved)
-      zone = saved.timezone
-  } catch {
-    // Пошкоджений стан (не JSON) — пояс із початкового профілю, як у `load` обробників.
-  }
+  const zone = profileValue(companyId, "timezone")
   return typeof zone === "string" && zone ? zone : undefined
 }
+
+/** Палітра компанії в моках; `null` — не обрана чи компанії немає. */
+export const mockCompanyPalette = (
+  companyId: string | null | undefined,
+): Palette | null => toPalette(profileValue(companyId, "palette"))
 
 /** «Сьогодні» компанії в моках: день у її поясі (`periodLockToday`), як рахує сервер (ADR-0112). */
 export const mockCompanyToday = (
