@@ -16,7 +16,7 @@ const TRANSLATION_GROUPS = {
   access: ["доступ", "керування доступом, ролі, запрошення, аудит і вебхуки"],
   company: [
     "компанія",
-    "налаштування компанії, назви модулів, панель сценаріїв, перший запуск, майстер, push і «Редагує …»",
+    "налаштування компанії, палітра проекту, назви модулів, панель сценаріїв, перший запуск, майстер, push і «Редагує …»",
   ],
   lists: [
     "списки",
@@ -598,7 +598,7 @@ export const CODE_ITEMS = {
   "lib/appearance": {
     title: "Вподобання вигляду",
     description:
-      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next.",
+      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next; палітра проекту, яку обрав адміністратор (setProjectPalette, браузер пам'ятає останню), «Як у проекті» (resetAppearance), примірка без збереження (previewPalette) — ADR-0121.",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "§11", "PF11"],
@@ -606,7 +606,7 @@ export const CODE_ITEMS = {
   "lib/appearance-core": {
     title: "Значення вигляду",
     description:
-      "Палітри, теми, щільність і сайдбар без DOM та i18next (ADR-0093): їх бере схема профілю компанії lib/company, lib/appearance реекспортує.",
+      "Палітри, теми, щільність і сайдбар без DOM та i18next (ADR-0093): їх бере схема профілю компанії lib/company, lib/appearance реекспортує; toPalette — назва палітри з сервера, невідома — null.",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2"],
@@ -1826,6 +1826,21 @@ export const CODE_ITEMS = {
     demo: "selection",
     spec: ["§6.8", "§11"],
   },
+  "lib/i18n-uk-project-palette": {
+    title: "Рядки палітри проекту українською",
+    description:
+      "Розділ «Палітра проекту» (ADR-0121): окремий файл, простір імен erp-ui той самий; вантажиться з розділом: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§11"],
+  },
+  "lib/i18n-en-project-palette": {
+    title: "Рядки палітри проекту англійською",
+    description: "Ті самі рядки палітри проекту англійською.",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§11"],
+  },
   "lib/i18n-en-recurrence": {
     title: "Рядки повторів англійською",
     description: "Ті самі рядки повторів англійською.",
@@ -2277,6 +2292,14 @@ export const CODE_ITEMS = {
     demo: "appearance",
     spec: ["§6.2"],
   },
+  "hooks/use-project-palette": {
+    title: "Палітра проекту",
+    description:
+      "useProjectPalette(палітра зі свого сервера) — застосувати палітру, яку адміністратор обрав для всіх (undefined — ще вантажиться, null — не обирали); usePaletteChoice — палітра проекту, своя палітра людини й «Як у проекті». Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2"],
+  },
   "hooks/use-breakpoint": {
     title: "useBreakpoint",
     description:
@@ -2351,7 +2374,7 @@ export const CODE_ITEMS = {
   "erp/user-menu": {
     title: "Меню користувача",
     description:
-      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), обрану мову зберігає у себе (onLanguageChange).",
+      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), «Як у проекті» серед палітр — showProjectPalette (ADR-0121), обрану мову зберігає у себе (onLanguageChange).",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "PF11"],
@@ -3554,6 +3577,22 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "company",
     spec: ["A1", "LC12"],
+  },
+  "erp/palette-picker": {
+    title: "Вибір палітри",
+    description:
+      "PalettePicker: п'ять палітр кіта плитками радіогрупою, у кожній зразок основного кольору й назва; вимкнено, лише читання, помилка; нічого не застосовує сам — для своєї форми чи майстра. Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.1", "§6.2", "§10"],
+  },
+  "erp/project-palette": {
+    title: "Палітра проекту: розділ налаштувань",
+    description:
+      "ProjectPalette: адміністратор обирає палітру для всіх — примірка лише в нього, «Зберегти для всіх», «Скасувати»; підказка, коли в нього своя палітра, з «Показувати мені палітру проекту»; вантажиться, не завантажилось, без права, відмова з причиною. Запит робить проект. Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§8", "§10"],
   },
   "erp/company-selects": {
     title: "Вибір типу й палітри компанії",
@@ -5094,6 +5133,7 @@ export const LIGHT_SET = [
   "erp/number-input",
   "erp/page-header",
   "erp/page-state",
+  "erp/palette-picker",
   "erp/password-field",
   "erp/photo-crop",
   "erp/photo-gallery",
@@ -5101,6 +5141,7 @@ export const LIGHT_SET = [
   "erp/photo-strip",
   "erp/pin-button",
   "erp/product-grid",
+  "erp/project-palette",
   "erp/reauth-prompt",
   "erp/record-lookup",
   "erp/segmented-control",
@@ -5112,5 +5153,6 @@ export const LIGHT_SET = [
   "erp/totp-setup",
   "erp/user-menu",
   "hooks/use-list-state",
+  "hooks/use-project-palette",
   "hooks/use-row-selection",
 ]

@@ -65,6 +65,7 @@ export const ukBase = {
     density: "Щільність",
     language: "Мова",
     darkSidebar: "Темний сайдбар",
+    asProject: "Як у проекті",
   },
   palettes: {
     sapphire: "Сапфір",

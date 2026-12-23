@@ -93,6 +93,10 @@ export const PAGES = {
   lightLists: lazyWithPreload(() =>
     import("./LightListsPage").then((m) => m.LightListsPage),
   ),
+  // Вигляд легкого набору: палітра проекту й «Як у проекті» (ADR-0121).
+  lightAppearance: lazyWithPreload(() =>
+    import("./LightAppearancePage").then((m) => m.LightAppearancePage),
+  ),
   // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
   selection: lazyWithPreload(() =>
     import("./SelectionPage").then((m) => m.SelectionPage),

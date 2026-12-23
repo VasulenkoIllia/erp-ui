@@ -12,13 +12,18 @@
       ;(function () {
         var root = document.documentElement
         var a = {}
+        var project = null
         try {
+          // Палітра проекту, яку браузер запам'ятав минулого разу (ADR-0121); обране людиною сильніше.
+          project = localStorage.getItem("erp-ui:project-palette")
           a =
             JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {}
         } catch (e) {}
         var palettes = ["sapphire", "graphite", "indigo", "teal", "terracotta"]
         root.dataset.palette =
-          palettes.indexOf(a.palette) >= 0 ? a.palette : "sapphire"
+          [a.palette, project].filter(function (name) {
+            return palettes.indexOf(name) >= 0
+          })[0] || "sapphire"
         var dark =
           a.theme === "dark" ||
           (a.theme !== "light" &&

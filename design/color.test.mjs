@@ -88,6 +88,20 @@ test("назви кольорів даних — імена CSS-змінних: 
   )
 })
 
+test("зразки палітр (ADR-0121): основний колір кожної, у темній темі — темний і лише для екрана", () => {
+  const css = generateThemes(tokens)
+  const [light, dark] = css.split("/* Palette swatches — dark */")
+  for (const [id, palette] of Object.entries(palettes)) {
+    assert.ok(light.includes(`--palette-${id}: ${palette.light.primary.css};`))
+    assert.ok(dark.includes(`--palette-${id}: ${palette.dark.primary.css};`))
+    assert.ok(css.includes(`--color-palette-${id}: var(--palette-${id});`))
+  }
+  assert.match(
+    dark,
+    /^\n@media not print \{\n {2}:root\.dark \{\n {4}--palette-/,
+  )
+})
+
 test("themes.css згенеровано з актуальних токенів", () => {
   const css = readFileSync(new URL("./themes.css", import.meta.url), "utf8")
   assert.equal(css, generateThemes(tokens))

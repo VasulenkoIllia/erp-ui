@@ -48,7 +48,8 @@
       "organization": "Organization",
       "selection": "Switches, menus & colour",
       "lightAccess": "Own-server access",
-      "lightLists": "Own-server lists"
+      "lightLists": "Own-server lists",
+      "lightAppearance": "Own-server appearance"
     },
     "pagesShort": {
       "appearance": "Theme",
@@ -1430,6 +1431,42 @@
       "secondHint": "It appears in the app and on documents.",
       "third": "Invite colleagues",
       "open": "Open"
+    }
+  },
+  "lightAppearancePage": {
+    "title": "Own-server appearance",
+    "lead": "Light set: an administrator picks the project palette for everyone, a person can keep their own. Without the kit's data layer. The server here is a demo inside the page.",
+    "project": {
+      "title": "Project settings",
+      "description": "Pick a palette: the page is repainted at once, but only for you. Save for everyone sends the choice to the server; after a reload the palette is there from the first frame.",
+      "modeLabel": "Server answer to saving",
+      "modes": {
+        "works": "Saves",
+        "offline": "No connection",
+        "message": "Own text"
+      },
+      "limit": "The palette can be changed once a day"
+    },
+    "menu": {
+      "title": "A person's menu",
+      "description": "Palette, Same as the project: a person goes back from their own palette to the project palette. The project turns the item on (showProjectPalette)."
+    },
+    "states": {
+      "title": "Section states",
+      "denied": "Without the right to change",
+      "deniedReason": "Available to the Administrator role",
+      "loading": "Loading",
+      "error": "Failed to load",
+      "retried": "Attempts to load again: {{count}}"
+    },
+    "picker": {
+      "title": "Palette picker on its own",
+      "description": "For your own form or a setup wizard: it applies and saves nothing.",
+      "empty": "Nothing picked yet",
+      "readOnly": "Read only",
+      "disabled": "Disabled",
+      "invalid": "Error",
+      "invalidText": "Pick a palette"
     }
   },
   "lightListsPage": {

@@ -30,6 +30,8 @@ const HEADER = `/*
  * Data colors (--data-<name>, -soft, -foreground; ADR-0118) are identical in every palette: a dot ≥ 3:1 and
  * text ≥ 4.5:1 on its soft fill and on the page, card, muted and accent surfaces (dot also on popover and sidebar),
  * both modes (check-contrast.mjs, dataColorPairs).
+ * Palette swatches (--palette-<id>; ADR-0121): the primary colour of every palette, whatever palette is on — a dot in
+ * the palette picker, ≥ 3:1 on the page, card, popover and accent surfaces (check-contrast.mjs, swatchPairs).
  */
 
 :root {
@@ -71,7 +73,7 @@ const dataVars = (data) =>
   )
 
 const footer = (data) => `
-/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, …).
+/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, bg-palette-teal, …).
  * The standard shadcn tokens are mapped in registry/tokens/base.css. */
 @theme inline {
   --color-success: var(--success);
@@ -91,7 +93,7 @@ const footer = (data) => `
   /* Hover основної кнопки: зсув до --foreground, тобто завжди «від» тексту кнопки —
    * контраст з primary-foreground лише зростає (перевіряє check-contrast, пара primaryHover). */
   --color-primary-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
-${dataVars(data)
+${[...ORDER.map((id) => `--palette-${id}`), ...dataVars(data)]
   .map((v) => `  --color-${v.slice(2)}: var(${v});`)
   .join("\n")}
 }
@@ -234,6 +236,20 @@ function dataColorsBlock(data) {
   )
 }
 
+/** Зразки палітр (ADR-0121): основний колір кожної видно в будь-якій палітрі; темні — лише для екрана. */
+function swatchesBlock(palettes) {
+  const lines = (mode) =>
+    ORDER.map(
+      (id) => `--palette-${id}: ${value(palettes[id][mode], "primary", id)};`,
+    )
+  return (
+    "\n/* Palette swatches — light */\n" +
+    block([":root", `[data-theme="light"]`], lines("light")) +
+    "/* Palette swatches — dark */\n" +
+    `@media not print {\n${indent(block([":root.dark"], lines("dark")))}}\n`
+  )
+}
+
 function sidebarDarkBlock(name, palette, isDefault) {
   const light = palette.light
   const lines = SIDEBAR_DARK_VARS.map(
@@ -261,7 +277,11 @@ export function generateThemes({ dataColors, ...palettes }) {
       sidebarDarkBlock(name, palette, isDefault),
     )
   })
-  parts.push(dataColorsBlock(dataColors), footer(dataColors))
+  parts.push(
+    swatchesBlock(palettes),
+    dataColorsBlock(dataColors),
+    footer(dataColors),
+  )
   return parts.join("")
 }
 

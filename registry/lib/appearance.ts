@@ -6,6 +6,8 @@
  *   на сервері вподобання зберігає контракт PF11 (lib/preferences).
  * - Зберігаємо лише те, що користувач обрав сам; решту беремо з типових значень — компанії
  *   (`initAppearance`) і бренду (`setBrandAppearance`, white-label, ADR-0011).
+ * - Палітру проекту обирає адміністратор (`setProjectPalette`, ADR-0121): сильніша за бренд, слабша за обране
+ *   людиною; браузер пам'ятає останню, тож наступне відкриття малює її одразу.
  * - Щоб тема не блимала до завантаження JS, index.html проекту містить inline-скрипт
  *   із тією самою логікою (зразок — docs/using-erp-ui.md).
  */
@@ -16,6 +18,7 @@ import {
   PALETTES,
   SIDEBARS,
   THEME_MODES,
+  toPalette,
   type Density,
   type Palette,
   type Sidebar,
@@ -35,6 +38,7 @@ export {
   PALETTES,
   SIDEBARS,
   THEME_MODES,
+  toPalette,
   type Density,
   type Palette,
   type Sidebar,
@@ -58,6 +62,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
 }
 
 export const APPEARANCE_STORAGE_KEY = "erp-ui:appearance"
+/** Остання палітра проекту з сервера (`setProjectPalette`): назва палітри рядком, не вибір людини. */
+export const PROJECT_PALETTE_STORAGE_KEY = "erp-ui:project-palette"
 
 const DARK_QUERY = "(prefers-color-scheme: dark)"
 
@@ -129,6 +135,23 @@ export function storeAppearance(appearance: Partial<Appearance>): void {
   }
 }
 
+function readProjectPalette(): Palette | null {
+  try {
+    return toPalette(localStorage.getItem(PROJECT_PALETTE_STORAGE_KEY))
+  } catch {
+    return null
+  }
+}
+
+function storeProjectPalette(palette: Palette | null): void {
+  try {
+    if (palette) localStorage.setItem(PROJECT_PALETTE_STORAGE_KEY, palette)
+    else localStorage.removeItem(PROJECT_PALETTE_STORAGE_KEY)
+  } catch {
+    // Сховище недоступне: палітра діє, лише при наступному відкритті спершу видно типову.
+  }
+}
+
 export function isDark(theme: ThemeMode, prefersDark: boolean): boolean {
   return theme === "dark" || (theme === "system" && prefersDark)
 }
@@ -151,6 +174,10 @@ let current: Appearance = DEFAULT_APPEARANCE
 let base: Appearance = DEFAULT_APPEARANCE
 /** Типові значення бренду поверх компанії. */
 let brand: Partial<Appearance> = {}
+/** Палітра проекту, яку обрав адміністратор; `null` — не обрана. */
+let projectPalette: Palette | null = null
+/** Палітра, яку зараз приміряють (`previewPalette`): лише на екрані, у вподобання не йде. */
+let preview: Palette | null = null
 /** Обране користувачем — перекриває типові. */
 let chosen: Partial<Appearance> = {}
 const listeners = new Set<() => void>()
@@ -166,37 +193,100 @@ function prefersDark(): boolean {
 }
 
 function apply(): void {
-  applyAppearance(document.documentElement, current, prefersDark())
+  applyAppearance(
+    document.documentElement,
+    preview ? { ...current, palette: preview } : current,
+    prefersDark(),
+  )
+}
+
+/** Шари від найслабшого: типове проекту в коді → бренд → палітра проекту → обране людиною. */
+function compose(): Appearance {
+  return { ...base, ...brand, palette: getProjectPalette(), ...chosen }
+}
+
+/** Перерахувати вигляд; `current` лишається тим самим об'єктом, якщо нічого не змінилось. */
+function refresh(): boolean {
+  const next = compose()
+  if (
+    (Object.keys(next) as (keyof Appearance)[]).every(
+      (k) => next[k] === current[k],
+    )
+  )
+    return false
+  current = next
+  apply()
+  return true
 }
 
 export function getAppearance(): Appearance {
   return current
 }
 
+/** Лише те, що людина обрала сама; немає ключа — діє типове (для палітри — палітра проекту). */
+export function getChosenAppearance(): Partial<Appearance> {
+  return chosen
+}
+
 export function setAppearance(patch: Partial<Appearance>): void {
   chosen = { ...chosen, ...patch }
-  current = { ...base, ...brand, ...chosen }
+  current = compose()
   storeAppearance(chosen)
   apply()
   notify()
 }
 
+/** Забути обране людиною: `resetAppearance("palette")` — «Як у проекті» (ADR-0121). */
+export function resetAppearance(key: keyof Appearance): void {
+  chosen = Object.fromEntries(
+    Object.entries(chosen).filter(([name]) => name !== key),
+  )
+  storeAppearance(chosen)
+  refresh()
+  notify()
+}
+
+/** Палітра, яку бачить кожен, хто не обрав собі свою. */
+export function getProjectPalette(): Palette {
+  return projectPalette ?? brand.palette ?? base.palette
+}
+
+/**
+ * Палітра проекту з його сервера (ADR-0121): для всіх, хто не обрав собі іншу. Браузер її пам'ятає, тож
+ * наступне відкриття малює її до відповіді сервера. `null` — адміністратор палітри не обирав. У React —
+ * `useProjectPalette` з hooks/use-project-palette.
+ */
+export function setProjectPalette(palette: string | null): void {
+  const next = toPalette(palette)
+  if (palette && !next)
+    console.warn(`erp-ui: unknown project palette "${palette}"`)
+  storeProjectPalette(next)
+  if (next === projectPalette) return
+  projectPalette = next
+  refresh()
+  // І тоді, коли в людини своя палітра й вигляд не змінився: екран налаштувань показує палітру проекту.
+  notify()
+}
+
+/**
+ * Приміряти палітру на цій сторінці, нічого не зберігаючи; `null` — прибрати. `getAppearance` її не бачить,
+ * тож вона не потрапляє ні у вподобання людини, ні на сервер.
+ */
+export function previewPalette(palette: Palette | null): void {
+  if (palette === preview) return
+  preview = palette
+  apply()
+}
+
 /**
  * Типові значення бренду (white-label): палітра з `GET /auth/methods` → `branding`. Діють там,
- * де користувач не обрав свого; `null` — бренду немає.
+ * де користувач не обрав свого й немає палітри проекту; `null` — бренду немає.
  */
 export function setBrandAppearance(patch: Partial<Appearance> | null): void {
+  const previousPalette = getProjectPalette()
   brand = patch ?? {}
-  const next = { ...base, ...brand, ...chosen }
-  if (
-    (Object.keys(next) as (keyof Appearance)[]).every(
-      (k) => next[k] === current[k],
-    )
-  )
-    return
-  current = next
-  apply()
-  notify()
+  const isShownChanged = refresh()
+  if (isShownChanged || getProjectPalette() !== previousPalette) notify()
 }
 
 export function subscribeAppearance(listener: () => void): () => void {
@@ -214,8 +304,10 @@ export function initAppearance(
   defaults: Appearance = DEFAULT_APPEARANCE,
 ): () => void {
   base = defaults
+  preview = null
+  projectPalette = readProjectPalette()
   chosen = readChosen()
-  current = { ...base, ...brand, ...chosen }
+  current = compose()
   apply()
   const media = window.matchMedia(DARK_QUERY)
   const onChange = () => {

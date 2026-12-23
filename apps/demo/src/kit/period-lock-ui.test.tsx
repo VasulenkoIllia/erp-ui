@@ -97,7 +97,7 @@ const server = setupServer(
   ...periodLock.handlers,
 )
 
-const me = (id: string, permissions: string[]): Me => ({
+const me = (id: string, permissions: string[], timezone?: string): Me => ({
   id,
   name: id,
   email: `${id}@test.example`,
@@ -106,6 +106,7 @@ const me = (id: string, permissions: string[]): Me => ({
   companies: [],
   companyId: null,
   factors: [],
+  ...(timezone ? { timezone } : {}),
 })
 
 function renderWith(
@@ -113,10 +114,11 @@ function renderWith(
   id = "admin",
   permissions = ADMIN,
   authProvider?: ErpAuthProvider,
+  timezone?: string,
 ) {
   signInMock(id)
   const queryClient = new QueryClient()
-  queryClient.setQueryData<Me>(ME_QUERY_KEY, me(id, permissions))
+  queryClient.setQueryData<Me>(ME_QUERY_KEY, me(id, permissions, timezone))
   const dataProvider = createDataProvider(createApiClient({ baseUrl: BASE }))
   const tree = (child: React.ReactNode) => (
     <CoreAdminContext
@@ -331,17 +333,21 @@ describe("PeriodLockSettings", () => {
   })
 
   it("у людини інший день, ніж у компанії, — підказка з днем і поясом компанії біля дати (ADR-0112)", async () => {
-    // Пояси на 25 годин один від одного: дні різні в будь-яку мить.
-    act(() => {
-      setUserTimeZone("Pacific/Pago_Pago")
-    })
+    // Пояси на 25 годин один від одного: дні різні в будь-яку мить. Пояс людини — у профілі: `useMe`
+    // бере його звідти, а без нього повертає пояс пристрою.
     const company = {
       company: {
         get: () => Promise.resolve({ timezone: "Pacific/Kiritimati" }),
       },
     } as unknown as ErpAuthProvider
     try {
-      renderWith(<PeriodLockSettings />, "admin", ADMIN, company)
+      renderWith(
+        <PeriodLockSettings />,
+        "admin",
+        ADMIN,
+        company,
+        "Pacific/Pago_Pago",
+      )
       const field = await screen.findByLabelText("Закрито по")
       await waitFor(() => {
         expect(field).toHaveAccessibleDescription(

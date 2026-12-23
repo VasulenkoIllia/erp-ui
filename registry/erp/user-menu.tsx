@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { useAppearance } from "@/registry/hooks/use-appearance"
+import { usePaletteChoice } from "@/registry/hooks/use-project-palette"
 import {
   DENSITIES,
   PALETTES,
@@ -40,6 +41,7 @@ import {
  * Тема, палітра, щільність, сайдбар і мова змінюються через lib/appearance — одразу для всього застосунку.
  * `children` — пункти проекту (профіль, налаштування) між вподобаннями й виходом.
  * `showPalette`, `showDensity` — проект ховає пункт, якого йому не треба (за замовчуванням видно);
+ * `showProjectPalette` — у списку палітр ще й «Як у проекті» (палітру проекту обирає адміністратор, ADR-0121);
  * `onLanguageChange` — мова, щойно людина обрала в меню іншу (зберегти на сервері проекту).
  * Мови — мови проекту (`createI18n({ languages })`, ADR-0110, доповнення); одна мова — пункту «Мова» немає.
  */
@@ -65,6 +67,11 @@ export interface UserMenuProps {
   onSignOut?: () => void
   /** Пункт «Палітра»; `false` — проект із однією палітрою. */
   showPalette?: boolean
+  /**
+   * Першим у списку палітр — «Як у проекті»: людина повертається від своєї палітри до палітри проекту. Для проекту зі
+   * своїм сервером; вподобання PF11 (lib/preferences) зберігають палітру завжди, і там пункт не втримається.
+   */
+  showProjectPalette?: boolean
   /** Пункт «Щільність»; `false` — проект з однією щільністю. */
   showDensity?: boolean
   /**
@@ -75,10 +82,54 @@ export interface UserMenuProps {
   children?: React.ReactNode
 }
 
+/** Значення пункту «Як у проекті»: своєї палітри в людини немає. */
+const AS_PROJECT = "project"
+
+function PaletteItem({ withProject }: { withProject: boolean }) {
+  const t = useErpUiT()
+  const [appearance, setAppearance] = useAppearance()
+  const { own, resetOwn } = usePaletteChoice()
+  const value = withProject ? (own ?? AS_PROJECT) : appearance.palette
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <SHELL_ICONS.palette aria-hidden />
+        {t("appearance.palette")}
+        <span className="ml-auto text-muted-foreground">
+          {value === AS_PROJECT
+            ? t("appearance.asProject")
+            : t(`palettes.${value}`)}
+        </span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-44">
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next: Palette | typeof AS_PROJECT) => {
+            if (next === AS_PROJECT) resetOwn()
+            else setAppearance({ palette: next })
+          }}
+        >
+          {withProject ? (
+            <DropdownMenuRadioItem value={AS_PROJECT}>
+              {t("appearance.asProject")}
+            </DropdownMenuRadioItem>
+          ) : null}
+          {PALETTES.map((palette) => (
+            <DropdownMenuRadioItem key={palette} value={palette}>
+              {t(`palettes.${palette}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
+}
+
 export function UserMenu({
   user,
   onSignOut,
   showPalette = true,
+  showProjectPalette = false,
   showDensity = true,
   onLanguageChange,
   children,
@@ -138,31 +189,7 @@ export function UserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
 
-        {showPalette ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <SHELL_ICONS.palette aria-hidden />
-              {t("appearance.palette")}
-              <span className="ml-auto text-muted-foreground">
-                {t(`palettes.${appearance.palette}`)}
-              </span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-44">
-              <DropdownMenuRadioGroup
-                value={appearance.palette}
-                onValueChange={(palette: Palette) => {
-                  setAppearance({ palette })
-                }}
-              >
-                {PALETTES.map((palette) => (
-                  <DropdownMenuRadioItem key={palette} value={palette}>
-                    {t(`palettes.${palette}`)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : null}
+        {showPalette ? <PaletteItem withProject={showProjectPalette} /> : null}
 
         {showDensity ? (
           <DropdownMenuSub>

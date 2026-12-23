@@ -76,6 +76,8 @@ function DataColorPicker({
             value={color}
             aria-label={t(`dataColors.${color}`)}
             data-color={color}
+            // Base UI ставить зупинку Tab при монтуванні: колір, що прийшов пізніше, лишив би її на невибраному.
+            {...(selected && { tabIndex: color === selected ? 0 : -1 })}
             className={cn(SWATCH, dataColorFill(color))}
           >
             <Radio.Indicator className="flex">

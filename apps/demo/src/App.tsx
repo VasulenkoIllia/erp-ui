@@ -27,6 +27,7 @@ import {
   ListOrdered,
   MessagesSquare,
   MousePointerClick,
+  PaintRoller,
   Palette,
   Printer,
   FileText,
@@ -81,6 +82,7 @@ import { useBreakpoint } from "@/registry/hooks/use-breakpoint"
 import { useCompany } from "@/registry/hooks/use-company"
 import { useCompanyProfile } from "@/registry/hooks/use-company-profile"
 import { useMe } from "@/registry/hooks/use-me"
+import { useProjectPalette } from "@/registry/hooks/use-project-palette"
 import { useShortcut } from "@/registry/hooks/use-shortcut"
 import {
   DENSITIES,
@@ -150,6 +152,7 @@ const PAGE_ICONS: Record<Route, typeof Palette> = {
   selection: SwatchBook,
   lightAccess: KeyRound,
   lightLists: ListFilter,
+  lightAppearance: PaintRoller,
   icons: Shapes,
   cursors: MousePointerClick,
   shortcuts: Keyboard,
@@ -254,7 +257,10 @@ export function App() {
   const { t } = useTranslation()
   const location = useLocation()
   const { data: me } = useMe()
-  usePreferencesSync(me?.id)
+  // Сторінка палітри проекту — про проект зі своїм сервером: там немає ні вподобань PF11, ні палітри компанії.
+  const ownServerPage = location.route === "lightAppearance"
+  usePreferencesSync(ownServerPage ? undefined : me?.id)
+  useProjectPalette(ownServerPage ? undefined : null)
   // Палітра бренду (white-label) — типова, поки користувач не обрав свою.
   // Палітра компанії (налаштування компанії) — типова, поки користувач не обрав свою.
   const company = useCompanyProfile(Boolean(me))

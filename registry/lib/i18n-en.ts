@@ -22,6 +22,7 @@ import { enBoard } from "@/registry/lib/i18n-en-board"
 import { enCalendar } from "@/registry/lib/i18n-en-calendar"
 import { enDataColors } from "@/registry/lib/i18n-en-data-colors"
 import { enPhotos } from "@/registry/lib/i18n-en-photos"
+import { enProjectPalette } from "@/registry/lib/i18n-en-project-palette"
 import { enRecurrence } from "@/registry/lib/i18n-en-recurrence"
 import { enSetup } from "@/registry/lib/i18n-en-setup"
 import { enWizard } from "@/registry/lib/i18n-en-wizard"
@@ -86,6 +87,7 @@ export const en = {
     density: "Density",
     language: "Language",
     darkSidebar: "Dark sidebar",
+    asProject: "Same as the project",
   },
   palettes: {
     sapphire: "Sapphire",
@@ -1482,5 +1484,6 @@ export const en = {
   ...enPhotos,
   ...enRecurrence,
   ...enDataColors,
+  ...enProjectPalette,
   ...enCalendar,
 } satisfies ErpUiTranslation
