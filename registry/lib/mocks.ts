@@ -112,6 +112,9 @@ export type {
 
 /* ---------------------------------- Ресурси ---------------------------------- */
 
+/** Їх веде сам мок: копія запису з ними в тілі — не помилка, значення однаково ставить сервер. */
+const SERVER_MARKS = ["id", "version", "companyId", "pinned"] as const
+
 export interface MockResourceOptions<T extends MockRecord> {
   /** Сегмент шляху й назва для сценаріїв і прав: "invoices". */
   resource: string
@@ -124,7 +127,8 @@ export interface MockResourceOptions<T extends MockRecord> {
   /**
    * Поля, за якими список фільтрує, сортує й рахує суми: `mockListFields(схема шапки)`, коли `schema` —
    * перетворення й сама їх не називає (документ, організація). Без них така помилка в назві поля пройшла б
-   * мовчки (ADR-0111, ADR-0126).
+   * мовчки (ADR-0111, ADR-0126). Разом із `detailFields` і `serverFields` це й поля, які може мати тіло
+   * `POST` і `PATCH`.
    */
   listFields?: ReadonlySet<string> | null
   baseUrl?: string
@@ -204,6 +208,8 @@ export interface MockResourceOptions<T extends MockRecord> {
    * їх не беруть, а дії сервера (`db.insert`, `db.patch`) — беруть.
    */
   serverFields?: readonly (keyof T & string)[]
+  /** Записи не видаляють (довідники, ADR-0047): обробника `DELETE` немає, `db.remove` лишається для сервера. */
+  permanent?: boolean
 }
 
 /** `db.insert` мок-ресурсу: `asServer` — запис створює сервер, а не людина з запиту. */
@@ -306,6 +312,7 @@ export function createResourceHandlers<T extends MockRecord>({
   validateWrite,
   afterWrite,
   serverFields = [],
+  permanent = false,
 }: MockResourceOptions<T>) {
   // Особистий запис без відповідального не бачив би ніхто: це помилка опису ресурсу, а не запис.
   if (personal && !responsibleField)
@@ -555,9 +562,37 @@ export function createResourceHandlers<T extends MockRecord>({
       },
     })
 
+  /** Поля, які може мати тіло запису: решту сервер мовчки відкинув би (`lib/mock-endpoint`). */
+  const bodyFields =
+    listFields &&
+    new Set([...listFields, ...detailFields, ...serverOnly, ...SERVER_MARKS])
   /** Обробник загальної адреси цього ресурсу. */
   const on = (endpoint: Endpoint, resolver: HttpResponseResolver) =>
-    mockEndpoint(baseUrl, endpoint, resolver, { resource })
+    mockEndpoint(baseUrl, endpoint, resolver, { resource }, bodyFields)
+
+  /** Записи не видаляють: відмова, а не запит повз мок на справжній сервер. */
+  const refuseRemove = on(RESOURCE_ENDPOINTS.remove, async ({ request }) => {
+    const access = await guard(request, "delete")
+    return access instanceof Response ? access : notFound()
+  })
+  const removeHandler = on(
+    RESOURCE_ENDPOINTS.remove,
+    async ({ params, request }) => {
+      const access = await guard(request, "delete")
+      if (access instanceof Response) return access
+      const removed = findIn(access.companyId, access.rules, params.id)
+      if (!removed) return notFound()
+      const denied = deniedBy(access.rules, removed, "delete")
+      if (denied) return denied
+      remove(removed)
+      afterWrite?.(undefined, {
+        user: access.user,
+        companyId: access.companyId,
+        previous: removed,
+      })
+      return noContent()
+    },
+  )
 
   const handlers: HttpHandler[] = [
     on(RESOURCE_ENDPOINTS.list, async ({ request }) => {
@@ -664,21 +699,7 @@ export function createResourceHandlers<T extends MockRecord>({
       )
     }),
 
-    on(RESOURCE_ENDPOINTS.remove, async ({ params, request }) => {
-      const access = await guard(request, "delete")
-      if (access instanceof Response) return access
-      const removed = findIn(access.companyId, access.rules, params.id)
-      if (!removed) return notFound()
-      const denied = deniedBy(access.rules, removed, "delete")
-      if (denied) return denied
-      remove(removed)
-      afterWrite?.(undefined, {
-        user: access.user,
-        companyId: access.companyId,
-        previous: removed,
-      })
-      return noContent()
-    }),
+    permanent ? refuseRemove : removeHandler,
     ...(pinStore
       ? createPinHandlers({
           baseUrl,

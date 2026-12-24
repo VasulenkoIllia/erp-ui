@@ -81,7 +81,7 @@ async function signedInCookies(
     body: loginBody(session),
   })
   const profile = await byHand(session, AUTH_ENDPOINTS.me, { cookies })
-  if (status !== 200 || !cookies.length || profile.status !== 200)
+  if (status >= 300 || !cookies.length || profile.status !== 200)
     throw new ConformanceFailure(
       `POST /auth/login: очікували cookie, з якою GET /me відповідає 200; вхід — ${String(status)}, cookie — ${String(cookies.length)}, GET /me — ${String(profile.status)}. Сесія не в cookie — назвіть сценарій у \`skip\``,
     )

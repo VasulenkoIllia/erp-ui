@@ -1,12 +1,13 @@
 /**
  * Ресурси модуля B1 для перевірки бекенду (`tools/conformance`, ADR-0126): схема відповіді й тіло нового
- * запису. Проект із розширенням бере опис і доповнює: своя схема, обов'язкові поля — у `create`.
+ * запису. Значення не порожні: порожнє сервер повернув би й тоді, коли поле мовчки відкинув. Проект із розширенням бере опис і доповнює: своя схема, обов'язкові поля — у `create`.
  */
 import {
   CONTACTS,
   contactSchemaFor,
   ORGANIZATIONS,
   organizationSchemaFor,
+  RESPONSIBLE_ID,
   SEGMENTS,
   segmentSchema,
 } from "./contract"
@@ -15,12 +16,13 @@ export const contactProbe = {
   resource: CONTACTS,
   schema: contactSchemaFor(),
   textField: "name",
+  responsibleField: RESPONSIBLE_ID,
   create: (name: string) => ({
     name,
     position: "Менеджер",
     organizationId: null,
-    phone: "",
-    email: "",
+    phone: "+380441234567",
+    email: "conformance@erp-ui.example",
   }),
 }
 
@@ -28,12 +30,13 @@ export const organizationProbe = {
   resource: ORGANIZATIONS,
   schema: organizationSchemaFor(),
   textField: "name",
+  responsibleField: RESPONSIBLE_ID,
   create: (name: string) => ({
     name,
     type: "legal",
     code: "",
-    phone: "",
-    email: "",
+    phone: "+380441234567",
+    email: "conformance@erp-ui.example",
     city: "Київ",
   }),
 }

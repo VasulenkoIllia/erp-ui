@@ -16,7 +16,12 @@ import {
   isReauthRequired,
 } from "@/registry/lib/auth"
 import { getCompanyId, setCompanyId } from "@/registry/lib/company-scope"
-import { mockUsersList } from "@/registry/lib/mock-server"
+import { setMockBlocked } from "@/registry/lib/mock-account"
+import {
+  currentMockUser,
+  endMockSessions,
+  mockUsersList,
+} from "@/registry/lib/mock-server"
 import { applyMockRoles } from "@/registry/lib/mock-team"
 import {
   createPlatformHandlers,
@@ -31,6 +36,7 @@ import {
  */
 const BASE = "http://erp.test/api/v1"
 const USER_ROLES_KEY = "erp-ui:mock-user-roles"
+const SESSION_KEY = "erp-ui:mock-session"
 
 const COMPANIES = [
   { id: "c1", name: "ТОВ «Тест»" },
@@ -183,6 +189,73 @@ describe("«стеля» доступу (ADR-0034)", () => {
     await auth.admin.signOutUser("u2")
     await auth.admin.blockUser("a6", "Перевірка")
     expect((await auth.admin.getUserAccess("a6")).status).toBe("blocked")
+  })
+
+  it("завершені сесії (ADR-0013): чужий браузер гасне, свій поточний лишається", async () => {
+    signInMock("u2")
+    const other = localStorage.getItem(SESSION_KEY) ?? ""
+    signInMock("a1")
+    const mine = localStorage.getItem(SESSION_KEY) ?? ""
+    signInMock("a1")
+    await auth.admin.signOutUser("a1")
+    expect(currentMockUser()?.id).toBe("a1")
+    const current = localStorage.getItem(SESSION_KEY) ?? ""
+    localStorage.setItem(SESSION_KEY, mine)
+    expect(currentMockUser()).toBeNull()
+    localStorage.setItem(SESSION_KEY, current)
+    await auth.admin.signOutUser("u2")
+    localStorage.setItem(SESSION_KEY, other)
+    expect(currentMockUser()).toBeNull()
+    signInMock("u2")
+    expect(currentMockUser()?.id).toBe("u2")
+    // Сесія, засіяна в сховище без часу (`openAs` з `tools/e2e`), — новий вхід, а не давно завершений.
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ userId: "u2", stage: "authenticated" }),
+    )
+    expect(currentMockUser()?.id).toBe("u2")
+  })
+
+  it("«Вийти на інших пристроях» гасить і другий браузер, поточна сесія лишається", async () => {
+    signInMock("u2")
+    const other = localStorage.getItem(SESSION_KEY) ?? ""
+    signInMock("u2")
+    await auth.account.endOtherSessions()
+    expect(currentMockUser()?.id).toBe("u2")
+    localStorage.setItem(SESSION_KEY, other)
+    expect(currentMockUser()).toBeNull()
+  })
+
+  it("заблокована між кроками входу людина повної сесії не отримує", async () => {
+    setMockBlocked(users[1], { by: "a1", reason: "Перевірка" })
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ userId: "u2", stage: "password_change" }),
+    )
+    expect(
+      await errorOf(auth.setNewPassword("another-long-password")),
+    ).toMatchObject({ status: 403, code: "account_blocked" })
+    expect(currentMockUser()).toBeNull()
+  })
+
+  it("«Увійти як…» — сесія адміністратора: з нею й закінчується", () => {
+    signInMock("a1")
+    const session = JSON.parse(
+      localStorage.getItem(SESSION_KEY) ?? "{}",
+    ) as Record<string, unknown>
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        ...session,
+        userId: "u2",
+        impersonatorId: "a1",
+        impersonationCompanyId: "c1",
+      }),
+    )
+    endMockSessions("u2")
+    expect(currentMockUser()?.id).toBe("u2")
+    endMockSessions("a1")
+    expect(currentMockUser()).toBeNull()
   })
 
   it("людина іншої компанії — 404 до повторного підтвердження", async () => {

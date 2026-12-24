@@ -98,6 +98,7 @@ export function createDictionariesMocks({
     },
     auditValue: { externalCodes: keyValueAudit },
     unique: ["name"],
+    permanent: true,
   })
 
   const units = createResourceHandlers<Unit>({
@@ -115,6 +116,7 @@ export function createDictionariesMocks({
     },
     auditValue: { externalCodes: keyValueAudit },
     unique: ["name", "shortName"],
+    permanent: true,
   })
 
   const paymentTerms = createResourceHandlers<PaymentTerm>({
@@ -138,6 +140,7 @@ export function createDictionariesMocks({
           .join(", "),
     },
     unique: ["name"],
+    permanent: true,
   })
 
   const tags = createResourceHandlers<Tag>({
@@ -149,6 +152,7 @@ export function createDictionariesMocks({
     label: labelOf(TAGS),
     fieldLabels: { ...NAME_LABELS, tone: { uk: "Колір", en: "Colour" } },
     unique: ["name"],
+    permanent: true,
   })
 
   const reasons = createResourceHandlers<Reason>({
@@ -164,6 +168,7 @@ export function createDictionariesMocks({
       commentRequired: { uk: "Потрібен коментар", en: "Comment required" },
     },
     unique: [["kind", "name"]],
+    permanent: true,
   })
 
   const defaults = createResourceHandlers<DictionaryDefaults>({
@@ -172,6 +177,7 @@ export function createDictionariesMocks({
     schema: dictionaryDefaultsSchema,
     data: () => fixtures().defaults,
     label: labelOf(DICTIONARY_DEFAULTS),
+    permanent: true,
     fieldLabels: {
       taxId: { uk: "Типовий податок", en: "Default tax" },
       unitId: { uk: "Типова одиниця", en: "Default unit" },

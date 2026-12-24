@@ -1,0 +1,117 @@
+import { COMPANY_HEADER } from "@/registry/lib/api"
+import { CONFORMANCE_PEOPLE } from "@/registry/tools/conformance/conformance-seed"
+
+import {
+  instead,
+  json,
+  refusal,
+  withBody,
+  withCompany,
+  type Breakage,
+  type Sent,
+} from "./conformance-broken.fixtures"
+
+/** Адреси й підмінені відповіді для вад у ролях, правах, людях і запрошеннях. */
+
+/** `PATCH /roles/r1` чи `GET /me`: `*` — будь-який один сегмент. */
+export const at = (address: string) => {
+  const [method, path = ""] = address.split(" ")
+  const pattern = new RegExp(`^${path.replaceAll("*", "[^/]+")}$`)
+  return (sent: Sent) => sent.method === method && pattern.test(sent.path)
+}
+
+/** Відмову з цим статусом на адресі сервер замінив іншою відповіддю. */
+export const swap = (
+  address: string,
+  status: number,
+  reply: () => Response,
+  when: (sent: Sent) => boolean = () => true,
+): Breakage => {
+  const isHere = at(address)
+  return instead(
+    (sent, response) =>
+      response.status === status && isHere(sent) && when(sent),
+    reply,
+  )
+}
+
+export const edit = (
+  address: string,
+  change: (body: Record<string, unknown>) => Record<string, unknown>,
+  when: (sent: Sent) => boolean = () => true,
+): Breakage => {
+  const isHere = at(address)
+  return withBody(
+    (sent, response) => response.ok && isHere(sent) && when(sent),
+    change,
+  )
+}
+
+/** Запит до адреси йде від імені іншої компанії. */
+export const inCompany = (
+  address: string,
+  from: string,
+  to: string,
+): Breakage => {
+  const isHere = at(address)
+  const change = withCompany(from, to)
+  return (sent, next) => (isHere(sent) ? change(sent, next) : next())
+}
+
+export type Row = Record<string, unknown>
+export const rows = (value: unknown) => value as Row[]
+export const texts = (value: unknown) => value as string[]
+
+export const done = () => new Response(null, { status: 204 })
+export const role = (status: number) => () =>
+  json(
+    { id: "r1", name: "Роль", system: false, permissions: [], usersCount: 0 },
+    status,
+  )
+export const invitation = (status: number) => () =>
+  json(
+    {
+      id: "i1",
+      email: "new@erp-ui.example",
+      roles: [],
+      invitedBy: "Перевірка",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      lastSentAt: "2026-12-24T10:00:00.000Z",
+      expiresAt: "2026-12-31T10:00:00.000Z",
+      status: "pending",
+    },
+    status,
+  )
+export const profile = () =>
+  json({
+    id: "colleague",
+    name: "Перевірка Колега",
+    email: CONFORMANCE_PEOPLE.colleague.email,
+    roles: [],
+    permissions: [],
+    companies: [],
+    companyId: null,
+    factors: [],
+  })
+export const forbidden = () => refusal(403, "forbidden")
+export const reauth = () => refusal(403, "reauth_required")
+export const signedIn = () => json({ status: "authenticated" })
+export const person = () =>
+  json({
+    id: "stranger",
+    version: 1,
+    name: "Перевірка Сторонній",
+    email: CONFORMANCE_PEOPLE.stranger.email,
+    position: "",
+    status: "active",
+    roles: [],
+    twoFactor: false,
+    lastSignInAt: null,
+  })
+export const note = () =>
+  json({ id: "n1", version: 2, title: "Запис", amount: 0, comment: null })
+
+export const noNotes = () => json({ data: [], total: 0 })
+
+export const north = ({ headers }: Sent) =>
+  headers.get(COMPANY_HEADER) === "north"

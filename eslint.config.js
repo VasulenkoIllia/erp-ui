@@ -87,6 +87,8 @@ export default defineConfig(
     "**/test-results/",
     "docs/",
     "tests/consumer/template/",
+    // Файли тестового проекту: типи й шляхи — його, а не цього репозиторію.
+    "tests/consumer/conformance/*.ts",
     "tests/consumer/upgrade/",
     "tests/light/template/",
     // Згенерований файл MSW (npx msw init), оновлюється разом із пакетом.

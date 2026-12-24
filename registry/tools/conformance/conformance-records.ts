@@ -1,14 +1,16 @@
 /**
  * Запис ресурсу (ADR-0002, ADR-0014, ADR-0111): створення, зміна з версією, конфлікт, видалення й права
- * ролі. Правила на самому записі («свої», заборони, стеля ролей) — у наступних групах набору.
+ * ролі. Правила на самому записі («свої», заборони, передача) — у `conformance-rights`.
  */
 import { FIELD_ERROR_CODES } from "@/lib/api-errors"
+import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 
 import {
   expectError,
   expectFieldError,
   expectRule,
   expectStatus,
+  isKept,
   listOf,
   recordOf,
   type AnyRecord,
@@ -28,25 +30,18 @@ const NUMBER_VALUE = 20
 const textOf = (bench: ResourceBench, reply: Reply) =>
   recordOf(reply)[bench.probe.textField]
 
-/** `id` запису, якого вже немає: вигляд `id` на цьому сервері справжній. */
-async function deletedId(bench: ResourceBench): Promise<string> {
-  const { id } = await bench.created(bench.mark())
-  expectStatus(await bench.remove(id), 204)
-  return id
-}
-
-/** Поля, яких не міняли, — ті самі, що були. */
-function expectUntouched(
+/** Кожне передане поле збережено: поле, яке сервер мовчки відкинув, людина побачить порожнім. */
+function expectKept(
   reply: Reply,
-  before: AnyRecord,
-  fields: readonly string[],
+  sent: Readonly<Record<string, unknown>>,
+  rule: string,
 ): void {
-  const after = recordOf(reply)
-  for (const field of fields)
+  const saved: AnyRecord = recordOf(reply)
+  for (const [field, value] of Object.entries(sent))
     expectRule(
       reply,
-      JSON.stringify(after[field]) === JSON.stringify(before[field]),
-      `поле ${field} без змін: ${JSON.stringify(before[field])}`,
+      isKept(value, saved[field]),
+      `поле ${field} ${rule}: ${JSON.stringify(value)}`,
     )
 }
 
@@ -56,18 +51,15 @@ export const RECORD_SCENARIOS = [
     title: "створення — 201 і запис із `id` та `version: 1`, який потім видно",
     norm: "ADR-0002",
     async run(bench) {
-      const text = bench.mark()
-      const reply = await bench.create(bench.probe.create(text))
+      const body = bench.probe.create(bench.mark())
+      const reply = await bench.create(body)
       expectStatus(reply, 201)
       const { id, version } = recordOf(reply)
       expectRule(reply, version === 1, "`version: 1`")
       const saved = await bench.one(id)
       expectStatus(saved, 200)
-      expectRule(
-        saved,
-        textOf(bench, saved) === text,
-        `${bench.probe.textField}: «${text}»`,
-      )
+      for (const answer of [reply, saved])
+        expectKept(answer, body, "із тіла запиту")
     },
   },
   {
@@ -115,14 +107,16 @@ export const RECORD_SCENARIOS = [
       )
       const saved = await bench.one(before.id)
       expectStatus(saved, 200)
-      const others = Object.keys(body).filter((field) => field !== textField)
+      const others = Object.fromEntries(
+        Object.entries(body).filter(([field]) => field !== textField),
+      )
       for (const answer of [reply, saved]) {
         expectRule(
           answer,
           textOf(bench, answer) === text,
           `${textField}: «${text}»`,
         )
-        expectUntouched(answer, before, others)
+        expectKept(answer, others, "без змін")
       }
     },
   },
@@ -191,6 +185,8 @@ export const RECORD_SCENARIOS = [
     title:
       "видалення — 204; далі запису немає ні в списку, ні за адресою, зміна — 404",
     norm: "ADR-0002",
+    missing: ({ permanent }) =>
+      permanent ? "записи не видаляють (`permanent`)" : undefined,
     async run(bench) {
       const text = bench.mark()
       const { id, version } = await bench.created(text)
@@ -201,6 +197,28 @@ export const RECORD_SCENARIOS = [
       const list = await bench.list(query({ q: text }))
       expectStatus(list, 200)
       expectRule(list, listOf(list).total === 0, "порожній список")
+    },
+  },
+  {
+    id: "records.permanent",
+    title: "значення довідника не видаляють: `DELETE` не проходить, запис є",
+    norm: "ADR-0047",
+    missing: ({ permanent }) =>
+      permanent ? undefined : "записи цього ресурсу видаляють",
+    async run(bench) {
+      const { id } = await bench.created(bench.mark())
+      const { client, companyId } = await bench.session.as("owner")
+      // Маршруту може не бути зовсім: тоді й формату помилки кіта у відповіді немає.
+      const reply = await client.raw(RESOURCE_ENDPOINTS.remove, {
+        companyId: companyId("north"),
+        params: { resource: bench.probe.resource, id },
+      })
+      expectRule(
+        reply,
+        reply.status >= 400 && reply.status < 500,
+        "відмову: на значення посилаються старі документи",
+      )
+      expectStatus(await bench.one(id), 200)
     },
   },
   {
@@ -216,14 +234,20 @@ export const RECORD_SCENARIOS = [
       await bench.created(bench.mark(), {}, { ...viewer, company: "south" })
       // Хибне тіло, невідомий запис і стара версія: людина без права не має про це дізнатись.
       expectError(await bench.create({}, viewer), "forbidden")
-      const missing = await deletedId(bench)
-      expectError(
-        await bench.update(missing, { version: 1 }, viewer),
-        "forbidden",
+      // Запис «Південь»: для «Північ» його немає, а вигляд `id` на цьому сервері справжній.
+      const { id: unknown } = await bench.created(
+        bench.mark(),
+        {},
+        { company: "south" },
       )
-      expectError(await bench.remove(missing, viewer), "forbidden")
-      expectError(await bench.update(id, { version: -1 }, viewer), "forbidden")
-      expectError(await bench.remove(id, viewer), "forbidden")
+      for (const target of [unknown, id]) {
+        expectError(
+          await bench.update(target, { version: -1 }, viewer),
+          "forbidden",
+        )
+        if (!bench.probe.permanent)
+          expectError(await bench.remove(target, viewer), "forbidden")
+      }
       expectError(await bench.list("", { person: "nobody" }), "forbidden")
       expectError(await bench.one(id, { person: "nobody" }), "forbidden")
     },

@@ -87,7 +87,8 @@ export const COMPANY_RESOURCE_SCENARIOS = [
         await bench.update(id, { version: version + 1 }, south),
         "not_found",
       )
-      expectError(await bench.remove(id, south), "not_found")
+      if (!bench.probe.permanent)
+        expectError(await bench.remove(id, south), "not_found")
       expectStatus(await bench.one(id), 200)
     },
   },
@@ -110,7 +111,8 @@ export const COMPANY_RESOURCE_SCENARIOS = [
       )
       expectError(await bench.one(id, foreign), "forbidden")
       expectError(await bench.update(id, { version }, foreign), "forbidden")
-      expectError(await bench.remove(id, foreign), "forbidden")
+      if (!bench.probe.permanent)
+        expectError(await bench.remove(id, foreign), "forbidden")
       expectStatus(await bench.one(id), 200)
     },
   },
@@ -157,19 +159,23 @@ export const COMPANY_RESOURCE_SCENARIOS = [
         expectRule(created, id !== CHOSEN_ID, "`id` від сервера")
         expectRule(created, version === 1, "`version: 1`")
       }
-      const { id, version } = isBodyRefused(created)
+      const record = isBodyRefused(created)
         ? await bench.created(text)
         : recordOf(created)
-      const moved = await bench.update(id, { ...foreign, version })
-      if (!isBodyRefused(moved)) expectStatus(moved, 200)
-      const south = await bench.list(query({ q: text }), { company: "south" })
-      expectStatus(south, 200)
-      expectRule(
-        south,
-        listOf(south).total === 0,
-        "запису в іншій компанії немає",
-      )
-      expectStatus(await bench.one(id), 200)
+      const inSouth = async (title: string) => {
+        const south = await bench.list(query({ q: title }), {
+          company: "south",
+        })
+        expectStatus(south, 200)
+        expectRule(
+          south,
+          listOf(south).total === 0,
+          "запису в іншій компанії немає",
+        )
+      }
+      await inSouth(text)
+      await inSouth(await bench.changedDespite(record, foreign))
+      expectStatus(await bench.one(record.id), 200)
     },
   },
 ] as const satisfies readonly ResourceScenario[]

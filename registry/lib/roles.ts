@@ -86,6 +86,7 @@ export const ROLE_ENDPOINTS = {
     path: "/roles",
     response: rolesSchema,
     norm: ROLES_NORM,
+    errors: ["forbidden"],
   },
   create: {
     method: "POST",
@@ -93,6 +94,7 @@ export const ROLE_ENDPOINTS = {
     request: roleInputSchema,
     response: roleSchema,
     norm: ROLES_NORM,
+    errors: ["forbidden", "validation", "impersonation_forbidden"],
   },
   update: {
     method: "PATCH",
@@ -100,13 +102,33 @@ export const ROLE_ENDPOINTS = {
     request: roleInputSchema.partial(),
     response: roleSchema,
     norm: ROLES_NORM,
+    errors: [
+      "forbidden",
+      "not_found",
+      "validation",
+      "conflict",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
-  remove: { method: "DELETE", path: "/roles/:id", norm: ROLES_NORM },
+  remove: {
+    method: "DELETE",
+    path: "/roles/:id",
+    norm: ROLES_NORM,
+    errors: ["forbidden", "not_found", "conflict", "impersonation_forbidden"],
+  },
   setUserRoles: {
     method: "PUT",
     path: "/users/:id/roles",
     request: z.object({ roles: z.array(z.string()) }),
     norm: ROLES_NORM,
+    errors: [
+      "forbidden",
+      "not_found",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
 } as const satisfies EndpointMap
 

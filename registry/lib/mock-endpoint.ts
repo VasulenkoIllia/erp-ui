@@ -7,7 +7,8 @@
  * мовчки відкидає, і довідник про таке поле не знав би). Власні перевірки мока й його коди помилок
  * лишаються як є. Розбіжність у тестах дає 500 з назвою адреси й полів, і тест, що пройшов цей шлях,
  * падає; у розробці це помилка в консолі, а відповідь мока не міняється. Перевірка йде після обробника:
- * стан мока на той час уже змінено.
+ * стан мока на той час уже змінено. Тіло запису ресурсу (`"record"`, `"changes"`) схеми в переліку не має:
+ * його поля дає сам ресурс (`bodyFields`), а значення перевіряє `createResourceHandlers`.
  */
 import { http, type HttpHandler, type HttpResponseResolver } from "msw/http"
 import { z } from "zod"
@@ -52,38 +53,60 @@ async function sentBody(request: Request): Promise<unknown> {
   }
 }
 
-/** Що не так із прийнятим тілом, або `null`: воно за схемою й без полів, яких схема не називає. */
-function bodyMismatch(schema: z.ZodType, body: unknown): string | null {
-  if (body === NOT_JSON) return "accepted a body that is not JSON"
-  const parsed = schema.safeParse(body)
-  if (!parsed.success)
-    return `accepted a body outside the endpoint schema (${parsed.error.issues
-      .map((issue) => issue.path.join(".") || "body")
-      .join(", ")})`
-  // Відкрита схема (`looseObject`: поля розширення) і об'єднання полів не перелічують.
-  if (!(schema instanceof z.ZodObject) || schema.def.catchall) return null
+/** Поля верхнього рівня, яких `isListed` не називає: сервер їх мовчки відкинув би. */
+function unlistedFields(
+  body: unknown,
+  isListed: (field: string) => boolean,
+): string | null {
   if (typeof body !== "object" || body === null) return null
-  const unlisted = Object.keys(body).filter(
-    (key) => !Object.hasOwn(schema.shape, key),
-  )
+  const unlisted = Object.keys(body).filter((field) => !isListed(field))
   return unlisted.length
     ? `accepted body fields the endpoint schema does not list (${unlisted.join(", ")})`
     : null
 }
 
-/** Прийняте тіло звіряється зі схемою запису; відмови мока й адреси без схеми проходять як є. */
+type BodyCheck = (body: unknown) => string | null
+
+/** Тіло за схемою й без полів, яких схема не називає. */
+const bySchema =
+  (schema: z.ZodType): BodyCheck =>
+  (body) => {
+    const parsed = schema.safeParse(body)
+    if (!parsed.success)
+      return `accepted a body outside the endpoint schema (${parsed.error.issues
+        .map((issue) => issue.path.join(".") || "body")
+        .join(", ")})`
+    // Відкрита схема (`looseObject`: поля розширення) і об'єднання полів не перелічують.
+    if (!(schema instanceof z.ZodObject) || schema.def.catchall) return null
+    return unlistedFields(body, (field) => Object.hasOwn(schema.shape, field))
+  }
+
+const checkOf = (
+  { request }: Endpoint,
+  bodyFields: ReadonlySet<string> | null | undefined,
+): BodyCheck | null => {
+  if (typeof request === "object") return bySchema(request)
+  return request && bodyFields
+    ? (body) => unlistedFields(body, (field) => bodyFields.has(field))
+    : null
+}
+
+/** Прийняте тіло звіряється з переліком; відмови мока й адреси без схеми проходять як є. */
 function withRequestCheck(
   endpoint: Endpoint,
   resolver: HttpResponseResolver,
+  bodyFields: ReadonlySet<string> | null | undefined,
 ): HttpResponseResolver {
-  const { request: schema } = endpoint
-  if (typeof schema !== "object" || !(isTestRun || isDevBuild)) return resolver
+  const check = checkOf(endpoint, bodyFields)
+  if (!check || !(isTestRun || isDevBuild)) return resolver
   return async (info) => {
     const sent = info.request.clone()
     const response = await resolver(info)
     if (!(response instanceof Response) || !response.ok) return response
     if (unchecked.has(response)) return response
-    const mismatch = bodyMismatch(schema, await sentBody(sent))
+    const body = await sentBody(sent)
+    const mismatch =
+      body === NOT_JSON ? "accepted a body that is not JSON" : check(body)
     if (!mismatch) return response
     const message = `Mock: ${endpoint.method} ${endpoint.path} ${mismatch}`
     if (isTestRun) return errorResponse(500, { code: "server", message })
@@ -94,16 +117,18 @@ function withRequestCheck(
 
 /**
  * `fixed` — параметри шляху, відомі наперед: `mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.pin, resolver,
- * { resource: "invoices" })` → `PUT <baseUrl>/invoices/:id/pin`.
+ * { resource: "invoices" })` → `PUT <baseUrl>/invoices/:id/pin`. `bodyFields` — поля, які ресурс приймає в
+ * тілі запису; `null` — ресурс їх не називає, тіло не звіряється.
  */
 export function mockEndpoint(
   baseUrl: string,
   endpoint: Endpoint,
   resolver: HttpResponseResolver,
   fixed?: Readonly<Record<string, string>>,
+  bodyFields?: ReadonlySet<string> | null,
 ): HttpHandler {
   return HANDLERS[endpoint.method](
     `${baseUrl}${endpointRoute(endpoint, fixed)}`,
-    withRequestCheck(endpoint, resolver),
+    withRequestCheck(endpoint, resolver, bodyFields),
   )
 }

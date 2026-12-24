@@ -14,6 +14,9 @@
  * зупиняється на запобіжнику vite.config.ts шаблону; з бекендом (`api`) у dist немає ні MSW, ні моків
  * кіта й проекту; з `mocks` вони є, але MSW і моки проекту — не в першому екрані.
  *
+ * Перевірка бекенду (ADR-0126, лише --local): набір із проекту йде окремою командою Vitest проти моків кіта за
+ * справжнім HTTP — `consumer-smoke-conformance.mjs`.
+ *
  * --local (CI): повний набір — з реєстру, зібраного з робочої копії (`shadcn build` + локальний
  *   сервер); з GitHub на --ref — лише GITHUB_ITEMS в окремий проект, щоб перевірити саму доставку
  *   (повний набір з GitHub — ~1400 запитів до API, ліміт ~1000 на годину). Ще кілька
@@ -42,6 +45,10 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { readRegistry } from "../registry/tools/erp-ui-kit-lib.mjs"
+import {
+  checkConformance,
+  CONFORMANCE_MOCK_ITEMS,
+} from "./consumer-smoke-conformance.mjs"
 import { auditProject } from "./deps-watch.mjs"
 import {
   repinShadcnAfterInit,
@@ -249,9 +256,12 @@ async function fullInstall(source) {
   const addAll = (atRef) =>
     shadcn(
       "add",
-      ...[...BUNDLES, ...uiItems, ...modules.map((it) => it.name)].map(
-        (name) => (source ? source.url(name) : `${repo}/${name}#${atRef}`),
-      ),
+      ...[
+        ...BUNDLES,
+        ...uiItems,
+        ...modules.map((it) => it.name),
+        ...(source ? CONFORMANCE_MOCK_ITEMS : []),
+      ].map((name) => (source ? source.url(name) : `${repo}/${name}#${atRef}`)),
       "-y",
       "--overwrite",
     )
@@ -300,6 +310,8 @@ async function fullInstall(source) {
   await exec("pnpm", ["typecheck"])
   await checkTokensInProject(dir)
   await checkMocksOutOfProduction(dir)
+  // Набір знає модулі й моки лише цього коміту, тож попередній тег ним не перевіряємо.
+  if (source) await checkConformance({ root, dir, run })
   return dir
 }
 

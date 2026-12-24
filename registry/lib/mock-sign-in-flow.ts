@@ -282,6 +282,7 @@ export function createSignInFlow({
     startChallenge,
     signedIn,
     reauthRequired,
+    accountBlocked,
     afterFirstFactor,
     weakPassword,
     reused,

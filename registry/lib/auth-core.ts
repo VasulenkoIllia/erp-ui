@@ -317,6 +317,12 @@ export const AUTH_ENDPOINTS = {
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
     access: "guest",
+    errors: [
+      "token_expired",
+      "conflict",
+      "validation",
+      "impersonation_forbidden",
+    ],
   },
   signUp: {
     method: "POST",
@@ -340,6 +346,7 @@ export const AUTH_ENDPOINTS = {
     request: reauthRequestSchema,
     response: reauthSchema,
     norm: SIGN_IN_NORM,
+    errors: ["validation", "impersonation_forbidden"],
   },
   sessionExtend: {
     method: "POST",

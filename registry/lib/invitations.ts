@@ -63,6 +63,7 @@ export const INVITATION_ENDPOINTS = {
     path: "/invitations",
     response: z.array(invitationSchema),
     norm: INVITATIONS_NORM,
+    errors: ["forbidden"],
   },
   create: {
     method: "POST",
@@ -70,17 +71,32 @@ export const INVITATION_ENDPOINTS = {
     request: invitationInputSchema,
     response: invitationSchema,
     norm: INVITATIONS_NORM,
+    errors: [
+      "forbidden",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   resend: {
     method: "POST",
     path: "/invitations/:id/resend",
     response: invitationSchema,
     norm: INVITATIONS_NORM,
+    errors: [
+      "forbidden",
+      "not_found",
+      "validation",
+      "conflict",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   revoke: {
     method: "DELETE",
     path: "/invitations/:id",
     norm: INVITATIONS_NORM,
+    errors: ["forbidden", "not_found", "conflict", "impersonation_forbidden"],
   },
 } as const satisfies EndpointMap
 

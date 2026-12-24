@@ -2,12 +2,16 @@ import { HttpResponse, http } from "msw/http"
 import { z } from "zod"
 
 import { recordBaseSchema } from "@/registry/lib/api"
-import { saveMockUserRoles } from "@/registry/lib/mock-company-roles"
+import {
+  applyMockRoles,
+  saveMockUserRoles,
+} from "@/registry/lib/mock-company-roles"
+import type { MockPermissionResource } from "@/registry/lib/mock-team"
 import { createJobHandlers } from "@/registry/lib/mock-jobs"
 import { createListSettingsHandlers } from "@/registry/lib/mock-lists"
 import { createNumberingMocks } from "@/registry/lib/mock-numbering"
 import { createPeriodLockMocks } from "@/registry/lib/mock-period-lock"
-import { applyMockRoles } from "@/registry/lib/mock-team"
+import { subscribeMockMessages } from "@/registry/lib/mock-server"
 import { timelineTargetMock } from "@/registry/lib/mock-timeline-store"
 import { createTrashMocks } from "@/registry/lib/mock-trash"
 import { createSavedViewHandlers } from "@/registry/lib/mock-views"
@@ -16,7 +20,12 @@ import {
   createResourceHandlers,
   type MockUser,
 } from "@/registry/lib/mocks"
+import { usersConformance } from "@/registry/modules/A2-users/conformance"
+import { createUsersMocks } from "@/registry/modules/A2-users/mocks"
+import { dictionariesConformance } from "@/registry/modules/A6-dictionaries/conformance"
+import { createDictionariesMocks } from "@/registry/modules/A6-dictionaries/mocks"
 import { contactsConformance } from "@/registry/modules/B1-contacts/conformance"
+import { RESPONSIBLE_ID } from "@/registry/modules/B1-contacts/contract"
 import { createContactsMocks } from "@/registry/modules/B1-contacts/mocks"
 import { createTimelineMocks } from "@/registry/modules/N1-timeline/mocks"
 import type { ConformanceOptions } from "@/registry/tools/conformance/conformance"
@@ -28,7 +37,7 @@ import { conformanceSeed } from "@/registry/tools/conformance/conformance-seed"
 
 /**
  * Самоперевірка набору (ADR-0126): драйвер до моків кіта. Люди, ролі й компанії — з `conformanceSeed`, як на
- * сервері проекту; ресурс `notes` має все, що вміє опис ресурсу, модуль B1 — справжні ресурси кіта.
+ * сервері проекту; ресурс `notes` має все, що вміє опис ресурсу, модулі A2, A6 і B1 — справжні ресурси кіта.
  */
 export const CONFORMANCE_BASE = "http://erp.test/api/v1"
 /** Сесія моків (lib/mock-server): те саме, що cookie браузера. */
@@ -39,6 +48,7 @@ const noteSchema = recordBaseSchema.extend({
   title: z.string().trim().min(1),
   amount: z.number().int(),
   comment: z.string().nullable(),
+  responsibleId: z.string().nullable().optional(),
 })
 
 const notesProbe: ResourceProbe = {
@@ -47,10 +57,15 @@ const notesProbe: ResourceProbe = {
   textField: "title",
   numberField: "amount",
   nullableField: { name: "comment", value: "є" },
+  responsibleField: RESPONSIBLE_ID,
   create: (title) => ({ title, amount: 0, comment: null }),
 }
 
-const resources: readonly ResourceProbe[] = [notesProbe, ...contactsConformance]
+const resources: readonly ResourceProbe[] = [
+  notesProbe,
+  ...contactsConformance,
+  ...dictionariesConformance,
+]
 const PASSWORD = "mock-password"
 const seed = conformanceSeed(
   resources.map(({ resource }) => resource),
@@ -77,6 +92,51 @@ const users = seed.people.map(
 
 const text = (value: string) => ({ uk: value, en: value })
 
+/** Дії з вибором «Свої / Усі»: лише там, де в запису є відповідальний (ADR-0038). */
+const OWN_ACTIONS = ["read", "update", "delete"]
+const SERVICE_ACTIONS: Readonly<Record<string, string[]>> = {
+  users: ["read", "create", "update", "impersonate"],
+  roles: ["read", "update"],
+  company: ["update"],
+  security: ["read", "update"],
+  audit: ["read"],
+  webhooks: ["read", "create", "update", "delete"],
+}
+/** Каталог прав: ресурси драйвера й службові права кіта. */
+const permissionResources: Record<string, MockPermissionResource> = {
+  ...Object.fromEntries(
+    resources.map(({ resource, permanent, responsibleField }) => [
+      resource,
+      {
+        label: text(resource),
+        ...(permanent ? { actions: ["read", "create", "update"] } : {}),
+        ...(responsibleField ? { own: OWN_ACTIONS } : {}),
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(SERVICE_ACTIONS).map(([resource, actions]) => [
+      resource,
+      { label: text(resource), actions },
+    ]),
+  ),
+}
+
+/** Скринька тестової пошти: токен з останнього запрошення на адресу. */
+const inviteTokens = new Map<string, string>()
+subscribeMockMessages(({ kind, to, link = "" }) => {
+  // Адреса екрана — після `#`, тож `URL.searchParams` токена не бачить.
+  const [, token] = link.split("?token=")
+  if (kind === "invite" && token) inviteTokens.set(to, token)
+})
+
+const OTHER_SESSION = {
+  device: { type: "desktop" as const, browser: "Firefox", os: "Windows" },
+  ip: "198.51.100.5",
+  createdAt: "2026-12-24T09:00:00.000Z",
+  lastActiveAt: "2026-12-24T09:00:00.000Z",
+}
+
 /** Моки однієї перевірки: свіжі ресурси на кожен виклик. */
 export function conformanceHandlers() {
   const baseUrl = CONFORMANCE_BASE
@@ -88,6 +148,7 @@ export function conformanceHandlers() {
     schema: noteSchema,
     data: [],
     searchFields: ["title"],
+    responsibleField: RESPONSIBLE_ID,
   })
   return [
     ...createPlatformHandlers({
@@ -98,12 +159,20 @@ export function conformanceHandlers() {
         name: text(name),
         permissions: [...permissions],
       })),
-      permissionResources: Object.fromEntries(
-        resources.map(({ resource }) => [resource, { label: text(resource) }]),
+      permissionResources,
+      // Сесія в іншому браузері: моки показують адміністраторові лише збережені, а не ті, що відкрив «браузер».
+      accountSeeds: Object.fromEntries(
+        ["owner", "stranger"].map((key) => [
+          key,
+          { sessions: [{ ...OTHER_SESSION, id: `session-${key}` }] },
+        ]),
       ),
     }),
     ...notes.handlers,
     ...contacts.handlers,
+    ...createUsersMocks({ baseUrl }).handlers,
+    ...createDictionariesMocks({ baseUrl, companies: ["north", "south"] })
+      .handlers,
     ...trash.handlers,
     ...createSavedViewHandlers({ baseUrl }),
     ...createListSettingsHandlers({ baseUrl }),
@@ -168,7 +237,14 @@ export const mockConformanceOptions: ConformanceOptions = {
   baseUrl: CONFORMANCE_BASE,
   password: PASSWORD,
   resources,
+  people: usersConformance,
   open: openMockBrowser,
+  inviteToken: (email) => {
+    const token = inviteTokens.get(email)
+    return token
+      ? Promise.resolve(token)
+      : Promise.reject(new Error(`Листа із запрошенням на ${email} не було`))
+  },
   skip: {
     "session.logout-revokes": BROWSER_SESSION,
     "session.cookie": BROWSER_SESSION,

@@ -9,7 +9,6 @@ import {
 import {
   RESOURCE_GROUPS,
   SERVER_GROUPS,
-  type ScenarioId,
 } from "@/registry/tools/conformance/conformance-groups"
 import type {
   ConformanceDriver,
@@ -26,6 +25,21 @@ import {
 } from "@/registry/tools/conformance/conformance-scenario"
 
 import {
+  instead,
+  isList,
+  isRecord,
+  json,
+  refusal,
+  withBody,
+  withCompany,
+  type Breakage,
+  type Flaws,
+  type MockScenarioId,
+  type Sent,
+} from "./conformance-broken.fixtures"
+import { PEOPLE_AND_ACCESS_FLAWS } from "./conformance-broken-people.fixtures"
+import { TEAM_FLAWS } from "./conformance-broken-team.fixtures"
+import {
   CONFORMANCE_BASE,
   conformanceHandlers,
   mockConformanceOptions,
@@ -37,66 +51,6 @@ import {
  * Перевірка самої перевірки (ADR-0126): кожен сценарій має впасти на сервері, що порушує саме його правило, і
  * назвати це правило у відмові. Тип `Record<ScenarioId, …>` не дає додати сценарій без такої вади.
  */
-interface Sent {
-  readonly method: string
-  readonly path: string
-  readonly search: URLSearchParams
-  readonly headers: Headers
-  readonly body: Record<string, unknown>
-}
-type Next = (change?: {
-  search?: URLSearchParams
-  headers?: Headers
-}) => Promise<Response>
-type Breakage = (sent: Sent, next: Next) => Promise<Response>
-
-/** Вада сервера й частина тексту відмови, яка доводить, що сценарій упав саме на ній. */
-type Flaw = readonly [breakage: Breakage, says: string]
-
-const LIST = "/notes"
-const isRecord = ({ path }: Sent) => path.startsWith(`${LIST}/`)
-const isList = ({ method, path }: Sent) => method === "GET" && path === LIST
-
-const json = (body: unknown, status = 200) => Response.json(body, { status })
-const refusal = (status: number, code: string) =>
-  json({ code, message: code }, status)
-
-/** Відповідь з іншим тілом. */
-const withBody =
-  (
-    matches: (sent: Sent, response: Response) => boolean,
-    change: (body: Record<string, unknown>) => Record<string, unknown>,
-  ): Breakage =>
-  async (sent, next) => {
-    const response = await next()
-    if (!matches(sent, response)) return response
-    const body = (await response.json()) as Record<string, unknown>
-    return new Response(JSON.stringify(change(body)), {
-      status: response.status,
-      headers: response.headers,
-    })
-  }
-
-/** Відповідь зовсім інша, коли запит і відповідь підходять. */
-const instead =
-  (
-    matches: (sent: Sent, response: Response) => boolean,
-    reply: () => Response,
-  ): Breakage =>
-  async (sent, next) => {
-    const response = await next()
-    return matches(sent, response) ? reply() : response
-  }
-
-const withCompany =
-  (from: string | null, to: string): Breakage =>
-  ({ headers }, next) => {
-    if (headers.get(COMPANY_HEADER) !== from) return next()
-    const changed = new Headers(headers)
-    changed.set(COMPANY_HEADER, to)
-    return next({ headers: changed })
-  }
-
 const withSearch =
   (change: (search: URLSearchParams) => URLSearchParams): Breakage =>
   (sent, next) =>
@@ -107,12 +61,6 @@ const rowsOf = (body: Record<string, unknown>) =>
 const byCode = (left: unknown, right: unknown) =>
   String(left) < String(right) ? -1 : 1
 
-/** Сценарії про cookie моки не відтворюють: їх перевіряє conformance-cookies.test.ts. */
-type MockScenarioId = Exclude<
-  ScenarioId,
-  "session.logout-revokes" | "session.cookie" | "session.cross-site"
->
-
 /** Запит до одного запису йде від імені «Північ», хто б не питав: членства й компанії не перевірено. */
 const recordsOfNorth =
   (matches: (sent: Sent) => boolean): Breakage =>
@@ -121,7 +69,20 @@ const recordsOfNorth =
       ? withCompany("south", "north")(sent, next)
       : next()
 
-const FLAWS: Record<MockScenarioId, readonly Flaw[]> = {
+/** `companyId` у тілі зміни переносить запис: далі його видно в «Південь». */
+function movedByPatch(): Breakage {
+  let isMoved = false
+  return (sent, next) => {
+    if (sent.method === "PATCH" && "companyId" in sent.body) isMoved = true
+    return isMoved && isList(sent)
+      ? withCompany("south", "north")(sent, next)
+      : next()
+  }
+}
+
+const FLAWS: Record<MockScenarioId, Flaws> = {
+  ...TEAM_FLAWS,
+  ...PEOPLE_AND_ACCESS_FLAWS,
   "session.login": [
     [
       withBody(
@@ -201,6 +162,13 @@ const FLAWS: Record<MockScenarioId, readonly Flaw[]> = {
         return new Response(response.body, { headers: changed })
       },
       "GET /notes: очікували заголовок",
+    ],
+    [
+      ({ path }, next) =>
+        path === "/auth/session/extend"
+          ? Promise.resolve(json({ expiresAt: "2026-12-24T10:00:00.000Z" }))
+          : next(),
+      "після «Продовжити роботу»",
     ],
   ],
   "session.logout": [
@@ -303,6 +271,16 @@ const FLAWS: Record<MockScenarioId, readonly Flaw[]> = {
           changed.set(COMPANY_HEADER, body.companyId)
         return next({ headers: changed })
       },
+      "запису в іншій компанії немає",
+    ],
+    // Те саме в зміні: запис переїхав до другої компанії.
+    [movedByPatch(), "запису в іншій компанії немає"],
+    // Відхиляє кожну зміну, а не лише службові поля.
+    [
+      instead(
+        (sent, { ok }) => sent.method === "PATCH" && isRecord(sent) && ok,
+        () => refusal(422, "validation"),
+      ),
       "очікували 200",
     ],
   ],
@@ -448,7 +426,15 @@ const FLAWS: Record<MockScenarioId, readonly Flaw[]> = {
         (sent, { ok }) => sent.method === "GET" && isRecord(sent) && ok,
         (record) => ({ ...record, title: "інший" }),
       ),
-      "очікували title",
+      "поле title із тіла запиту",
+    ],
+    // Поле сервер прийняв, але не зберіг.
+    [
+      withBody(
+        ({ method }, { status }) => method === "POST" && status === 201,
+        (record) => ({ ...record, amount: 1 }),
+      ),
+      "поле amount із тіла запиту",
     ],
   ],
   "records.required": [
@@ -571,6 +557,20 @@ function openBroken(breakage: Breakage): ConformanceFetch {
   }
 }
 
+/** `session.expiry` чекає кілька секунд: зсув кінця сесії менший за його округлення. */
+const SCENARIO_TIMEOUT_MS = 20_000
+
+const BLOCKED_PROFILE = {
+  id: "colleague",
+  name: "Перевірка Колега",
+  email: "conformance-colleague@erp-ui.example",
+  roles: [],
+  permissions: [],
+  companies: [],
+  companyId: null,
+  factors: [],
+}
+
 const [notes] = mockConformanceOptions.resources
 if (!notes) throw new Error("conformance.fixtures: no resources")
 
@@ -622,15 +622,57 @@ describe("сценарій падає на сервері, що порушує �
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  // Контроль: без вади той самий шлях зелений, тож падіння нижче — від вади, а не від чогось спільного.
+  it.each(
+    scenarios.filter(
+      ({ id }) => Object.hasOwn(FLAWS, id) && id !== "records.permanent",
+    ),
+  )(
+    "$id: без вади не падає",
+    { timeout: SCENARIO_TIMEOUT_MS },
+    async ({ id }) => {
+      expect(await failureOf(id, (_sent, next) => next())).toBeUndefined()
+    },
+  )
+
+  it("свій вхід, що впускає заблоковану людину, — вада", async () => {
+    let isIn = false
+    const letsIn: Breakage = async ({ path }, next) => {
+      const response = await next()
+      if (path === "/auth/login" && response.status === 403) {
+        isIn = true
+        return json({ status: "authenticated" })
+      }
+      return isIn && path === "/me" && response.status === 401
+        ? json(BLOCKED_PROFILE)
+        : response
+    }
+    const failure = await failureOf("access.block", letsIn, {
+      signIn: async (browser, { email, password }) => {
+        const response = await browser(`${CONFORMANCE_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        })
+        if (!response.ok) throw new Error("Sign-in refused")
+      },
+    })
+    expect(String(failure)).toContain("а вона ввійшла")
+  })
+
   it.each(
     Object.entries(FLAWS).flatMap(([id, flaws]) =>
       flaws.map(([breakage, says]) => ({ id, says, breakage })),
     ),
-  )("$id: $says", async ({ id, says, breakage }) => {
-    const failure = await failureOf(id, breakage)
-    expect(failure).toBeInstanceOf(ConformanceFailure)
-    expect(String(failure)).toContain(says)
-  })
+  )(
+    "$id: $says",
+    { timeout: SCENARIO_TIMEOUT_MS },
+    async ({ id, says, breakage }) => {
+      const failure = await failureOf(id, breakage)
+      expect(failure).toBeInstanceOf(ConformanceFailure)
+      expect(String(failure)).toContain(says)
+    },
+  )
 
   it("сервер без сум: сценарій пропущено з причиною, а не зелений", async () => {
     const failure = await failureOf(

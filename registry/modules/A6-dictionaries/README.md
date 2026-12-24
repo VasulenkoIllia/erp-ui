@@ -52,7 +52,7 @@ export const dictionariesModule = createDictionariesModule({ basePath: "/setting
 
 Спільне для `/taxes`, `/units`, `/payment-terms`, `/tags`, `/reasons`:
 
-- `GET` (фільтр `active`, пошук `q`, сортування `name`), `GET /:id`, `POST`, `PATCH /:id` з `version`. Зміна зі старою `version` — 409. `DELETE` немає.
+- `GET` (сторінкам потрібні фільтр `active`, пошук `q` і сортування `name`; фільтр і сортування за рештою полів — як у кожному списку, SPEC §17), `GET /:id`, `POST`, `PATCH /:id` з `version`. Зміна зі старою `version` — 409. `DELETE` немає.
 - `name` до 80 символів, не повторюється в довіднику компанії без урахування регістру: 422 `name: duplicate`. У причин — у межах виду.
 - `active: false` — значення вимкнено. Значення, зміну якого забороняє сервер, — `deniedActions: { update: "<код>" }` (ADR-0037): кнопка неактивна, причину видно.
 
@@ -80,4 +80,6 @@ const dictionaries = createDictionariesMocks({ extension: dictionariesMockExtens
 setupWorker(...createPlatformHandlers({}), ...dictionaries.handlers)
 ```
 
-Сценарії (`success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline`) — для кожного ресурсу окремо, у панелі розробника чи `lib/mock-scenarios`. Сторінка типових значень читає один запис, а `empty` порожнить лише списки: для `dictionary-defaults` цей сценарій нічого не змінює, порожнього стану в сторінки немає. Моки відповідають і на `DELETE` та `POST` типових значень, бо їх дає спільний `createResourceHandlers`; контракт цих адрес не має.
+Сценарії (`success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline`) — для кожного ресурсу окремо, у панелі розробника чи `lib/mock-scenarios`. Сторінка типових значень читає один запис, а `empty` порожнить лише списки: для `dictionary-defaults` цей сценарій нічого не змінює, порожнього стану в сторінки немає. Моки відповідають і на `POST` типових значень, бо його дає спільний `createResourceHandlers`; контракт цієї адреси не має. `DELETE` немає ні в довідників, ні в типових значень.
+
+Перевірка бекенду (`tools/conformance`, ADR-0126): `dictionariesConformance` з `conformance.ts` — п'ять довідників для `resources` драйвера, поодинці — `taxProbe`, `unitProbe`, `paymentTermProbe`, `tagProbe`, `reasonProbe`. Набір перевіряє й те, що значення не видалити. Типових значень (`dictionary-defaults`) він не бачить: це одне налаштування, а не список.

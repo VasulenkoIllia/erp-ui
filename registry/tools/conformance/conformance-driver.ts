@@ -44,10 +44,21 @@ export interface ResourceProbe {
   readonly create: (text: string) => Record<string, unknown>
   /** Обов'язкове текстове поле, за яким ресурс шукає (`q`), фільтрує й сортує. */
   readonly textField: string
-  /** Числове поле: приймає 10, 20 і 30, перевіряє `_gte`, `_lt` і суму. */
+  /** Числове поле: приймає 9, 20 і 100, перевіряє `_gte`, `_lt` і суму. */
   readonly numberField?: string
   /** Поле, що буває порожнім (`null`), і непорожнє значення для нього: порядок порожніх у сортуванні. */
   readonly nullableField?: { readonly name: string; readonly value: unknown }
+  /** Поле з `id` відповідального (ADR-0039): під час створення — автор, далі запис передають колезі. */
+  readonly responsibleField?: string
+  /** Записи не видаляють, `DELETE` немає: значення довідника лише вимикають (ADR-0047). */
+  readonly permanent?: boolean
+}
+
+/** Опис людей компанії (`GET /users`, модуль A2): повний запис і запис довідника. */
+export interface PeopleProbe {
+  readonly schema: z.ZodType
+  /** Те, що бачить кожен у компанії без `users:read` (ADR-0031). */
+  readonly directorySchema: z.ZodObject
 }
 
 export interface ConformanceDriver {
@@ -66,6 +77,18 @@ export interface ConformanceDriver {
     browser: ConformanceFetch,
     login: ConformanceLogin,
   ) => Promise<void>
+  /** Люди компанії: опис модуля A2 (`usersConformance`). Без нього список людей не перевірено. */
+  readonly people?: PeopleProbe
+  /** Свій спосіб підтвердити, що це та сама людина (ADR-0010). Без нього — `POST /auth/reauth` з паролем. */
+  readonly reauth?: (
+    browser: ConformanceFetch,
+    login: ConformanceLogin,
+  ) => Promise<void>
+  /**
+   * Токен (`?token=…`) з останнього листа із запрошенням на цю адресу: зі скриньки тестової пошти. Без нього
+   * прийняття запрошення й вилучення з компанії не перевірено.
+   */
+  readonly inviteToken?: (email: string) => Promise<string>
   /** Групи (`push`) й адреси (`POST /me/export`), яких проект не має: їх не перевірено, у підсумку названо. */
   readonly without?: readonly (EndpointGroupName | EndpointAddress)[]
   /** Сценарії, які цей бекенд свідомо не виконує: `id` → причина. Причину видно у звіті. */
