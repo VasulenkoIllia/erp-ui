@@ -102,7 +102,7 @@ const writeManifest = (dir, manifest) =>
   )
 
 /** Шляхи `paths` тегу в `dest` (`temp` — для архіву); `strip` — скільки тек шляху відкинути. */
-async function extractAt(tag, paths, dest, temp, strip = 0) {
+export async function extractAt(tag, paths, dest, temp, strip = 0) {
   mkdirSync(dest, { recursive: true })
   const tar = path.join(temp, "archive.tar")
   await git(

@@ -28,6 +28,7 @@ pnpm consumer-smoke --ref <коміт|тег>  # поставити кіт із 
 pnpm consumer-smoke --local --ref main  # те саме з реєстру робочої копії; з GitHub лише ui/button (як у CI)
 pnpm consumer-smoke --local --ref main --audit  # і pnpm audit --prod повного проекту (сторож свіжих версій, ADR-0102)
 pnpm upgrade-smoke  # проект на попередньому тегу оновити командою кіта до HEAD (закомічений стан), зібрати (як у CI)
+pnpm compare:release  # що зникло й що додалось у кіті від попереднього тегу до HEAD: елементи, файли, назви з export, ключі перекладів, стилі, пакети (перед випуском)
 pnpm workspace-smoke  # те саме для адмінки окремим пакетом у монорепо з сервером (ADR-0097, як у CI)
 ```
 
