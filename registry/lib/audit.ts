@@ -101,12 +101,14 @@ export const AUDIT_ENDPOINTS = {
     path: "/audit-events",
     response: auditPageSchema,
     norm: AUDIT_NORM,
+    errors: ["forbidden", "validation"],
   },
   export: {
     method: "GET",
     path: "/audit-events/export",
     response: "file",
     norm: AUDIT_NORM,
+    errors: ["forbidden"],
   },
 } as const satisfies EndpointMap
 

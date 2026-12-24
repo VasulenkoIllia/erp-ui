@@ -71,8 +71,27 @@ export const checkedEndpoints = (calls: CallLog): Endpoint[] =>
     .filter(({ statuses }) => [...statuses].some((status) => status < 400))
     .map(({ endpoint }) => endpoint)
 
+const SECRET_FIELD = /password|token|secret|authorization|cookie/i
+const HIDDEN = "•••"
+
+/** Звіт лишається в журналі CI: пароль чи токен, який сервер віддав, туди не потрапляє. */
+function withoutSecrets(value: unknown): unknown {
+  if (typeof value === "string")
+    return value.replace(/([?&]token=)[^&#\s"]+/g, `$1${HIDDEN}`)
+  if (Array.isArray(value)) return value.map(withoutSecrets)
+  if (typeof value !== "object" || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([field, item]: [string, unknown]) => {
+      // `fieldErrors: { password: "invalid" }` — код помилки, а не пароль.
+      if (field === "fieldErrors") return [field, item]
+      const isSecret = typeof item === "string" && SECRET_FIELD.test(field)
+      return [field, isSecret ? HIDDEN : withoutSecrets(item)]
+    }),
+  )
+}
+
 function shown(body: unknown): string {
-  const text = JSON.stringify(body) ?? ""
+  const text = JSON.stringify(withoutSecrets(body)) ?? ""
   return text.length > SHOWN_BODY_LENGTH
     ? `${text.slice(0, SHOWN_BODY_LENGTH)}…`
     : text
@@ -233,6 +252,11 @@ export function expectStatus(reply: Reply, status: number): void {
   if (reply.status !== status) fail(reply, String(status))
 }
 
+/** Успіх дії з тілом: 200 чи 201 — клієнт кіта читає їх однаково. Схему відповіді вже звірено. */
+export function expectSaved(reply: Reply): void {
+  expectRule(reply, reply.status === 200 || reply.status === 201, "200 чи 201")
+}
+
 /** Відмова з цим кодом і його статусом; повертає тіло помилки. */
 export function expectError(
   reply: Reply,
@@ -251,9 +275,14 @@ export function expectFieldError(
   field: string,
   code: string,
 ): void {
-  const { fieldErrors } = expectError(reply, "validation")
-  if (fieldErrors?.[field] !== code)
-    fail(reply, `fieldErrors: { "${field}": "${code}" }`)
+  const parsed = apiErrorSchema.safeParse(reply.body)
+  const isExpected =
+    reply.status === API_ERROR_STATUS.validation &&
+    parsed.data?.code === "validation" &&
+    parsed.data.fieldErrors?.[field] === code
+  // Поле — у тексті завжди: сервер, що прийняв хибне значення, відповідає 200, і саме по собі це не каже, на чому.
+  if (!isExpected)
+    fail(reply, `422 validation, fieldErrors: { "${field}": "${code}" }`)
 }
 
 /** Правило, яке не зводиться до статусу: `holds` — чи виконано. */
@@ -263,6 +292,27 @@ export function expectRule(
   expected: string,
 ): void {
   if (!holds) fail(reply, expected)
+}
+
+/**
+ * Чи збереглося передане: порядок ключів не важить (база може віддати інший), а зайве поле — не розбіжність
+ * (рядкам колекції сервер дає `id`).
+ */
+export function isKept(sent: unknown, saved: unknown): boolean {
+  if (Array.isArray(sent))
+    return (
+      Array.isArray(saved) &&
+      saved.length === sent.length &&
+      sent.every((item, index) => isKept(item, saved[index]))
+    )
+  if (typeof sent !== "object" || sent === null) return Object.is(sent, saved)
+  return (
+    typeof saved === "object" &&
+    saved !== null &&
+    Object.entries(sent).every(([field, item]) =>
+      isKept(item, (saved as Record<string, unknown>)[field]),
+    )
+  )
 }
 
 const recordSchema = z.looseObject({

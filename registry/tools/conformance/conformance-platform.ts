@@ -7,7 +7,11 @@ import { NUMBERING_ENDPOINTS } from "@/lib/numbering"
 import { SAVED_VIEW_ENDPOINTS } from "@/lib/saved-views"
 import { TRASH_ENDPOINTS } from "@/lib/trash"
 
-import { ConformanceFailure, replyText } from "./conformance-http"
+import {
+  ConformanceFailure,
+  ConformanceSkip,
+  replyText,
+} from "./conformance-http"
 import { query, type Scenario } from "./conformance-scenario"
 import { projectEndpoints } from "./conformance-session"
 
@@ -30,16 +34,21 @@ export const PLATFORM_SCENARIOS = [
       const { client, companyId } = await session.as("owner")
       const resource = session.driver.resources[0]?.resource
       const problems: string[] = []
-      for (const endpoint of projectEndpoints(
+      const isReachable = (endpoint: Endpoint) =>
+        !NEEDS_RECORD.has(endpoint) &&
+        (resource !== undefined || !NEEDS_RESOURCE.has(endpoint))
+      const endpoints = projectEndpoints(
         session.driver,
-        ({ method, path, response, access }) =>
-          method === "GET" &&
-          !access &&
-          !path.includes(":") &&
-          typeof response === "object",
-      )) {
-        if (NEEDS_RECORD.has(endpoint)) continue
-        if (NEEDS_RESOURCE.has(endpoint) && !resource) continue
+        (endpoint) =>
+          endpoint.method === "GET" &&
+          !endpoint.access &&
+          !endpoint.path.includes(":") &&
+          typeof endpoint.response === "object" &&
+          isReachable(endpoint),
+      )
+      if (!endpoints.length)
+        throw new ConformanceSkip("службових адрес у проекті немає")
+      for (const endpoint of endpoints) {
         try {
           const reply = await client.send(endpoint, {
             companyId: companyId("north"),

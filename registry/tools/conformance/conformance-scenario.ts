@@ -15,6 +15,7 @@ import {
 import {
   ConformanceClient,
   ConformanceFailure,
+  expectSaved,
   expectStatus,
   listOf,
   recordOf,
@@ -36,11 +37,15 @@ export interface Scenario {
   readonly title: string
   /** Рішення, що описує правило: `ADR-0002`. */
   readonly norm: string
+  /** Адреси, без яких правила не перевірити: проект назвав котрусь у `without` — сценарій пропущено. */
+  readonly needs?: readonly Endpoint[]
+  /** Чого бракує в драйвері, щоб перевірити правило; `undefined` — усе є. */
+  readonly missing?: (driver: ConformanceDriver) => string | undefined
   readonly run: (session: ConformanceSession) => Promise<void>
 }
 
 /** Сценарій, що йде для кожного ресурсу драйвера. */
-export interface ResourceScenario extends Omit<Scenario, "run"> {
+export interface ResourceScenario extends Omit<Scenario, "run" | "missing"> {
   /** Чого бракує в описі ресурсу, щоб перевірити правило; `undefined` — усе є. */
   readonly missing?: (probe: ResourceProbe) => string | undefined
   readonly run: (resource: ResourceBench) => Promise<void>
@@ -48,10 +53,16 @@ export interface ResourceScenario extends Omit<Scenario, "run"> {
 
 const MARK_LENGTH = 8
 
+/** Унікальний текст: записи, ролі й запрошення сценарію знаходяться за ним серед решти. */
+export const uniqueMark = () =>
+  `перевірка${crypto.randomUUID().replaceAll("-", "").slice(0, MARK_LENGTH)}`
+
 /** Одна людина з перевірки: її запити, профіль і компанії. */
 export interface SignedIn {
   readonly client: ConformanceClient
   readonly me: Me
+  /** Підтвердити, що це та сама людина (`reauth_required`, ADR-0010). */
+  readonly confirm: () => Promise<void>
   /** `id` компанії з перевірки на цьому сервері; людина в ній не працює — помилка. */
   readonly companyId: (key: ConformanceCompanyKey) => string
 }
@@ -77,9 +88,13 @@ export class ConformanceSession {
     return this.driver.open?.() ?? createCookieFetch(this.appOrigin)
   }
 
+  private clientOf(browser: ConformanceFetch): ConformanceClient {
+    return new ConformanceClient(this.driver.baseUrl, browser, this.calls)
+  }
+
   /** Гість: новий «браузер» без сесії. */
   guest(): ConformanceClient {
-    return new ConformanceClient(this.driver.baseUrl, this.open(), this.calls)
+    return this.clientOf(this.open())
   }
 
   /** Людина з `conformance-seed`; вхід один на запуск. */
@@ -91,37 +106,57 @@ export class ConformanceSession {
     return started
   }
 
+  /** Сесію людини завершив сценарій (блокування, вихід на всіх пристроях): далі — новий вхід. */
+  forget(key: ConformancePersonKey): void {
+    this.signedIn.delete(key)
+  }
+
   /** Новий вхід людини: для сценаріїв, що псують сесію (вихід). */
   async signIn(key: ConformancePersonKey): Promise<SignedIn> {
     const person = CONFORMANCE_PEOPLE[key]
     const browser = this.open()
-    const client = new ConformanceClient(
-      this.driver.baseUrl,
-      browser,
-      this.calls,
-    )
+    const client = this.clientOf(browser)
     const { password } = this.driver
-    if (this.driver.signIn)
-      await this.driver.signIn(browser, { ...person, password })
+    const login = { ...person, password }
+    if (this.driver.signIn) await this.driver.signIn(browser, login)
     else {
       const { email } = person
       const reply = await client.send(AUTH_ENDPOINTS.login, {
         body: { email, password },
       })
-      expectStatus(reply, 200)
+      expectSaved(reply)
     }
+    const { reauth } = this.driver
+    return this.profileOf(
+      client,
+      reauth ? () => reauth(browser, login) : undefined,
+    )
+  }
+
+  /** Профіль того, хто вже ввійшов цим «браузером»; `confirm` — свій спосіб підтвердження драйвера. */
+  async profileOf(
+    client: ConformanceClient,
+    confirm?: () => Promise<void>,
+  ): Promise<SignedIn> {
     const reply = await client.send(AUTH_ENDPOINTS.me)
     expectStatus(reply, 200)
     const me = meSchema.parse(reply.body)
+    const { password } = this.driver
     return {
       client,
       me,
+      confirm:
+        confirm ??
+        (async () => {
+          const body = { password }
+          expectSaved(await client.send(AUTH_ENDPOINTS.reauth, { body }))
+        }),
       companyId: (company) => {
         const { name } = CONFORMANCE_COMPANIES[company]
         const found = me.companies.find((item) => item.name === name)
         if (!found)
           throw new ConformanceFailure(
-            `GET /me: у ${person.email} немає компанії «${name}» — засійте дані з conformance-seed`,
+            `GET /me: у ${me.email} немає компанії «${name}» — засійте дані з conformance-seed`,
           )
         return found.id
       },
@@ -150,10 +185,7 @@ export class ResourceBench {
     this.probe = probe
   }
 
-  /** Унікальний текст: записи цього сценарію знаходяться пошуком серед решти. */
-  mark(): string {
-    return `перевірка${crypto.randomUUID().replaceAll("-", "").slice(0, MARK_LENGTH)}`
-  }
+  mark = uniqueMark
 
   async send(
     endpoint: Endpoint,
@@ -192,6 +224,24 @@ export class ResourceBench {
     )
     expectStatus(reply, 201)
     return recordOf(reply)
+  }
+
+  /**
+   * Зміна з полями, які веде сервер. Відхилити їх цілком (422) він теж може (ADR-0112), та без них та сама
+   * зміна мусить пройти: інакше 422 на будь-що виглядало б захистом. Повертає новий текст запису.
+   */
+  async changedDespite(
+    { id, version }: AnyRecord,
+    forged: Record<string, unknown>,
+  ): Promise<string> {
+    const text = this.mark()
+    const change = { [this.probe.textField]: text, version }
+    const reply = await this.update(id, { ...change, ...forged })
+    expectStatus(
+      reply.status === 422 ? await this.update(id, change) : reply,
+      200,
+    )
+    return text
   }
 
   /** Тексти `textField` рядків списку, у порядку відповіді. */

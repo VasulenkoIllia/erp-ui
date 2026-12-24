@@ -360,7 +360,8 @@ function readSession(): MockSession | null {
     if (typeof session.userId !== "string") return null
     return {
       id: session.id,
-      startedAt: session.startedAt,
+      // Сесія, засіяна в сховище без часу (`openAs` з `tools/e2e`), починається зараз, а не «колись давно».
+      startedAt: session.startedAt ?? Date.now(),
       impersonatorId: session.impersonatorId,
       impersonationCompanyId: session.impersonationCompanyId,
       userId: session.userId,
@@ -399,11 +400,55 @@ export const randomToken = (bytes = 12) =>
     b.toString(16).padStart(2, "0"),
   ).join("")
 
+/** Коли адміністратор завершив усі сесії людини (ADR-0013): входи до цієї миті більше не діють. */
+const ENDED_KEY = "erp-ui:mock-ended-sessions"
+
+function readEndedSessions(): Record<string, number> {
+  try {
+    const raw = globalThis.localStorage?.getItem(ENDED_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Мить, пізніша за попередній кінець сесій людини: дві події однієї мілісекунди не зливаються. */
+const afterEnded = (userId: string) =>
+  Math.max(Date.now(), (readEndedSessions()[userId] ?? 0) + 1)
+
+/** Сесія належить тому, хто входив: під «Увійти як…» — адміністраторові. */
+const sessionOwner = ({ userId, impersonatorId }: MockSession) =>
+  impersonatorId ?? userId
+
+/**
+ * Завершити кожну сесію людини, зокрема в інших браузерах: блокування, «Вийти на всіх пристроях».
+ * `keepCurrent` — крім поточної, коли вона її ж: «Вийти на інших пристроях».
+ */
+export function endMockSessions(
+  userId: string,
+  { keepCurrent = false }: { keepCurrent?: boolean } = {},
+): void {
+  const endedAt = afterEnded(userId)
+  try {
+    const ended = { ...readEndedSessions(), [userId]: endedAt }
+    globalThis.localStorage?.setItem(ENDED_KEY, JSON.stringify(ended))
+  } catch {
+    // Без сховища немає й самої сесії.
+  }
+  const session = readSession()
+  if (keepCurrent && session && sessionOwner(session) === userId)
+    writeMockSession({ ...session, startedAt: endedAt + 1 })
+}
+
+const isEndedSession = (session: MockSession) =>
+  (session.startedAt ?? Date.now()) <=
+  (readEndedSessions()[sessionOwner(session)] ?? -1)
+
 /** Почати авторизовану сесію користувача. */
 export function authenticate(userId: string): void {
   writeMockSession({
     id: randomToken(),
-    startedAt: Date.now(),
+    startedAt: afterEnded(userId),
     userId,
     stage: "authenticated",
     expiresAt: newExpiry(),
@@ -448,7 +493,11 @@ function impersonatorLeft(session: MockSession): boolean {
 export function currentMockUser(request?: Request): MockUser | null {
   const session = readSession()
   if (session?.stage !== "authenticated") return null
-  if (session.expiresAt <= Date.now() || impersonatorLeft(session)) {
+  if (
+    session.expiresAt <= Date.now() ||
+    isEndedSession(session) ||
+    impersonatorLeft(session)
+  ) {
     writeMockSession(null)
     return null
   }

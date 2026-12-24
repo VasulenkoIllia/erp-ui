@@ -42,6 +42,7 @@ export const INVITE_CHECK_ENDPOINTS = {
     response: inviteSchema,
     norm: INVITE_CHECK_NORM,
     access: "guest",
+    errors: ["token_expired"],
   },
   /** Застарілий шлях із токеном в адресі: лише для сервера без `check`; прибрати в 2.0. */
   legacy: {
@@ -50,6 +51,7 @@ export const INVITE_CHECK_ENDPOINTS = {
     response: inviteSchema,
     norm: INVITE_CHECK_NORM,
     access: "guest",
+    errors: ["token_expired"],
   },
 } as const satisfies EndpointMap
 

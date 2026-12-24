@@ -57,6 +57,7 @@ import {
   CURRENT_LOCATION,
   currentDevice,
   currentMockUser,
+  endMockSessions,
   getMockSession,
   impersonationForbidden,
   json,
@@ -168,6 +169,7 @@ export function mockProfile(user: MockUser): Partial<Me> {
  * зникають — наступний вхід лише паролем (або налаштування, якщо політика вимагає).
  */
 export function resetMockFactors(user: MockUser): void {
+  endMockSessions(user.id)
   update(user, (s) => {
     s.factors = []
     s.backupCodes = null
@@ -191,6 +193,7 @@ export function setMockBlocked(
   user: MockUser,
   value: { by: string; reason: string } | null,
 ): void {
+  if (value) endMockSessions(user.id)
   update(user, (s) => {
     if (value) {
       s.blocked = { at: new Date().toISOString(), ...value }
@@ -223,8 +226,9 @@ export function endMockUserSession(user: MockUser, sessionId: string): boolean {
   return true
 }
 
-/** Завершити всі сесії користувача на інших пристроях. */
+/** Завершити всі сесії користувача; сам він свою поточну лишає. */
 export function endAllMockUserSessions(user: MockUser): void {
+  endMockSessions(user.id, { keepCurrent: true })
   update(user, (s) => {
     s.sessions = []
   })
@@ -343,9 +347,7 @@ export function createAccountHandlers({
       if (!user) return unauthenticated()
       const forbidden = impersonationForbidden()
       if (forbidden) return forbidden
-      update(user, (s) => {
-        s.sessions = []
-      })
+      endAllMockUserSessions(user)
       return noContent()
     }),
 

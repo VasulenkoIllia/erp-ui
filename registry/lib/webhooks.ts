@@ -114,6 +114,7 @@ export const WEBHOOK_ENDPOINTS = {
     path: "/webhooks",
     response: webhooksSchema,
     norm: WEBHOOKS_NORM,
+    errors: ["forbidden"],
   },
   create: {
     method: "POST",
@@ -121,6 +122,12 @@ export const WEBHOOK_ENDPOINTS = {
     request: webhookInputSchema,
     response: createdSchema,
     norm: WEBHOOKS_NORM,
+    errors: [
+      "forbidden",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   update: {
     method: "PATCH",
@@ -128,31 +135,52 @@ export const WEBHOOK_ENDPOINTS = {
     request: webhookInputSchema.partial(),
     response: webhookSchema,
     norm: WEBHOOKS_NORM,
+    errors: [
+      "forbidden",
+      "not_found",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
-  remove: { method: "DELETE", path: "/webhooks/:id", norm: WEBHOOKS_NORM },
+  remove: {
+    method: "DELETE",
+    path: "/webhooks/:id",
+    norm: WEBHOOKS_NORM,
+    errors: ["forbidden", "not_found", "impersonation_forbidden"],
+  },
   rotateSecret: {
     method: "POST",
     path: "/webhooks/:id/rotate-secret",
     response: secretSchema,
     norm: WEBHOOKS_NORM,
+    errors: [
+      "forbidden",
+      "not_found",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   test: {
     method: "POST",
     path: "/webhooks/:id/test",
     response: webhookDeliverySchema,
     norm: WEBHOOKS_NORM,
+    errors: ["forbidden", "not_found", "impersonation_forbidden"],
   },
   deliveries: {
     method: "GET",
     path: "/webhooks/:id/deliveries",
     response: deliveriesPageSchema,
     norm: WEBHOOKS_NORM,
+    errors: ["forbidden", "not_found", "validation"],
   },
   redeliver: {
     method: "POST",
     path: "/webhook-deliveries/:id/redeliver",
     response: webhookDeliverySchema,
     norm: WEBHOOKS_NORM,
+    errors: ["forbidden", "not_found", "impersonation_forbidden"],
   },
 } as const satisfies EndpointMap
 

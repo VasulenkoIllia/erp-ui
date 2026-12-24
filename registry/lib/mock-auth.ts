@@ -267,6 +267,7 @@ export function createPlatformHandlers({
     startChallenge,
     signedIn,
     reauthRequired,
+    accountBlocked,
     afterFirstFactor,
     weakPassword,
     reused,
@@ -483,6 +484,8 @@ export function createPlatformHandlers({
       }
       const user = mockUsersList().find((u) => u.id === userId)
       if (!user) return unauthenticated()
+      const blocked = accountBlocked(user, "sso")
+      if (blocked) return blocked
       authenticate(user.id)
       recordSignIn(user, {
         result: "success",
@@ -518,6 +521,9 @@ export function createPlatformHandlers({
         const user = mockUsersList().find((u) => u.id === session?.userId)
         if (session?.stage !== "password_change" || !user)
           return unauthenticated()
+        // Заблокували між кроками входу.
+        const blocked = accountBlocked(user, "password")
+        if (blocked) return blocked
         if (weakPassword(password)) return validation({ password: "weak" })
         if (password === user.password) return validation({ password: "same" })
         if (reused(user, password)) return validation({ password: "reused" })

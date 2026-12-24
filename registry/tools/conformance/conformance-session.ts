@@ -13,6 +13,7 @@ import {
   ConformanceFailure,
   expectError,
   expectRule,
+  expectSaved,
   expectStatus,
   inBatches,
   replyText,
@@ -59,6 +60,18 @@ export function projectEndpoints(
     )
 }
 
+/** Чого з адрес сценарію проект не має: рядок для звіту; `undefined` — усе є. */
+export function absentAddresses(
+  driver: ConformanceDriver,
+  needs: readonly Endpoint[] = [],
+): string | undefined {
+  const present = new Set(projectEndpoints(driver, () => true))
+  const absent = needs.filter((endpoint) => !present.has(endpoint))
+  return absent.length
+    ? `адрес у проекті немає: ${absent.map(({ method, path }) => `${method} ${path}`).join(", ")}`
+    : undefined
+}
+
 const paramNames = ({ path }: Endpoint) =>
   [...path.matchAll(/:(\w+)/g)].map(([, name = ""]) => name)
 
@@ -81,15 +94,18 @@ interface GuestCall {
   readonly resource?: string
   /** `id` справжнього запису: сервер з обмеженням на вигляд `id` не відкине адреси ще до перевірки сесії. */
   readonly id: string
+  /** Адреса є не в кожного ресурсу: 404 без сесії — не вада, але й не доказ. */
+  readonly isOptional: boolean
 }
 
 /** Усі адреси проекту, що потребують сесії; адреси ресурсу — для кожного ресурсу драйвера. */
 async function guestCalls(session: ConformanceSession): Promise<GuestCall[]> {
-  const records: { resource: string; id: string }[] = []
+  const records: { resource: string; id: string; permanent: boolean }[] = []
   for (const probe of session.driver.resources) {
     const bench = session.resource(probe)
     const { id } = await bench.created(bench.mark())
-    records.push({ resource: probe.resource, id })
+    const { resource, permanent = false } = probe
+    records.push({ resource, id, permanent })
   }
   const sampleId = records[0]?.id ?? "unknown"
   return projectEndpoints(
@@ -97,15 +113,19 @@ async function guestCalls(session: ConformanceSession): Promise<GuestCall[]> {
     ({ access }) => access !== "guest",
   ).flatMap((endpoint): GuestCall[] =>
     endpoint.path.includes(RESOURCE_PARAM)
-      ? records.map((record) => ({ endpoint, ...record }))
-      : [{ endpoint, id: sampleId }],
+      ? records.map(({ resource, id, permanent }) => ({
+          endpoint,
+          resource,
+          id,
+          isOptional:
+            !BASIC_RESOURCE_ENDPOINTS.has(endpoint) ||
+            (permanent && endpoint === RESOURCE_ENDPOINTS.remove),
+        }))
+      : [{ endpoint, id: sampleId, isOptional: false }],
   )
 }
 
 const isAbsent = ({ status }: Reply) => ABSENT_STATUSES.has(status)
-/** Адреса є не в кожного ресурсу: 404 без сесії — не вада, але й не доказ. */
-const isOptional = ({ endpoint, resource }: GuestCall) =>
-  resource !== undefined && !BASIC_RESOURCE_ENDPOINTS.has(endpoint)
 
 /** Рядок підсумку: на яких адресах ресурсів 404 прийшов замість 401. */
 function absentNote(calls: readonly GuestCall[]): string {
@@ -185,7 +205,7 @@ export const SESSION_SCENARIOS = [
       })
       const open = answers.filter(({ reply }) => reply.status !== 401)
       const absent = open.filter(
-        ({ call, reply }) => isAbsent(reply) && isOptional(call),
+        ({ call, reply }) => isAbsent(reply) && call.isOptional,
       )
       if (absent.length)
         session.notes.add(absentNote(absent.map(({ call }) => call)))
@@ -232,16 +252,30 @@ export const SESSION_SCENARIOS = [
         expiryOf(background) - before < EXPIRY_ROUNDING_MS,
         `той самий кінець сесії після запитів із ${BACKGROUND_HEADER}`,
       )
+      // Сервер, що продовжує сесію не частіше раз на хвилину, пройшов би попередню перевірку й без правила.
+      await pause()
+      const plain = await client.send(AUTH_ENDPOINTS.me)
+      const known = expiryOf(plain)
+      if (known - before < EXPIRY_ROUNDING_MS)
+        session.notes.add(
+          "session.expiry: звичайний запит теж не продовжив сесії за кілька секунд, тож правило фонового запиту не доведено",
+        )
       const [extend] = projectEndpoints(
         session.driver,
         (endpoint) => endpoint === AUTH_ENDPOINTS.sessionExtend,
       )
-      if (!extend) return
-      expectStatus(await client.send(extend), 200)
+      if (!extend) {
+        session.notes.add(
+          "session.expiry: адреси «Продовжити роботу» в проекті немає, її не перевірено",
+        )
+        return
+      }
+      await pause()
+      expectSaved(await client.send(extend))
       const active = await client.send(AUTH_ENDPOINTS.me, { headers })
       expectRule(
         active,
-        expiryOf(active) - before >= EXPIRY_ROUNDING_MS,
+        expiryOf(active) - known >= EXPIRY_ROUNDING_MS,
         "пізніший кінець сесії після «Продовжити роботу»",
       )
     },

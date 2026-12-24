@@ -11,7 +11,7 @@ import {
 } from "vitest"
 import { z } from "zod"
 
-import { ApiError, createApiClient } from "@/registry/lib/api"
+import { ApiError, createApiClient, recordBaseSchema } from "@/registry/lib/api"
 import { createDataProvider } from "@/registry/lib/data-provider"
 import {
   callEndpoint,
@@ -23,6 +23,12 @@ import {
 } from "@/registry/lib/endpoints"
 import { mockEndpoint, withoutBodyCheck } from "@/registry/lib/mock-endpoint"
 import { errorResponse } from "@/registry/lib/mock-server"
+import {
+  createPlatformHandlers,
+  createResourceHandlers,
+  signInMock,
+  type MockUser,
+} from "@/registry/lib/mocks"
 import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 
 /**
@@ -328,6 +334,72 @@ describe("мок за записом переліку", () => {
         body: { name: "терміново", color: "red" },
       }),
     ).resolves.toBeUndefined()
+  })
+
+  it("запис ресурсу: поле, якого немає в схемі ресурсу, — 500; службове й вкладене — ні", async () => {
+    const schema = recordBaseSchema.extend({
+      title: z.string(),
+      lines: z.array(z.string()).default([]),
+      orderId: z.string().nullable().default(null),
+    })
+    const { handlers } = createResourceHandlers({
+      resource: "letters",
+      baseUrl: BASE,
+      schema,
+      data: [],
+      detailFields: ["lines"],
+      serverFields: ["orderId"],
+      permanent: true,
+    })
+    const users: MockUser[] = [
+      {
+        id: "u1",
+        name: "Перевірка",
+        email: "u1@erp-ui.example",
+        password: "demo-password",
+        totpCode: "111111",
+        roles: [],
+        permissions: ["*"],
+        companies: [],
+        companyId: null,
+        factors: [],
+      },
+    ]
+    server.use(...createPlatformHandlers({ users, baseUrl: BASE }), ...handlers)
+    signInMock("u1")
+    const params = { resource: "letters" }
+    const { create, update } = RESOURCE_ENDPOINTS
+    const known = { title: "Лист", lines: ["1"], orderId: "o1" }
+    const saved = (await callEndpoint(client, create, {
+      params,
+      // Копія запису: службові поля веде сервер, у тілі вони не помилка.
+      body: {
+        ...known,
+        id: "x",
+        companyId: "c1",
+        version: 7,
+        deniedActions: {},
+      },
+    })) as { id: string; version: number }
+    // Схема запису зайве поле мовчки відкидає: без звірки форма вважала б, що сервер його зберіг.
+    await expect(
+      callEndpoint(client, create, { params, body: { ...known, colour: "" } }),
+    ).rejects.toMatchObject({
+      status: 500,
+      message: expect.stringContaining("does not list (colour)") as string,
+    })
+    await expect(
+      callEndpoint(client, update, {
+        params: { ...params, id: saved.id },
+        body: { version: saved.version, colour: "red" },
+      }),
+    ).rejects.toMatchObject({ status: 500 })
+    // `permanent`: відмова мока, а не запит повз нього на справжній сервер.
+    await expect(
+      callEndpoint(client, RESOURCE_ENDPOINTS.remove, {
+        params: { ...params, id: saved.id },
+      }),
+    ).rejects.toMatchObject({ status: 404 })
   })
 
   it("відповідь, дану без читання тіла, не звіряє", async () => {

@@ -33,6 +33,7 @@ import {
   type ResourceScenario,
   type Scenario,
 } from "./conformance-scenario"
+import { absentAddresses } from "./conformance-session"
 
 /** Драйвер із перевіреними назвами в `skip`: помилка в назві — помилка компіляції. */
 export interface ConformanceOptions extends Omit<ConformanceDriver, "skip"> {
@@ -70,7 +71,7 @@ export function describeConformance(
 ): ConformanceSession {
   const session = new ConformanceSession(driver)
   const register = (
-    { id, title, norm }: Omit<Scenario, "run">,
+    { id, title, norm }: Pick<Scenario, "id" | "title" | "norm">,
     run: () => Promise<void>,
     missing?: string,
     resource?: string,
@@ -115,7 +116,12 @@ export function describeConformance(
     for (const [title, scenarios] of Object.entries(SERVER_GROUPS))
       describe(title, () => {
         for (const scenario of scenarios as readonly Scenario[])
-          register(scenario, () => scenario.run(session))
+          register(
+            scenario,
+            () => scenario.run(session),
+            absentAddresses(driver, scenario.needs) ??
+              scenario.missing?.(driver),
+          )
       })
     for (const probe of driver.resources)
       for (const [title, scenarios] of Object.entries(RESOURCE_GROUPS))
@@ -124,7 +130,8 @@ export function describeConformance(
             register(
               scenario,
               () => scenario.run(session.resource(probe)),
-              scenario.missing?.(probe),
+              absentAddresses(driver, scenario.needs) ??
+                scenario.missing?.(probe),
               probe.resource,
             )
         })

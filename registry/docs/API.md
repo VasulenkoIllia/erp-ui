@@ -33,10 +33,10 @@
 | `GET /auth/sso/:provider/start` (без входу) | — | — | — | ADR-0010 |
 | `POST /auth/password/forgot` (без входу) | `email: string, captchaToken?: string` | — | — | ADR-0010 |
 | `POST /auth/password/reset` (без входу) | `token: string, password: string` | як відповідь `POST /auth/login` | — | ADR-0010 |
-| `POST /auth/invite/accept` (без входу) | `token: string, name?: string, password?: string` | як відповідь `POST /auth/login` | — | ADR-0010 |
+| `POST /auth/invite/accept` (без входу) | `token: string, name?: string, password?: string` | як відповідь `POST /auth/login` | `token_expired`, `conflict`, `validation`, `impersonation_forbidden` | ADR-0010 |
 | `POST /auth/signup` (без входу) | `name: string, email: string (email), password: string, company: { name, code? }, captchaToken?: string` | як відповідь `POST /auth/login` | — | ADR-0010 |
 | `POST /auth/password/change-required` (між кроками входу) | `password: string` | як відповідь `POST /auth/login` | — | ADR-0010 |
-| `POST /auth/reauth` | `{ password: string } або { method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey", code: string }` | `grantedUntil: string` | — | ADR-0010 |
+| `POST /auth/reauth` | `{ password: string } або { method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey", code: string }` | `grantedUntil: string` | `validation`, `impersonation_forbidden` | ADR-0010 |
 | `POST /auth/session/extend` | — | `expiresAt: string` | — | ADR-0010 |
 | `POST /auth/logout` (без входу) | — | — | — | ADR-0003 |
 | `POST /me/password` | `currentPassword: string, newPassword: string` | — | — | ADR-0010 |
@@ -55,8 +55,8 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `POST /auth/invite/check` (без входу) | `token: string` | `email: string, name?: string, companyName: string, invitedBy?: string, account?: "new" \| "existing" \| "current" \| "other"` | — | ADR-0032 |
-| `GET /auth/invite` (без входу) | — | як відповідь `POST /auth/invite/check` | — | ADR-0032 |
+| `POST /auth/invite/check` (без входу) | `token: string` | `email: string, name?: string, companyName: string, invitedBy?: string, account?: "new" \| "existing" \| "current" \| "other"` | `token_expired` | ADR-0032 |
+| `GET /auth/invite` (без входу) | — | як відповідь `POST /auth/invite/check` | `token_expired` | ADR-0032 |
 
 ## Кабінет користувача
 
@@ -107,13 +107,13 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /company` | — | `id: string, name: string, legalName: string, kind: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, logoUrl: string \| null, stampUrl: string \| null, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null, branches: { id, name, code?, address?, phone? }[]` | — | ADR-0014 |
-| `PATCH /company` | `name?: string, legalName?: string, kind?: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer?: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null` | як відповідь `GET /company` | — | ADR-0014 |
-| `PUT /company/:kind` | форма `multipart/form-data`: `file` | `url: string` | — | ADR-0014 |
-| `DELETE /company/:kind` | — | — | — | ADR-0014 |
-| `POST /company/branches` | `name: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | — | ADR-0014 |
-| `PATCH /company/branches/:id` | `name?: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | — | ADR-0014 |
-| `DELETE /company/branches/:id` | — | — | — | ADR-0014 |
+| `GET /company` | — | `id: string, name: string, legalName: string, kind: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, logoUrl: string \| null, stampUrl: string \| null, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null, branches: { id, name, code?, address?, phone? }[]` | `forbidden` | ADR-0014 |
+| `PATCH /company` | `name?: string, legalName?: string, kind?: "legal" \| "fop", edrpou?: string, rnokpp?: string, vatPayer?: boolean, vatIpn?: string, iban?: string, bankName?: string, address?: string, phone?: string, email?: string, website?: string, director?: { name, position }, accountant?: string, palette?: "sapphire" \| "graphite" \| "indigo" \| "teal" \| "terracotta" \| null, baseCurrency?: string \| null, language?: string \| null, timezone?: string \| null, fiscalYearStartMonth?: integer \| null` | як відповідь `GET /company` | `forbidden`, `validation`, `conflict`, `impersonation_forbidden` | ADR-0014 |
+| `PUT /company/:kind` | форма `multipart/form-data`: `file` | `url: string` | `forbidden`, `validation`, `impersonation_forbidden` | ADR-0014 |
+| `DELETE /company/:kind` | — | — | `forbidden`, `impersonation_forbidden` | ADR-0014 |
+| `POST /company/branches` | `name: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | `forbidden`, `validation`, `impersonation_forbidden` | ADR-0014 |
+| `PATCH /company/branches/:id` | `name?: string, code?: string, address?: string, phone?: string` | `id: string, name: string, code?: string, address?: string, phone?: string` | `forbidden`, `not_found`, `validation`, `impersonation_forbidden` | ADR-0014 |
+| `DELETE /company/branches/:id` | — | — | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0014 |
 
 ## Ролі
 
@@ -121,11 +121,11 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /roles` | — | `roles: { id, name, description?, system, permissions, usersCount }[], resources: { id, label, group?, actions }[]` | — | ADR-0014 |
-| `POST /roles` | `name: string, description?: string, permissions: string[]` | `id: string, name: string, description?: string, system: boolean, permissions: string[], usersCount: integer` | — | ADR-0014 |
-| `PATCH /roles/:id` | `name?: string, description?: string, permissions?: string[]` | як відповідь `POST /roles` | — | ADR-0014 |
-| `DELETE /roles/:id` | — | — | — | ADR-0014 |
-| `PUT /users/:id/roles` | `roles: string[]` | — | — | ADR-0014 |
+| `GET /roles` | — | `roles: { id, name, description?, system, permissions, usersCount }[], resources: { id, label, group?, actions }[]` | `forbidden` | ADR-0014 |
+| `POST /roles` | `name: string, description?: string, permissions: string[]` | `id: string, name: string, description?: string, system: boolean, permissions: string[], usersCount: integer` | `forbidden`, `validation`, `impersonation_forbidden` | ADR-0014 |
+| `PATCH /roles/:id` | `name?: string, description?: string, permissions?: string[]` | як відповідь `POST /roles` | `forbidden`, `not_found`, `validation`, `conflict`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
+| `DELETE /roles/:id` | — | — | `forbidden`, `not_found`, `conflict`, `impersonation_forbidden` | ADR-0014 |
+| `PUT /users/:id/roles` | `roles: string[]` | — | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
 
 ## Запрошення
 
@@ -133,10 +133,10 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /invitations` | — | `{ id, email, name?, roles, invitedBy, createdAt, lastSentAt, expiresAt, status }[]` | — | ADR-0014 |
-| `POST /invitations` | `email: string, name?: string, roles: string[], message?: string` | `id: string, email: string, name?: string, roles: string[], invitedBy: string, createdAt: string, lastSentAt: string, expiresAt: string, status: "pending" \| "expired"` | — | ADR-0014 |
-| `POST /invitations/:id/resend` | — | як відповідь `POST /invitations` | — | ADR-0014 |
-| `DELETE /invitations/:id` | — | — | — | ADR-0014 |
+| `GET /invitations` | — | `{ id, email, name?, roles, invitedBy, createdAt, lastSentAt, expiresAt, status }[]` | `forbidden` | ADR-0014 |
+| `POST /invitations` | `email: string, name?: string, roles: string[], message?: string` | `id: string, email: string, name?: string, roles: string[], invitedBy: string, createdAt: string, lastSentAt: string, expiresAt: string, status: "pending" \| "expired"` | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
+| `POST /invitations/:id/resend` | — | як відповідь `POST /invitations` | `forbidden`, `not_found`, `validation`, `conflict`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
+| `DELETE /invitations/:id` | — | — | `forbidden`, `not_found`, `conflict`, `impersonation_forbidden` | ADR-0014 |
 
 ## Безпека компанії й доступ користувачів
 
@@ -144,18 +144,18 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /security-policy` | — | `policy: { twoFactor, twoFactorRoles, allowedFactors, passwordless, ssoProviders, password, sessionMinutes, idleTimeoutMinutes, trustedDeviceDays, ipAllowlist }, options: { roles, providers, currentIp? }, canUpdate?: boolean` | — | ADR-0012 |
-| `PUT /security-policy` | `twoFactor: "off" \| "roles" \| "all", twoFactorRoles: string[], allowedFactors: ("totp" \| "sms" \| "email" \| "passkey")[], passwordless: ("email" \| "sms" \| "passkey")[], ssoProviders: string[], password: { minLength, expiryDays, preventReuse }, sessionMinutes: integer, idleTimeoutMinutes: integer \| null, trustedDeviceDays: integer, ipAllowlist: string[]` | ті самі поля, що в тілі запиту | — | ADR-0012 |
-| `GET /recovery-requests` | — | `{ id, userId, userName, email, requestedAt, comment? }[]` | — | ADR-0012 |
-| `DELETE /recovery-requests/:id` | — | — | — | ADR-0012 |
-| `POST /users/:id/reset-factors` | `reason: string` | — | — | ADR-0012 |
-| `GET /users/:id/access` | — | `userId: string, status: "active" \| "blocked", blocked: { at, by, reason } \| null, roles: string[], canManage?: boolean, canRemove?: boolean, factors: ("totp" \| "sms" \| "email" \| "passkey")[], lastSignInAt: string \| null, sessions: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[]` | — | ADR-0013 |
-| `GET /sessions` | — | `data: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[], total: integer` | — | ADR-0013 |
-| `DELETE /sessions/:id` | — | — | — | ADR-0013 |
-| `POST /users/:id/sign-out` | — | — | — | ADR-0013 |
-| `POST /users/:id/block` | `reason: string` | — | — | ADR-0013 |
-| `POST /users/:id/unblock` | — | — | — | ADR-0013 |
-| `POST /users/:id/remove-from-company` | — | — | — | ADR-0041 |
+| `GET /security-policy` | — | `policy: { twoFactor, twoFactorRoles, allowedFactors, passwordless, ssoProviders, password, sessionMinutes, idleTimeoutMinutes, trustedDeviceDays, ipAllowlist }, options: { roles, providers, currentIp? }, canUpdate?: boolean` | `forbidden` | ADR-0012 |
+| `PUT /security-policy` | `twoFactor: "off" \| "roles" \| "all", twoFactorRoles: string[], allowedFactors: ("totp" \| "sms" \| "email" \| "passkey")[], passwordless: ("email" \| "sms" \| "passkey")[], ssoProviders: string[], password: { minLength, expiryDays, preventReuse }, sessionMinutes: integer, idleTimeoutMinutes: integer \| null, trustedDeviceDays: integer, ipAllowlist: string[]` | ті самі поля, що в тілі запиту | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0012 |
+| `GET /recovery-requests` | — | `{ id, userId, userName, email, requestedAt, comment? }[]` | `forbidden` | ADR-0012 |
+| `DELETE /recovery-requests/:id` | — | — | `forbidden`, `not_found` | ADR-0012 |
+| `POST /users/:id/reset-factors` | `reason: string` | — | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0012 |
+| `GET /users/:id/access` | — | `userId: string, status: "active" \| "blocked", blocked: { at, by, reason } \| null, roles: string[], canManage?: boolean, canRemove?: boolean, factors: ("totp" \| "sms" \| "email" \| "passkey")[], lastSignInAt: string \| null, sessions: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[]` | `forbidden`, `not_found` | ADR-0013 |
+| `GET /sessions` | — | `data: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[], total: integer` | `forbidden`, `validation` | ADR-0013 |
+| `DELETE /sessions/:id` | — | — | `forbidden`, `not_found`, `conflict`, `impersonation_forbidden` | ADR-0013 |
+| `POST /users/:id/sign-out` | — | — | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0013 |
+| `POST /users/:id/block` | `reason: string` | — | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0013 |
+| `POST /users/:id/unblock` | — | — | `forbidden`, `not_found`, `reauth_required`, `impersonation_forbidden` | ADR-0013 |
+| `POST /users/:id/remove-from-company` | — | — | `forbidden`, `not_found`, `validation`, `conflict`, `reauth_required`, `impersonation_forbidden` | ADR-0041 |
 
 ## Журнал аудиту
 
@@ -163,8 +163,8 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /audit-events` | — | `data: { id, at, action, category, actionLabel?, result?, actor, impersonatedBy?, target?, ip?, device?, location?, reason?, changes?, details? }[], total: integer` | — | ADR-0013 |
-| `GET /audit-events/export` | — | файл | — | ADR-0013 |
+| `GET /audit-events` | — | `data: { id, at, action, category, actionLabel?, result?, actor, impersonatedBy?, target?, ip?, device?, location?, reason?, changes?, details? }[], total: integer` | `forbidden`, `validation` | ADR-0013 |
+| `GET /audit-events/export` | — | файл | `forbidden` | ADR-0013 |
 
 ## Сповіщення
 
@@ -194,14 +194,14 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /webhooks` | — | `webhooks: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }[], events: { id, label, group?, description? }[]` | — | ADR-0013 |
-| `POST /webhooks` | `url: string, description?: string, events: string[], active: boolean` | `webhook: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }, secret: string` | — | ADR-0013 |
-| `PATCH /webhooks/:id` | `url?: string, description?: string, events?: string[], active?: boolean` | `id: string, url: string, description?: string, events: string[], active: boolean, secretPrefix: string, createdAt: string, lastDelivery: { at, status, statusCode? } \| null, failures: integer` | — | ADR-0013 |
-| `DELETE /webhooks/:id` | — | — | — | ADR-0013 |
-| `POST /webhooks/:id/rotate-secret` | — | `secret: string` | — | ADR-0013 |
-| `POST /webhooks/:id/test` | — | `id: string, webhookId: string, event: string, at: string, status: "success" \| "failed" \| "pending", statusCode?: integer, durationMs?: integer, attempt: integer, error?: string, request: { headers, body }, response?: { body? }` | — | ADR-0013 |
-| `GET /webhooks/:id/deliveries` | — | `data: { id, webhookId, event, at, status, statusCode?, durationMs?, attempt, error?, request, response? }[], total: integer` | — | ADR-0013 |
-| `POST /webhook-deliveries/:id/redeliver` | — | як відповідь `POST /webhooks/:id/test` | — | ADR-0013 |
+| `GET /webhooks` | — | `webhooks: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }[], events: { id, label, group?, description? }[]` | `forbidden` | ADR-0013 |
+| `POST /webhooks` | `url: string, description?: string, events: string[], active: boolean` | `webhook: { id, url, description?, events, active, secretPrefix, createdAt, lastDelivery, failures }, secret: string` | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0013 |
+| `PATCH /webhooks/:id` | `url?: string, description?: string, events?: string[], active?: boolean` | `id: string, url: string, description?: string, events: string[], active: boolean, secretPrefix: string, createdAt: string, lastDelivery: { at, status, statusCode? } \| null, failures: integer` | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0013 |
+| `DELETE /webhooks/:id` | — | — | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0013 |
+| `POST /webhooks/:id/rotate-secret` | — | `secret: string` | `forbidden`, `not_found`, `reauth_required`, `impersonation_forbidden` | ADR-0013 |
+| `POST /webhooks/:id/test` | — | `id: string, webhookId: string, event: string, at: string, status: "success" \| "failed" \| "pending", statusCode?: integer, durationMs?: integer, attempt: integer, error?: string, request: { headers, body }, response?: { body? }` | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0013 |
+| `GET /webhooks/:id/deliveries` | — | `data: { id, webhookId, event, at, status, statusCode?, durationMs?, attempt, error?, request, response? }[], total: integer` | `forbidden`, `not_found`, `validation` | ADR-0013 |
+| `POST /webhook-deliveries/:id/redeliver` | — | як відповідь `POST /webhooks/:id/test` | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0013 |
 
 ## Події в реальному часі
 

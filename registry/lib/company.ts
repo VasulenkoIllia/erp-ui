@@ -98,6 +98,7 @@ export const COMPANY_ENDPOINTS = {
     path: "/company",
     response: companyProfileSchema,
     norm: COMPANY_NORM,
+    errors: ["forbidden"],
   },
   update: {
     method: "PATCH",
@@ -105,6 +106,7 @@ export const COMPANY_ENDPOINTS = {
     request: companyUpdateSchema,
     response: companyProfileSchema,
     norm: COMPANY_NORM,
+    errors: ["forbidden", "validation", "conflict", "impersonation_forbidden"],
   },
   uploadImage: {
     method: "PUT",
@@ -112,11 +114,13 @@ export const COMPANY_ENDPOINTS = {
     form: ["file"],
     response: imageSchema,
     norm: COMPANY_NORM,
+    errors: ["forbidden", "validation", "impersonation_forbidden"],
   },
   removeImage: {
     method: "DELETE",
     path: "/company/:kind",
     norm: COMPANY_NORM,
+    errors: ["forbidden", "impersonation_forbidden"],
   },
   createBranch: {
     method: "POST",
@@ -124,6 +128,7 @@ export const COMPANY_ENDPOINTS = {
     request: branchInputSchema,
     response: branchSchema,
     norm: COMPANY_NORM,
+    errors: ["forbidden", "validation", "impersonation_forbidden"],
   },
   updateBranch: {
     method: "PATCH",
@@ -131,11 +136,13 @@ export const COMPANY_ENDPOINTS = {
     request: branchInputSchema.partial(),
     response: branchSchema,
     norm: COMPANY_NORM,
+    errors: ["forbidden", "not_found", "validation", "impersonation_forbidden"],
   },
   removeBranch: {
     method: "DELETE",
     path: "/company/branches/:id",
     norm: COMPANY_NORM,
+    errors: ["forbidden", "not_found", "impersonation_forbidden"],
   },
 } as const satisfies EndpointMap
 
