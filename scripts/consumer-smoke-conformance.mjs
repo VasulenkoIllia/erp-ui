@@ -12,6 +12,8 @@ import path from "node:path"
 
 const FIXTURES = "apps/demo/src/kit/conformance.fixtures.ts"
 const SERVER_START_TIMEOUT_MS = 60_000
+/** Моки, яких немає ні в пакунку `mocks`, ні в модулях, а дані самоперевірки їх беруть. */
+export const CONFORMANCE_MOCK_ITEMS = ["lib/mock-views"]
 
 /** Шляхи реєстру → шляхи проекту, як їх переписує CLI shadcn. */
 const PROJECT_PATHS = [
@@ -29,6 +31,15 @@ export function toProjectPaths(source) {
     throw new Error(`${FIXTURES}: шлях реєстру, якого в проекті немає`)
   return text
 }
+
+/** Файли реєстру, які імпортують дані самоперевірки: `lib/mocks`, `modules/B1-contacts/mocks`. */
+export const fixtureImports = (source) => [
+  ...new Set(
+    [...source.matchAll(/from "@\/registry\/([^"]+)"/g)].map(
+      ([, name]) => name,
+    ),
+  ),
+]
 
 /** Рядок `{ url, password }`, який сервер друкує, коли готовий. */
 function readyLine(child) {

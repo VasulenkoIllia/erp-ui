@@ -45,7 +45,10 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { readRegistry } from "../registry/tools/erp-ui-kit-lib.mjs"
-import { checkConformance } from "./consumer-smoke-conformance.mjs"
+import {
+  checkConformance,
+  CONFORMANCE_MOCK_ITEMS,
+} from "./consumer-smoke-conformance.mjs"
 import { auditProject } from "./deps-watch.mjs"
 import {
   repinShadcnAfterInit,
@@ -253,9 +256,12 @@ async function fullInstall(source) {
   const addAll = (atRef) =>
     shadcn(
       "add",
-      ...[...BUNDLES, ...uiItems, ...modules.map((it) => it.name)].map(
-        (name) => (source ? source.url(name) : `${repo}/${name}#${atRef}`),
-      ),
+      ...[
+        ...BUNDLES,
+        ...uiItems,
+        ...modules.map((it) => it.name),
+        ...(source ? CONFORMANCE_MOCK_ITEMS : []),
+      ].map((name) => (source ? source.url(name) : `${repo}/${name}#${atRef}`)),
       "-y",
       "--overwrite",
     )
