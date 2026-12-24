@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import {
   chooseInSubmenu,
+  clickMenuItem,
   expectNoA11yViolations,
   openWith,
   topbarUserMenu,
@@ -139,7 +140,7 @@ test.describe("оболонка: десктоп", () => {
     }
 
     await open()
-    await page.getByRole("menuitemradio", { name: "Темна" }).click()
+    await clickMenuItem(page.getByRole("menuitemradio", { name: "Темна" }))
     await expect(html).toHaveClass(/\bdark\b/)
 
     await open()
@@ -151,7 +152,9 @@ test.describe("оболонка: десктоп", () => {
     await expect(html).toHaveAttribute("data-density", "compact")
 
     await open()
-    await page.getByRole("menuitemcheckbox", { name: "Темний сайдбар" }).click()
+    await clickMenuItem(
+      page.getByRole("menuitemcheckbox", { name: "Темний сайдбар" }),
+    )
     await expect(html).toHaveAttribute("data-sidebar", "dark")
   })
 

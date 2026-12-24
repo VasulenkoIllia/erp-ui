@@ -276,7 +276,8 @@ jobs:
     needs: delivery-changes
     if: needs.delivery-changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Два оновлення поспіль ростуть із кожним елементом: на повільному раннері вже 27 хв 30 с.
+    timeout-minutes: 45
     steps:
       # Уся історія з тегами: проект ставиться з попереднього тегу цієї копії, без GitHub.
       - uses: actions/checkout@v7

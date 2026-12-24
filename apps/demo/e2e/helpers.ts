@@ -60,6 +60,19 @@ export const topbarUserMenu = (page: Page) =>
     .locator('[data-slot="topbar"]')
     .getByRole("button", { name: /Меню користувача/ })
 
+/**
+ * Клік по пункту щойно відкритого меню топбара. Поки меню з'являється, пункт рухається: після трьох
+ * «not stable» Playwright сам прокручує сторінку, меню при липкій шапці підскакує, і клік влучає повз.
+ * Тож спершу — кінець анімації меню.
+ */
+export async function clickMenuItem(item: Locator): Promise<void> {
+  await item.evaluate(async (element) => {
+    const menu = element.closest("[role=menu]") ?? element
+    await Promise.allSettled(menu.getAnimations().map((a) => a.finished))
+  })
+  await item.click()
+}
+
 /** Мова з меню користувача. */
 export async function chooseLanguage(page: Page, name: string): Promise<void> {
   await topbarUserMenu(page).click()
