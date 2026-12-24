@@ -272,7 +272,7 @@ export function createMeHandlers({
     }),
 
     mockEndpoint(baseUrl, AUTH_ENDPOINTS.me, ({ request }) => {
-      const user = currentMockUser()
+      const user = currentMockUser(request)
       if (!user) return unauthenticated()
       // Як сервер (ADR-0002 §5): з компанією, до якої доступу немає, — відмова навіть у профілі;
       // під «Увійти як…» — і з іншою компанією людини (ADR-0034).

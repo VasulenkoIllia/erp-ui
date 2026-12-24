@@ -26,7 +26,8 @@ export const CLIENT_ERROR_CODES = [
   "factor_setup_required",
 ] as const satisfies readonly KnownApiErrorCode[]
 
-type ServerApiErrorCode = Exclude<
+/** Коди, які шле сервер: ключі `API_ERROR_STATUS`. */
+export type ServerApiErrorCode = Exclude<
   KnownApiErrorCode,
   (typeof CLIENT_ERROR_CODES)[number]
 >

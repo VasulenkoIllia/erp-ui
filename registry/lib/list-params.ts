@@ -5,6 +5,8 @@
  *   сторінку не обрізає. Стеля ресурсу — `MAX_PER_PAGE`; службові стрічки (журнал аудиту, сповіщення,
  *   сесії, входи, доставки вебхуків) мають свою, `FEED_MAX_PER_PAGE`. Клієнт кіта більше не просить:
  *   `getMany` ділить добірку по `MAX_PER_PAGE`.
+ * - `page` і `perPage` — цілі від 1 (ADR-0126): не число чи дріб — `invalid`, менше 1 — `too_small`.
+ *   Порожній параметр — як відсутній.
  * - Фільтр за полем, якого ресурс не має, — 422 `validation` з кодом `unknown_field` біля ключа, як він
  *   прийшов: `{ salary_gte: "unknown_field" }`. Сортування за таким полем — `{ sort: "unknown_field" }`,
  *   сума (`sumOf`) — `{ sumOf: "unknown_field" }`. Сервер невідомого не пропускає: помилка в назві дала б
@@ -28,12 +30,23 @@ export const FEED_MAX_PER_PAGE = 100
 /** Параметр пошуку списку: поле ресурсу так не називають. */
 const SEARCH_PARAM = "q"
 const SORT_PARAM = "sort"
+const PAGE_PARAM = "page"
 const PER_PAGE_PARAM = "perPage"
+
+/** Код помилки `page` чи `perPage`: ціле число від 1 до `max`; без значення — помилки немає. */
+function pageNumberError(value: string | null, max?: number): string | null {
+  if (!value) return null
+  const number = Number(value)
+  if (!/^-?\d+$/.test(value) || !Number.isSafeInteger(number))
+    return FIELD_ERROR_CODES.invalid
+  if (number < 1) return FIELD_ERROR_CODES.tooSmall
+  return max !== undefined && number > max ? FIELD_ERROR_CODES.tooLarge : null
+}
 
 /**
  * Помилки параметрів списку для відповіді 422 або `null`, коли все гаразд. `fields` — поля ресурсу, за
- * якими він фільтрує, сортує й рахує суми; `null` — ресурс їх не називає, тож перевіряється лише розмір
- * сторінки. `maxPerPage` — стеля адреси, коли вона менша за загальну.
+ * якими він фільтрує, сортує й рахує суми; `null` — ресурс їх не називає, тож перевіряються лише номер і
+ * розмір сторінки. `maxPerPage` — стеля адреси, коли вона менша за загальну.
  */
 export function listParamErrors(
   sp: URLSearchParams,
@@ -42,8 +55,10 @@ export function listParamErrors(
 ): Record<string, string> | null {
   // Map, а не об'єкт: ключ запиту на кшталт `__proto__` теж має стати помилкою.
   const errors = new Map<string, string>()
-  if (Number(sp.get(PER_PAGE_PARAM)) > maxPerPage)
-    errors.set(PER_PAGE_PARAM, FIELD_ERROR_CODES.tooLarge)
+  const page = pageNumberError(sp.get(PAGE_PARAM))
+  if (page) errors.set(PAGE_PARAM, page)
+  const perPage = pageNumberError(sp.get(PER_PAGE_PARAM), maxPerPage)
+  if (perPage) errors.set(PER_PAGE_PARAM, perPage)
   if (fields) {
     for (const key of new Set(sp.keys()))
       if (

@@ -51,6 +51,17 @@ describe("listParamErrors", () => {
     ).toBeNull()
   })
 
+  it.each([
+    ["page=abc&perPage=1.5", { page: "invalid", perPage: "invalid" }],
+    ["page=1e2", { page: "invalid" }],
+    ["page=99999999999999999999", { page: "invalid" }],
+    ["page=0&perPage=-1", { page: "too_small", perPage: "too_small" }],
+    ["page=&perPage=", null],
+    ["page=3&perPage=1", null],
+  ])("номер і розмір сторінки — цілі від 1: %s", (search, expected) => {
+    expect(listParamErrors(query(search), null)).toEqual(expected)
+  })
+
   it("невідоме поле фільтра — unknown_field біля ключа, як він прийшов", () => {
     expect(
       listParamErrors(query("salary_gte=10&amount_gte=5&name=a"), FIELDS),
@@ -108,7 +119,7 @@ describe("listParamErrors", () => {
     })
   })
 
-  it("ресурс полів не називає — перевіряється лише розмір сторінки", () => {
+  it("ресурс полів не називає — перевіряються лише номер і розмір сторінки", () => {
     expect(listParamErrors(query("salary=1&sort=salary"), null)).toBeNull()
   })
 })

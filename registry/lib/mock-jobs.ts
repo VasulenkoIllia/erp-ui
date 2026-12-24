@@ -469,7 +469,7 @@ export function createJobHandlers({
   ): Promise<Response | { job: MockJob; permissions: string[] }> {
     const early = await applyScenario(scenarioFor(MOCK_JOBS_RESOURCE))
     if (early) return early
-    const user = currentMockUser()
+    const user = currentMockUser(request)
     if (!user) return unauthenticated()
     const access = mockRequestPermissions(request, user)
     if (access instanceof Response) return access

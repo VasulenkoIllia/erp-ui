@@ -295,7 +295,7 @@ async function fullInstall(source) {
       throw new Error(`erp/phone-input: немає імпорту ${expected}`)
   }
 
-  if (source) checkModulesVerbatim(dir)
+  if (source) checkVerbatim(dir)
 
   await exec("pnpm", ["typecheck"])
   await checkTokensInProject(dir)
@@ -400,12 +400,15 @@ async function checkMocksOutOfProduction(dir) {
   }
 }
 
-/** Модулі, а також фоновий файл web push: браузер не зареєструє його, якщо файл загубився. */
-const VERBATIM_TARGETS = ["~/src/modules/", "~/public/"]
+/** Модулі, перевірка бекенду, а також фоновий файл web push: браузер не зареєструє його, якщо файл загубився. */
+const VERBATIM_TARGETS = ["~/src/modules/", "~/src/conformance/", "~/public/"]
 
-/** Файли модулів у проекті — ті самі, що в робочій копії: shadcn нічого в них не переписав. */
-function checkModulesVerbatim(dir) {
-  for (const item of modules)
+/** Файли модулів і перевірки бекенду в проекті — ті самі, що в робочій копії: shadcn нічого в них не переписав. */
+function checkVerbatim(dir) {
+  for (const item of [
+    ...modules,
+    ...registry.items.filter((it) => it.name === "tools/conformance"),
+  ])
     for (const file of item.files) {
       if (!VERBATIM_TARGETS.some((prefix) => file.target?.startsWith(prefix)))
         continue
@@ -415,7 +418,7 @@ function checkModulesVerbatim(dir) {
       )
       if (installed !== readFileSync(path.join(root, file.path), "utf8"))
         throw new Error(
-          `${file.path}: у проекті файл модуля інший, ніж у реєстрі (ADR-0025)`,
+          `${file.path}: у проекті файл інший, ніж у реєстрі (ADR-0025)`,
         )
     }
 }

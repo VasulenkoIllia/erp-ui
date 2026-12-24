@@ -134,8 +134,17 @@ function responseText(endpoint: Endpoint): string {
     : code(schemaText(endpoint.response))
 }
 
+/** `—` — коди адреси ще не описано: чого чекати, каже ADR зі стовпця «Норма». */
+const errorsText = ({ errors }: Endpoint): string =>
+  errors ? errors.map(code).join(", ") : "—"
+
 /** Довший опис, що повторюється в таблиці, пишемо раз: далі — посилання на першу адресу з ним. */
 const REPEAT_MIN_LENGTH = 100
+
+const ACCESS_NAMES = {
+  guest: "без входу",
+  "signing-in": "між кроками входу",
+} as const satisfies Record<NonNullable<Endpoint["access"]>, string>
 
 const COLUMN_NAMES = { request: "тіло", response: "відповідь" } as const
 type Column = keyof typeof COLUMN_NAMES
@@ -155,13 +164,16 @@ function endpointTable(endpoints: EndpointMap): string[] {
       : `як ${COLUMN_NAMES[seen.column]} ${seen.address}`
   }
   return [
-    "| Адреса | Тіло запиту | Відповідь | Норма |",
-    "| --- | --- | --- | --- |",
+    "| Адреса | Тіло запиту | Відповідь | Помилки | Норма |",
+    "| --- | --- | --- | --- | --- |",
     ...Object.values(endpoints).map((endpoint) => {
       const address = `\`${endpoint.method} ${endpoint.path}\``
       const request = once(requestText(endpoint), address, "request")
       const response = once(responseText(endpoint), address, "response")
-      return `| ${address} | ${request} | ${response} | ${endpoint.norm} |`
+      const access = endpoint.access
+        ? ` (${ACCESS_NAMES[endpoint.access]})`
+        : ""
+      return `| ${address}${access} | ${request} | ${response} | ${errorsText(endpoint)} | ${endpoint.norm} |`
     }),
   ]
 }
@@ -200,6 +212,12 @@ const HEADER = [
   "поруч із картою адрес: стовпці «Тіло запиту» й «Відповідь» показують лише поля верхнього рівня, `?` позначає",
   "необов'язкове поле, `…` — поля розширення проекту.",
   "",
+  "Позначка «без входу» — адреса працює без сесії; «між кроками входу» — для людини, що почала вхід. Решта, як і",
+  "друга група без початого входу, без сесії відповідає 401 `unauthenticated`. Стовпець",
+  "«Помилки» — коди відмов понад спільні для всіх (401 `unauthenticated`, 429 `rate_limited`, 5xx); `—` — коди",
+  "адреси ще не описано, чого чекати — у ADR зі стовпця «Норма». Чи сервер так і відповідає, перевіряє набір",
+  "`tools/conformance` (ADR-0126).",
+  "",
 ]
 
 const codeList = (codes: readonly string[]) =>
@@ -231,6 +249,8 @@ function errorsSection(): string[] {
     `- \`perPage\` понад ${String(MAX_PER_PAGE)} — 422 \`validation\`, \`fieldErrors: { perPage: "too_large" }\`; сторінку сервер не обрізає.`,
     `  Службові стрічки (журнал аудиту, сповіщення, сесії, входи, доставки вебхука, стрічка запису, «Мої справи»,`,
     `  збережені види) мають стелю ${String(FEED_MAX_PER_PAGE)} і понад неї відмовляють так само.`,
+    "- `page` і `perPage` — цілі від 1: не число чи дріб — 422 `invalid` біля параметра, менше 1 — `too_small`",
+    "  (ADR-0126); порожній параметр — як відсутній.",
     "- Фільтр за полем, якого ресурс не має, — 422 `validation` з `unknown_field` біля ключа, як він прийшов",
     '  (`{ salary_gte: "unknown_field" }`); сортування за таким полем — `{ sort: "unknown_field" }`, сума —',
     '  `{ sumOf: "unknown_field" }`.',

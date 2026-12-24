@@ -146,7 +146,8 @@ export function filterMockRecords<T extends MockRecord>(
 /**
  * Поля ресурсу, за якими список фільтрує й сортує (ADR-0111): ключі схеми запису. `null` — схема не
  * простий об'єкт (перетворення `.transform`, об'єднання, `looseObject`): її полів не перелічити, тож мок
- * невідомого поля не відхиляє й перевіряє лише розмір сторінки. Бекенд відхиляє для кожного ресурсу.
+ * невідомого поля не відхиляє й перевіряє лише номер і розмір сторінки. Такому ресурсу поля називає `listFields`
+ * у `createResourceHandlers`. Бекенд відхиляє для кожного ресурсу.
  */
 export function mockListFields(schema: z.ZodType): ReadonlySet<string> | null {
   if (!(schema instanceof z.ZodObject)) return null
@@ -157,7 +158,7 @@ export function mockListFields(schema: z.ZodType): ReadonlySet<string> | null {
 
 /**
  * Відповідь 422 на параметри списку, яких сервер не приймає (ADR-0111), або `null`. `fields: null` —
- * свій список без переліку полів: перевіряється лише розмір сторінки; `maxPerPage` — його менша стеля.
+ * свій список без переліку полів: перевіряються лише номер і розмір сторінки; `maxPerPage` — його менша стеля.
  */
 export function invalidListParams(
   sp: URLSearchParams,

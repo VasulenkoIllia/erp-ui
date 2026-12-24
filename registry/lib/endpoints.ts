@@ -15,6 +15,7 @@
 import type { z } from "zod"
 
 import type { ApiClient, RequestOptions } from "@/registry/lib/api"
+import type { ServerApiErrorCode } from "@/registry/lib/api-errors"
 
 export type EndpointMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
@@ -37,6 +38,17 @@ export interface Endpoint {
   readonly response?: z.ZodType | EndpointResponseShape
   /** Рішення, що описує адресу: `ADR-0013`. */
   readonly norm: string
+  /**
+   * Хто звертається, крім людини з повною сесією (ADR-0126): `guest` — будь-хто без сесії (вхід, відновлення
+   * доступу, перевірка запрошення); `signing-in` — людина між кроками входу, а без початого входу — 401. Без
+   * поля адреса потребує повної сесії, інакше 401.
+   */
+  readonly access?: "guest" | "signing-in"
+  /**
+   * Коди відмов адреси (`lib/api-errors`) понад спільні для всіх 401, 429 і 5xx (ADR-0126); без поля — ще
+   * не описано.
+   */
+  readonly errors?: readonly ServerApiErrorCode[]
 }
 
 export type EndpointMap = Readonly<Record<string, Endpoint>>

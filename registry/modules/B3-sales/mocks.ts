@@ -62,6 +62,7 @@ import {
   type CalendarFieldOf,
 } from "@/lib/mock-documents"
 import { createBulkHandlers } from "@/lib/mock-jobs"
+import { mockListFields } from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import {
   bulkTransitionActions,
@@ -283,10 +284,12 @@ function createDocumentMocks<T extends SalesDocument & SalesDocumentDetail>(
       ),
       extension?.lineFields,
     )
+  const headerSchema = spec.schema(extension)
   const documents = createResourceHandlers<T>({
     resource,
     baseUrl,
-    schema: storedDocumentSchema<T>(spec.schema(extension), {
+    listFields: mockListFields(headerSchema),
+    schema: storedDocumentSchema<T>(headerSchema, {
       dueField,
       draftStatus: spec.draftStatus,
       lineShape: extensionShape(extension?.lineFields),

@@ -68,6 +68,7 @@ import {
   applyScenario,
   currentMockUser,
   errorResponse,
+  getMockSession,
   json,
   noContent,
   signInMock,
@@ -120,6 +121,12 @@ export interface MockResourceOptions<T extends MockRecord> {
   data: T[] | (() => T[])
   /** Поля для `q`. */
   searchFields?: (keyof T & string)[]
+  /**
+   * Поля, за якими список фільтрує, сортує й рахує суми: `mockListFields(схема шапки)`, коли `schema` —
+   * перетворення й сама їх не називає (документ, організація). Без них така помилка в назві поля пройшла б
+   * мовчки (ADR-0111, ADR-0126).
+   */
+  listFields?: ReadonlySet<string> | null
   baseUrl?: string
   /** Генератор id нових записів. */
   newId?: () => string
@@ -279,6 +286,8 @@ export function createResourceHandlers<T extends MockRecord>({
   schema,
   data,
   searchFields = [],
+  // `null` для схеми-перетворення: невідомого поля такий ресурс не відхиляє (`mockListFields`).
+  listFields = mockListFields(schema),
   baseUrl = API_PREFIX,
   newId = () => crypto.randomUUID(),
   label,
@@ -303,8 +312,6 @@ export function createResourceHandlers<T extends MockRecord>({
     throw new Error(`${resource}: \`personal\` потребує \`responsibleField\``)
   // Позначку заборон (ADR-0037) і поля `serverFields` веде сервер: з тіла запиту їх не беремо.
   const serverOnly = new Set<string>(["deniedActions", ...serverFields])
-  // `null` для схеми-перетворення: невідомого поля такий ресурс не відхиляє (`mockListFields`).
-  const listFields = mockListFields(schema)
   const fromClient = async (request: Request) =>
     Object.fromEntries(
       Object.entries((await request.json()) as Record<string, unknown>).filter(
@@ -376,7 +383,7 @@ export function createResourceHandlers<T extends MockRecord>({
   > {
     const early = await applyScenario(scenarioFor(resource))
     if (early) return early
-    const user = currentMockUser()
+    const user = currentMockUser(request)
     if (!user) {
       return errorResponse(401, {
         code: "unauthenticated",
@@ -431,7 +438,7 @@ export function createResourceHandlers<T extends MockRecord>({
   const pinStore = pins ? mockPinStore(resource) : null
   /** Закріплені поточним користувачем, у порядку закріплення. */
   const pinnedIds = () => {
-    const userId = currentMockUser()?.id
+    const userId = getMockSession()?.userId
     return pinStore && userId ? pinStore.ids(userId) : []
   }
   const withPin = (record: T, pinned: readonly string[]) =>
@@ -682,7 +689,7 @@ export function createResourceHandlers<T extends MockRecord>({
             return access instanceof Response ? access : null
           },
           exists: (id, request) => {
-            const user = currentMockUser()
+            const user = currentMockUser(request)
             if (!user) return false
             const scoped = mockRequestPermissions(request, user)
             return (
