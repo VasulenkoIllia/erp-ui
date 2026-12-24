@@ -55,6 +55,7 @@ import type {
   NumberingMocks,
 } from "@/lib/mock-numbering"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
+import { mockListFields } from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import {
   bulkTransitionActions,
@@ -298,15 +299,13 @@ export function createInvoicesMocks({
     creditNotes: () => creditNotes.db.all(),
   })
   const { settlement } = paymentsLink
-  const stored = storedDocumentSchema<InvoiceCard>(
-    invoiceSchemaFor(invoiceExtension),
-    {
-      dueField: "dueDate",
-      draftStatus: DEFAULT_INVOICE_STATUS,
-      totalSign: (record) => (record.status === REVERSAL_STATUS ? -1 : 1),
-      lineShape: extensionShape(invoiceExtension?.lineFields),
-    },
-  )
+  const headerSchema = invoiceSchemaFor(invoiceExtension)
+  const stored = storedDocumentSchema<InvoiceCard>(headerSchema, {
+    dueField: "dueDate",
+    draftStatus: DEFAULT_INVOICE_STATUS,
+    totalSign: (record) => (record.status === REVERSAL_STATUS ? -1 : 1),
+    lineShape: extensionShape(invoiceExtension?.lineFields),
+  })
   const invoices = createResourceHandlers<InvoiceCard>({
     resource: INVOICES,
     baseUrl,
@@ -316,6 +315,7 @@ export function createInvoicesMocks({
         ? { ...invoice, exchange: invoiceExchange(invoice, rates) }
         : invoice,
     ),
+    listFields: mockListFields(headerSchema),
     data: fixtures,
     searchFields: ["number", "clientName"],
     titleField: "clientName",

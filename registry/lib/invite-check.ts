@@ -41,6 +41,7 @@ export const INVITE_CHECK_ENDPOINTS = {
     request: z.object({ token: z.string() }),
     response: inviteSchema,
     norm: INVITE_CHECK_NORM,
+    access: "guest",
   },
   /** Застарілий шлях із токеном в адресі: лише для сервера без `check`; прибрати в 2.0. */
   legacy: {
@@ -48,6 +49,7 @@ export const INVITE_CHECK_ENDPOINTS = {
     path: "/auth/invite",
     response: inviteSchema,
     norm: INVITE_CHECK_NORM,
+    access: "guest",
   },
 } as const satisfies EndpointMap
 

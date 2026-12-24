@@ -31,6 +31,7 @@ import {
 } from "@/lib/mock-documents"
 import type { NumberingMocks } from "@/lib/mock-numbering"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
+import { mockListFields } from "@/lib/mock-records"
 import {
   createTransitionHandlers,
   documentDeniedActions,
@@ -243,10 +244,12 @@ export function createCreditNoteHandlers({
     invoices,
     creditNotes: () => notes.db.all(),
   }
+  const headerSchema = creditNoteSchemaFor(extension)
   const notes = createResourceHandlers<CreditNoteCard>({
     resource: CREDIT_NOTES,
     baseUrl,
-    schema: storedCreditNoteSchema(creditNoteSchemaFor(extension), stores),
+    schema: storedCreditNoteSchema(headerSchema, stores),
+    listFields: mockListFields(headerSchema),
     data: () =>
       withMockValues(
         withTransitionSamples(

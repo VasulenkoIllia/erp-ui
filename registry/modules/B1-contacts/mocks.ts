@@ -16,6 +16,7 @@
 import { z } from "zod"
 
 import { extensionAuditOptions, withMockValues } from "@/lib/extension-fields"
+import { mockListFields } from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import type { MockTrashBin, MockTrashSeed } from "@/lib/mock-trash"
 import { createResourceHandlers, mockRecordTitle } from "@/lib/mocks"
@@ -29,6 +30,7 @@ import {
   contactSchemaFor,
   ORGANIZATIONS,
   organizationCardSchemaFor,
+  organizationSchemaFor,
   RESPONSIBLE_ID,
   responsibleExtensionField,
   SEGMENTS,
@@ -212,6 +214,7 @@ export function createContactsMocks({
     resource: ORGANIZATIONS,
     baseUrl,
     schema: storedOrganizationSchema(extension?.organizations),
+    listFields: mockListFields(organizationSchemaFor(extension?.organizations)),
     data: () =>
       withMockValues(
         withStatusSamples(

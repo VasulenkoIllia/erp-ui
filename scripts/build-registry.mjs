@@ -74,6 +74,7 @@ const REQUIRED_PEERS = {
 /** Пакети лише для розробки й тестів (моки, e2e): у devDependencies, не в збірку застосунку. */
 const DEV_PACKAGES = new Set([
   "msw",
+  "vitest",
   "@playwright/test",
   "@axe-core/playwright",
 ])
@@ -109,6 +110,27 @@ const MODULE_FILES = [
   "i18n/ru.json",
   "i18n/de.json",
 ]
+
+/** Опис ресурсів модуля для перевірки бекенду (`tools/conformance`, ADR-0126). */
+const CONFORMANCE_FILE = "conformance.ts"
+/**
+ * Модулі, що були до набору й ще не мають опису. Перелік лише коротшає: новий модуль приходить із описом у тому
+ * самому кроці.
+ */
+const MODULES_WITHOUT_CONFORMANCE = new Set([
+  "A1-company",
+  "A2-users",
+  "A4-import-export",
+  "A5-audit",
+  "A6-dictionaries",
+  "B2-deals",
+  "B3-sales",
+  "I1-tasks",
+  "K2-invoices",
+  "K4-payments",
+  "N1-timeline",
+  "N5-notifications",
+])
 
 function codeFiles() {
   const files = []
@@ -305,7 +327,12 @@ function build() {
 
   const items = []
   for (const [name, cfg] of Object.entries(BUNDLE_ITEMS)) {
-    const included = (cfg.include ?? []).map(closure)
+    const included = [
+      ...new Set([
+        ...(cfg.include ?? []),
+        ...bundleImports(name, cfg.files, problems),
+      ]),
+    ].map(closure)
     const names = [...new Set(included.flatMap((c) => c.names))]
     const packages = new Set([
       ...(cfg.dependencies ?? []),
@@ -531,6 +558,13 @@ function moduleEntryProblems(base, files) {
   for (const required of MODULE_FILES)
     if (!files.includes(required))
       problems.push(`${base}: немає ${required} (SPEC §17)`)
+  const hasConformance = files.includes(CONFORMANCE_FILE)
+  if (MODULES_WITHOUT_CONFORMANCE.has(path.basename(base)) === hasConformance)
+    problems.push(
+      hasConformance
+        ? `${base}: ${CONFORMANCE_FILE} уже є — приберіть модуль із MODULES_WITHOUT_CONFORMANCE`
+        : `${base}: немає ${CONFORMANCE_FILE} — опису ресурсів для перевірки бекенду (ADR-0126)`,
+    )
   const index = path.join(root, base, "index.ts")
   if (!existsSync(index)) return problems
   const src = readFileSync(index, "utf8")
@@ -589,6 +623,35 @@ function isOwnModuleFile(rel, spec, files) {
       files.includes(`${target}${ext}`),
     )
   )
+}
+
+/**
+ * Спільні файли, які імпортує код збірного елемента (`tools/conformance`): лягають у проект разом із ним. Код, як у
+ * модулі, копіюється як є, тож імпортує кіт шляхами проекту, а свої файли — відносно.
+ */
+function bundleImports(name, files, problems) {
+  const targets = new Set(files.map((f) => f.target.replace(/\.tsx?$/, "")))
+  const shared = new Set()
+  for (const f of files.filter((file) => /\.tsx?$/.test(file.path)))
+    for (const spec of existsSync(path.join(root, f.path))
+      ? importsOf(f.path)
+      : []) {
+      if (spec.startsWith("@/")) {
+        const layer = sharedLayerOf(spec)
+        if (layer) shared.add(layer)
+        else
+          problems.push(
+            `${f.path}: імпорт «${spec}» — у елементі ${name} лише шляхи проекту до файлів кіта (@/lib/…)`,
+          )
+      } else if (
+        spec.startsWith(".") &&
+        !targets.has(path.posix.join(path.posix.dirname(f.target), spec))
+      )
+        problems.push(
+          `${f.path}: відносний імпорт «${spec}» — файлу немає в елементі ${name}`,
+        )
+    }
+  return shared
 }
 
 /** `@/components/ui/button` → `ui/button`; не файл кіта першого рівня — `null`. */

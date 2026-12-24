@@ -204,19 +204,21 @@ const SIGN_IN_NORM = "ADR-0010"
 const IMPERSONATION_NORM = "ADR-0011"
 const SECURITY_POLICY_NORM = "ADR-0012"
 
-/** Адреси входу й профілю (перелік — ADR-0109). */
+/** Адреси входу й профілю (перелік — ADR-0109); `access` — хто звертається без повної сесії (ADR-0126). */
 export const AUTH_ENDPOINTS = {
   me: {
     method: "GET",
     path: "/me",
     response: meSchema,
     norm: AUTH_MODEL_NORM,
+    errors: ["forbidden"],
   },
   methods: {
     method: "GET",
     path: "/auth/methods",
     response: authMethodsSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   login: {
     method: "POST",
@@ -224,6 +226,13 @@ export const AUTH_ENDPOINTS = {
     request: loginRequestSchema,
     response: loginResultSchema,
     norm: AUTH_MODEL_NORM,
+    access: "guest",
+    errors: [
+      "unauthenticated",
+      "account_blocked",
+      "ip_not_allowed",
+      "captcha_required",
+    ],
   },
   start: {
     method: "POST",
@@ -231,6 +240,7 @@ export const AUTH_ENDPOINTS = {
     request: loginStartRequestSchema,
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   challengeSend: {
     method: "POST",
@@ -238,6 +248,7 @@ export const AUTH_ENDPOINTS = {
     request: z.object({ method: z.enum(AUTH_FACTORS) }),
     response: challengeSchema,
     norm: SIGN_IN_NORM,
+    access: "signing-in",
   },
   challengeVerify: {
     method: "POST",
@@ -245,6 +256,7 @@ export const AUTH_ENDPOINTS = {
     request: challengeVerifyRequestSchema,
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "signing-in",
   },
   link: {
     method: "POST",
@@ -252,12 +264,14 @@ export const AUTH_ENDPOINTS = {
     request: z.object({ token: z.string() }),
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   passkeyOptions: {
     method: "POST",
     path: "/auth/passkey/options",
     response: passkeyOptionsSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   passkeyVerify: {
     method: "POST",
@@ -269,12 +283,14 @@ export const AUTH_ENDPOINTS = {
     }),
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   /** Перехід браузера, а не запит клієнта: адресу збирає `ssoUrl`, додаючи `?returnTo=`. */
   ssoStart: {
     method: "GET",
     path: "/auth/sso/:provider/start",
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   passwordForgot: {
     method: "POST",
@@ -284,6 +300,7 @@ export const AUTH_ENDPOINTS = {
       captchaToken: z.string().optional(),
     }),
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   passwordReset: {
     method: "POST",
@@ -291,6 +308,7 @@ export const AUTH_ENDPOINTS = {
     request: z.object({ token: z.string(), password: z.string() }),
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   inviteAccept: {
     method: "POST",
@@ -298,6 +316,7 @@ export const AUTH_ENDPOINTS = {
     request: inviteAcceptRequestSchema,
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   signUp: {
     method: "POST",
@@ -305,6 +324,7 @@ export const AUTH_ENDPOINTS = {
     request: signUpRequestSchema,
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "guest",
   },
   passwordChangeRequired: {
     method: "POST",
@@ -312,6 +332,7 @@ export const AUTH_ENDPOINTS = {
     request: z.object({ password: z.string() }),
     response: loginResultSchema,
     norm: SIGN_IN_NORM,
+    access: "signing-in",
   },
   reauth: {
     method: "POST",
@@ -326,7 +347,12 @@ export const AUTH_ENDPOINTS = {
     response: expiresSchema,
     norm: SIGN_IN_NORM,
   },
-  logout: { method: "POST", path: "/auth/logout", norm: AUTH_MODEL_NORM },
+  logout: {
+    method: "POST",
+    path: "/auth/logout",
+    norm: AUTH_MODEL_NORM,
+    access: "guest",
+  },
   changePassword: {
     method: "POST",
     path: "/me/password",
@@ -367,11 +393,13 @@ export const AUTH_ENDPOINTS = {
     path: "/auth/factor-setup/complete",
     response: loginResultSchema,
     norm: SECURITY_POLICY_NORM,
+    access: "signing-in",
   },
   recoveryRequest: {
     method: "POST",
     path: "/auth/recovery-request",
     request: z.object({ comment: z.string() }),
     norm: SECURITY_POLICY_NORM,
+    access: "signing-in",
   },
 } as const satisfies EndpointMap

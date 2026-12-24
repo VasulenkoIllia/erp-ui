@@ -4691,6 +4691,25 @@ const CHECK_TOKENS_FILES = [
   },
 ]
 
+/** Перевірка бекенду (ADR-0126): файли копіюються як є, спільні файли кіта — з їхніх імпортів. */
+const CONFORMANCE_FILES = [
+  "conformance",
+  "conformance-company",
+  "conformance-cookies",
+  "conformance-driver",
+  "conformance-groups",
+  "conformance-http",
+  "conformance-lists",
+  "conformance-platform",
+  "conformance-records",
+  "conformance-scenario",
+  "conformance-seed",
+  "conformance-session",
+].map((name) => ({
+  path: `registry/tools/conformance/${name}.ts`,
+  target: `~/src/conformance/erp-ui/${name}.ts`,
+}))
+
 /**
  * Модулі (шар 5, ADR-0025): ключ — `modules/<ID>-<назва>`, файли — уся тека
  * `registry/modules/<ID>-<назва>/` (у проекті — `src/modules/…`), спільні елементи — з імпортів.
@@ -5062,6 +5081,17 @@ export const BUNDLE_ITEMS = {
     files: [{ path: "registry/tools/e2e.ts", target: "~/e2e/erp-ui.ts" }],
     dependencies: ["@playwright/test", "@axe-core/playwright"],
     docs: "Помічники e2e — e2e/erp-ui.ts (не правте); свої (користувачі моків, ширини) — у своєму файлі поруч.",
+  },
+  "tools/conformance": {
+    layer: "tools",
+    title: "Перевірка бекенду",
+    description:
+      "src/conformance/erp-ui/ для Vitest: describeConformance({ baseUrl, password, resources }) ганяє сценарії контракту на сервері проекту з тестовою базою — вхід і сесія, cookie, службові адреси, компанія запиту й запису, список (пошук, фільтри, діапазон, сортування, сторінки, підсумки), запис (створення, обов'язкові поля, версія й 409, видалення, права); кожна відповідь звіряється зі схемою адреси, відмова — з кодом і статусом, 5xx — завжди вада; драйвер: свій вхід, адреса застосунку, адреси, яких проект не має, пропущені сценарії з причиною; conformanceSeed — дві компанії, ролі й люди для засіву; описи ресурсів модулів — modules/<ID>/conformance.ts (ADR-0126).",
+    status: "beta",
+    spec: ["§17", "§18.4"],
+    files: CONFORMANCE_FILES,
+    dependencies: ["vitest"],
+    docs: "Перевірка бекенду: файли src/conformance/erp-ui/ не правте, свій драйвер — поруч, src/conformance/backend.conformance.ts; порядок — посібник кіта, «Перевірка бекенду».",
   },
 }
 

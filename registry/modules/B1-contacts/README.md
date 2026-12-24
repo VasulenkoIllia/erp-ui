@@ -82,6 +82,7 @@ setupWorker(...platformHandlers, ...createSavedViewHandlers(), ...createListSett
 - Поля розширення в журналі «було → стало» — з підписом поля, значення зі списку — підписом мовою фікстур, запис із довідника (`type: "record"`) — назвою з довідника моків (`extensionAuditOptions` з `lib/extension-fields`, `mockRecordTitle` з `lib/mocks`).
 - Моки беруть лише дані розширення без компонентів (`ContactsMockExtension`): файл полів проекту окремо від компонентів слотів.
 - Кошик: `createContactsMocks({ …, trash: { bin: trash.bin } })`, де `trash = createTrashMocks()` з `@/lib/mock-trash` — один на застосунок, його `handlers` теж у `setupWorker`; `trash.deleted` — записи засіву, що лежать у кошику з першого запиту.
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `contactsConformance` з `conformance.ts` — контакти, організації й сегменти для `resources` драйвера, поодинці — `contactProbe`, `organizationProbe`, `segmentProbe`. Схему з розширенням і його обов'язкові поля проект додає поверх опису.
 
 ## Оновлення
 
