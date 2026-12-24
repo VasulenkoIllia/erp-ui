@@ -178,6 +178,7 @@ const RELEASES_WITH_STEPS_IN_INTRO = [
   { from: "1.7.0", to: "1.7.1", firstStep: "Поле фото" },
   { from: "1.7.1", to: "1.8.0", firstStep: "Мови інтерфейсу" },
   { from: "1.8.0", to: "1.9.0", firstStep: "Мови проекту" },
+  { from: "1.9.0", to: "1.10.0", firstStep: "Своя обробка `AuthFormFailure`" },
 ]
 
 for (const { from, to, firstStep } of RELEASES_WITH_STEPS_IN_INTRO) {

@@ -1,6 +1,6 @@
 {
   "name": "erp-ui",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -29,6 +29,7 @@
     "adr-index": "node scripts/adr-index.mjs",
     "api-docs": "pnpm --filter @erp-ui/demo exec vitest run src/kit/api-reference.test.ts -u",
     "consumer-smoke": "node scripts/consumer-smoke.mjs",
+    "compare:release": "node scripts/compare-release.mjs",
     "upgrade-smoke": "node scripts/upgrade-smoke.mjs",
     "workspace-smoke": "node scripts/workspace-smoke.mjs",
     "light-smoke": "node scripts/light-smoke.mjs"
