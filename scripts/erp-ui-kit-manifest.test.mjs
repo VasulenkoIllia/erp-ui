@@ -23,6 +23,7 @@ import {
   isPlainRelativePath,
   KitError,
   parseArgs,
+  readRegistry,
   registryFingerprint,
 } from "../registry/tools/erp-ui-kit-lib.mjs"
 import {
@@ -338,40 +339,141 @@ test("pruneOrphans: незмінені під git видаляє; змінені
   assert.ok(existsSync(path.join(outside, "dir/victim.ts")))
 })
 
-test("registryFingerprint: той самий уміст — той самий відбиток; змінений файл — інший; шлях поза кітом — помилка", () => {
-  const registry = {
+/** Кіт із поділеним реєстром (ADR-0125): `a.ts` і `b.ts` — у корені, `c.ts` — лише в частині. */
+const SPLIT_KIT = {
+  "registry.json": JSON.stringify({
+    homepage: "https://github.com/acme/kit",
+    include: ["registry/registry.json"],
     items: [
-      { files: [{ path: "registry/b.ts" }, { path: "registry/a.ts" }] },
-      { files: [{ path: "registry/a.ts" }] },
+      {
+        name: "base",
+        files: [{ path: "registry/b.ts" }, { path: "registry/a.ts" }],
+      },
+      { name: "ui/a", files: [{ path: "registry/a.ts" }] },
     ],
-  }
-  const files = {
-    "registry.json": JSON.stringify(registry),
-    "registry/a.ts": "a",
-    "registry/b.ts": "b",
-  }
-  const one = registryFingerprint(tree(files), registry)
-  assert.match(one, /^[0-9a-f]{64}$/)
-  assert.equal(registryFingerprint(tree(files), registry), one)
-  assert.notEqual(
-    registryFingerprint(tree({ ...files, "registry/b.ts": "b2" }), registry),
-    one,
+  }),
+  "registry/registry.json": JSON.stringify({
+    items: [{ name: "erp/c", files: [{ path: "c.ts" }, { path: "a.ts" }] }],
+  }),
+  "registry/a.ts": "a",
+  "registry/b.ts": "b",
+  "registry/c.ts": "c",
+}
+
+const fingerprintOf = (files) => {
+  const dir = tree(files)
+  return registryFingerprint(dir, readRegistry(dir))
+}
+
+test("readRegistry: корінь і частина одним списком, шляхи файлів — від кореня кіта", () => {
+  const registry = readRegistry(tree(SPLIT_KIT))
+  assert.deepEqual(registry, {
+    homepage: "https://github.com/acme/kit",
+    sources: ["registry.json", "registry/registry.json"],
+    items: [
+      {
+        name: "base",
+        files: [{ path: "registry/b.ts" }, { path: "registry/a.ts" }],
+      },
+      { name: "ui/a", files: [{ path: "registry/a.ts" }] },
+      {
+        name: "erp/c",
+        files: [{ path: "registry/c.ts" }, { path: "registry/a.ts" }],
+      },
+    ],
+  })
+  // Реєстр без поділу (версії до v1.9.0 включно) читається так само.
+  const single = readRegistry(
+    tree({ "registry.json": '{"items":[{"name":"base"}]}' }),
   )
-  // Шлях поза кітом, файла немає, посилання на файл поза архівом — помилка, без читання.
-  const outside = tree({ "secret.txt": "s" })
-  const linked = tree(files)
-  symlinkSync(
-    path.join(outside, "secret.txt"),
-    path.join(linked, "registry/c.ts"),
+  assert.deepEqual(single, {
+    homepage: undefined,
+    sources: ["registry.json"],
+    items: [{ name: "base", files: [] }],
+  })
+  // Частина, що посилається на себе чи на корінь: читання скінчується, кожен файл — раз.
+  const cyclic = readRegistry(
+    tree({
+      "registry.json": '{"include":["r/registry.json"],"items":[]}',
+      "r/registry.json": '{"include":["registry.json"],"items":[]}',
+    }),
   )
-  for (const [dir, file] of [
-    [tree(files), "../outside.ts"],
-    [tree(files), "registry/missing.ts"],
-    [tree(files), "registry/a.ts/under-file.ts"],
-    [linked, "registry/c.ts"],
+  assert.deepEqual(cyclic.sources, ["registry.json", "r/registry.json"])
+})
+
+test("readRegistry: частини немає, вона поза кітом чи посиланням — помилка, без читання", () => {
+  const outside = tree({ "registry.json": '{"items":[]}' })
+  const linked = tree({
+    "registry.json": '{"include":["linked/registry.json"],"items":[]}',
+  })
+  symlinkSync(outside, path.join(linked, "linked"))
+  for (const dir of [
+    tree({ "registry.json": '{"include":["../registry.json"],"items":[]}' }),
+    tree({ "registry.json": '{"include":["r/registry.json"],"items":[]}' }),
+    tree({
+      "registry.json": '{"include":["/r/registry.json"],"items":[]}',
+      "r/registry.json": '{"items":[]}',
+    }),
+    // Файл частини — поза її текою: шлях у кіті є, але CLI читає його від теки частини.
+    tree({
+      "registry.json": '{"include":["r/registry.json"],"items":[]}',
+      "r/registry.json": '{"items":[{"files":[{"path":"../a.ts"}]}]}',
+      "a.ts": "a",
+    }),
+    linked,
   ])
     assert.throws(
-      () => registryFingerprint(dir, { items: [{ files: [{ path: file }] }] }),
+      () => readRegistry(dir),
+      (error) =>
+        error instanceof KitError &&
+        /не звичайний файл усередині кіта/.test(error.message),
+    )
+})
+
+test("registryFingerprint: той самий уміст — той самий відбиток; змінений файл, зокрема лише з частини, — інший", () => {
+  const one = fingerprintOf(SPLIT_KIT)
+  assert.match(one, /^[0-9a-f]{64}$/)
+  assert.equal(fingerprintOf(SPLIT_KIT), one)
+  const part = JSON.parse(SPLIT_KIT["registry/registry.json"])
+  for (const changed of [
+    { "registry/b.ts": "b2" },
+    { "registry/c.ts": "c2" },
+    { "registry/registry.json": JSON.stringify({ ...part, name: "x" }) },
+  ])
+    assert.notEqual(
+      fingerprintOf({ ...SPLIT_KIT, ...changed }),
+      one,
+      Object.keys(changed)[0],
+    )
+})
+
+test("registryFingerprint: шлях поза кітом, файла немає, посилання на файл поза архівом — помилка, без читання", () => {
+  const outside = tree({ "secret.txt": "s" })
+  // `etc/hosts` і `outside.ts` — приманки: CLI бере шлях як є, тож `/etc/hosts` — файл машини, а не приманка в кіті.
+  const kitWith = (file) =>
+    tree({
+      ...SPLIT_KIT,
+      "etc/hosts": "bait",
+      "outside.ts": "bait",
+      "registry.json": JSON.stringify({ items: [{ files: [{ path: file }] }] }),
+    })
+  const linked = kitWith("registry/linked.ts")
+  symlinkSync(
+    path.join(outside, "secret.txt"),
+    path.join(linked, "registry/linked.ts"),
+  )
+  for (const [dir, file] of [
+    [kitWith("../outside.ts"), "../outside.ts"],
+    [kitWith("/etc/hosts"), "/etc/hosts"],
+    [kitWith("registry/../outside.ts"), "registry/../outside.ts"],
+    [kitWith("a\\..\\outside.ts"), "a\\..\\outside.ts"],
+    [kitWith(undefined), "без шляху"],
+    [kitWith("registry/missing.ts"), "registry/missing.ts"],
+    [kitWith("registry/a.ts/under-file.ts"), "registry/a.ts/under-file.ts"],
+    [linked, "registry/linked.ts"],
+  ])
+    assert.throws(
+      () => registryFingerprint(dir, readRegistry(dir)),
       (error) =>
         error instanceof KitError &&
         /не звичайний файл усередині кіта/.test(error.message),

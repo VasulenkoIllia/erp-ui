@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Генерує registry.json (shadcn GitHub-реєстр) і docs/CATALOG.md з коду registry/ та registry/registry.config.mjs.
- *   node scripts/build-registry.mjs          — перезаписати обидва файли
+ * Генерує registry.json із частинами (shadcn GitHub-реєстр, scripts/registry-json.mjs) і docs/CATALOG.md з коду registry/ та
+ * registry/registry.config.mjs.
+ *   node scripts/build-registry.mjs          — перезаписати ці файли
  *   node scripts/build-registry.mjs --check  — перевірити, що вони актуальні (CI)
  *
  * Правила (ADR-0004):
@@ -23,6 +24,7 @@ import { fileURLToPath } from "node:url"
 
 import { registrySchema } from "shadcn/schema"
 
+import { SAFE_ITEM } from "../registry/tools/erp-ui-kit-lib.mjs"
 import {
   contractLayerFiles,
   contractLayerProblems,
@@ -31,11 +33,10 @@ import {
   packageName,
 } from "./contract-layer.mjs"
 import { lightSetProblems, lightSetSection } from "./light-set.mjs"
-import { registrySizeProblems, serializeRegistry } from "./registry-json.mjs"
+import { registryFiles, registrySizeProblems } from "./registry-json.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const REGISTRY_JSON = path.join(root, "registry.json")
-const CATALOG_MD = path.join(root, "docs/CATALOG.md")
+const CATALOG_MD = "docs/CATALOG.md"
 const ROUTER = path.join(root, "apps/demo/src/router.ts")
 
 const {
@@ -365,6 +366,13 @@ function build() {
     })
   }
 
+  // Команда кіта в проекті відмовиться від версії, де є інша назва (ADR-0125).
+  for (const { name } of items)
+    if (!SAFE_ITEM.test(name))
+      problems.push(
+        `${name}: у назві елемента — лише латиниця, цифри й дефіс, до одного «/»`,
+      )
+
   // Легкий набір (ADR-0099): без ra-core і react-router, разом із тим, що йде з елементом.
   problems.push(...lightSetProblems(items, LIGHT_SET))
 
@@ -656,36 +664,38 @@ function main() {
     for (const p of problems) console.error(`ПОМИЛКА: ${p}`)
     process.exit(1)
   }
-  const json = serializeRegistry(registry)
-  const size = registrySizeProblems(json)
-  if (size.error) {
-    console.error(`ПОМИЛКА: ${size.error}`)
+  const parts = registryFiles(registry)
+  const sizes = parts.map(registrySizeProblems)
+  const oversize = sizes.map(({ error }) => error).filter(Boolean)
+  if (oversize.length) {
+    for (const error of oversize) console.error(`ПОМИЛКА: ${error}`)
     process.exit(1)
   }
-  if (size.warning) console.warn(`Увага: ${size.warning}`)
+  for (const { warning } of sizes)
+    if (warning) console.warn(`Увага: ${warning}`)
+  const outputs = [
+    ...parts.map(({ file, json }) => [file, json]),
+    [CATALOG_MD, md],
+  ]
+  const names = outputs.map(([file]) => file).join(", ")
   if (process.argv.includes("--check")) {
-    const stale = []
-    if (
-      !existsSync(REGISTRY_JSON) ||
-      readFileSync(REGISTRY_JSON, "utf8") !== json
-    )
-      stale.push("registry.json")
-    if (!existsSync(CATALOG_MD) || readFileSync(CATALOG_MD, "utf8") !== md)
-      stale.push("docs/CATALOG.md")
+    const stale = outputs
+      .filter(([file, text]) => {
+        const full = path.join(root, file)
+        return !existsSync(full) || readFileSync(full, "utf8") !== text
+      })
+      .map(([file]) => file)
     if (stale.length) {
       console.error(
-        `${stale.join(" і ")} застаріли. Запустіть \`pnpm registry\` і закомітьте результат.`,
+        `Застаріли: ${stale.join(", ")}. Запустіть \`pnpm registry\` і закомітьте результат.`,
       )
       process.exit(1)
     }
     console.log(`Реєстр: ${registry.items.length} елементів, актуальний`)
     return
   }
-  writeFileSync(REGISTRY_JSON, json)
-  writeFileSync(CATALOG_MD, md)
-  console.log(
-    `Записано registry.json і docs/CATALOG.md (${registry.items.length} елементів)`,
-  )
+  for (const [file, text] of outputs) writeFileSync(path.join(root, file), text)
+  console.log(`Записано ${names} (${registry.items.length} елементів)`)
 }
 
 main()

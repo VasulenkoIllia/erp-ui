@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { readRegistry } from "../registry/tools/erp-ui-kit-lib.mjs"
 import { checkAdrDir } from "./adr-index.mjs"
 
 export const SKILL_DIR = "registry/claude/skills/erp-ui"
@@ -121,9 +122,7 @@ export function projectBlockProblems(root) {
 /** Кожен файл скіла ставиться в проект за своїм шляхом: він є в елементах `claude` і `base` реєстру. */
 export function shippedProblems(root) {
   const { references } = skillFiles(root)
-  const registry = JSON.parse(
-    readFileSync(path.join(root, "registry.json"), "utf8"),
-  )
+  const registry = readRegistry(root)
   const problems = []
   for (const itemName of ["claude", "base"]) {
     const item = registry.items.find((candidate) => candidate.name === itemName)
@@ -183,9 +182,7 @@ function kitNames(root) {
     const code = withoutComments(readFileSync(file, "utf8"))
     for (const word of code.match(/[A-Za-z_$][\w$]*/g) ?? []) words.add(word)
   }
-  const registry = JSON.parse(
-    readFileSync(path.join(root, "registry.json"), "utf8"),
-  )
+  const registry = readRegistry(root)
   const items = new Set(registry.items.map((item) => item.name))
   return { words, items }
 }

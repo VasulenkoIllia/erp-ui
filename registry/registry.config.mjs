@@ -1,5 +1,5 @@
 /**
- * Опис елементів реєстру erp-ui — джерело для registry.json і docs/CATALOG.md (scripts/build-registry.mjs).
+ * Опис елементів реєстру erp-ui — джерело для registry.json з частинами й docs/CATALOG.md (scripts/build-registry.mjs).
  * Кожен файл у registry/{ui,erp,templates,lib,hooks} мусить мати тут запис: так каталог завжди повний.
  *
  * status: draft — у роботі; beta — є в демо й тестах, API може змінитися; stable — після стрес-сторінки (крок 0.6).

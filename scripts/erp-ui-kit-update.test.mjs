@@ -219,14 +219,19 @@ const CHANGELOG = `# Changelog
 Що зробити в проекті: крок старої версії
 `
 
-/** Копія кіта з тегом v1.0.0: лише те, що бере --from; реєстр посилається на свій файл. */
+/** Копія кіта з тегом v1.0.0: лише те, що бере --from; реєстр і його частина (ADR-0125) посилаються на свої файли. */
 function kitCheckout() {
   const dir = tempDir("erp-ui-kit-src-")
   writeFiles(dir, {
     "registry.json": JSON.stringify({
       homepage: "https://github.com/VasulenkoIllia/erp-ui",
+      include: ["registry/registry.json"],
       items: [{ name: "base", files: [{ path: "registry/lib/a.ts" }] }],
     }),
+    "registry/registry.json": JSON.stringify({
+      items: [{ name: "erp/b", files: [{ path: "erp/b.ts" }] }],
+    }),
+    "registry/erp/b.ts": "export const b = 2\n",
     "package.json": JSON.stringify({ version: "1.0.0" }),
     "registry/lib/a.ts": "export const a = 2\n",
     "design/palette-tokens.json": "{}",
@@ -559,7 +564,8 @@ test("update: той самий тег з іншим умістом — зупи
   assert.equal(project.update({ kit }).status, 0)
   commitAll(project.dir)
   const before = project.read("kit-files.json")
-  moveTag(kit, { "registry/lib/a.ts": "export const a = 3\n" })
+  // Змінився лише файл із частини реєстру: він теж у відбитку.
+  moveTag(kit, { "registry/erp/b.ts": "export const b = 3\n" })
 
   const dryRun = project.update({ kit, items: false, args: ["--dry-run"] })
   assert.equal(dryRun.status, 0, dryRun.stderr)
@@ -578,6 +584,24 @@ test("update: той самий тег з іншим умістом — зупи
     project.pnpmCalls(),
     "add -- fresh@^2.1.0\nadd -D -- fresh-dev@^3.0.0\n",
   )
+})
+
+test("update: назва елемента поза набором кіта — зупинка до shadcn build, і в --dry-run: CLI пише <тека>/<назва>.json", () => {
+  const project = updateProject()
+  const kit = kitCheckout()
+  for (const name of ["../../stolen", "/tmp/stolen", "erp/../../x"]) {
+    moveTag(kit, {
+      "registry/registry.json": JSON.stringify({ items: [{ name }] }),
+    })
+    const result = project.update({ kit, args: ["--dry-run"] })
+    assert.equal(result.status, 1, name)
+    assert.ok(
+      result.stderr.includes(
+        `registry.json версії v1.0.0: некоректні назви елементів (${name})`,
+      ),
+      result.stderr,
+    )
+  }
 })
 
 test("update: тег на іншому коміті з тим самим умістом — попередження, новий SHA", () => {
