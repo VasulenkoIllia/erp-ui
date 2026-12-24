@@ -15,7 +15,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm e2e
 ## Що всередині
 | Шлях | Що це |
 |---|---|
-| `registry.json`, `registry/` | shadcn-реєстр: код елементів і їхній опис (`registry.json` генерується) |
+| `registry.json`, `registry/` | shadcn-реєстр: код елементів і їхній опис (`registry.json` і `registry/registry.json` генеруються) |
 | `docs/CATALOG.md` | каталог усього, що є в кіті (генерується) |
 | `docs/using-erp-ui.md` | як підключити кіт у проект і оновлюватися |
 | `apps/demo` | демо-застосунок: каталог і перевірка кіта (Vite + React) |

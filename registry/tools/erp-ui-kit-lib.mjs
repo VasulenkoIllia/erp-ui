@@ -22,6 +22,8 @@ const DOWNLOAD_TIMEOUT_MS = 120_000
 /** Запит SHA коміту — відповідь у кілька байтів. */
 const SHA_TIMEOUT_MS = 30_000
 const COMMIT_SHA = /^[0-9a-f]{40}$/
+/** Назва елемента кіта: `base`, `erp/data-table`, `modules/B3-orders`. */
+export const SAFE_ITEM = /^[a-z0-9][a-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9-]*)?$/
 /** Решта команд (`shadcn build`, `add` з встановленням залежностей, `tar`, `git`): повисла мережа не тримає CI вічно. */
 const COMMAND_TIMEOUT_MS = 10 * 60_000
 /** Після тайм-ауту — SIGTERM, а команда, що його ігнорує, через стільки отримує SIGKILL. */
@@ -406,30 +408,89 @@ async function downloadTag(ref, dir) {
   return sha
 }
 
+const notKitFile = (file) =>
+  new KitError(
+    `registry.json: ${forTerminal(String(file))} — не звичайний файл усередині кіта`,
+  )
+
+/** Посилання в архіві на файл поза ним (ключі, токени) не потрапить ні у відбиток, ні в проект. */
+function assertKitFile(dir, file) {
+  if (!isPlainRelativePath(file) || !isRegularFileInside(dir, file))
+    throw notKitFile(file)
+}
+
 /**
- * Відбиток реєстру версії: `registry.json` і всі файли, на які він посилається, — шляхи й їхні sha256
- * за абеткою. Не залежить від git і версії CLI shadcn: той самий вміст — той самий відбиток, хоч би
- * й на іншому коміті.
+ * Шлях із файла реєстру `source` (у ньому — від його теки) від кореня кіта. Перевірка — до злиття: `join` зробив би з
+ * `/etc/x` чи `a/../x` звичайний шлях у кіті, а CLI shadcn прочитав би файл за написаним, поза відбитком.
+ */
+function fromKitRoot(source, file) {
+  if (!isPlainRelativePath(file)) throw notKitFile(file)
+  return path.posix.join(path.posix.dirname(source), file)
+}
+
+/** Елемент частини `source` зі шляхами файлів від кореня кіта. */
+const itemFromRoot = (item, source) => ({
+  ...item,
+  files: (item.files ?? []).map((file) => ({
+    ...file,
+    path: fromKitRoot(source, file.path),
+  })),
+})
+
+/**
+ * Реєстр у `dir`: елементи кореневого `registry.json` і частин з його `include` (ADR-0125) одним списком, шляхи файлів —
+ * від `dir`. `sources` — самі файли реєстру, корінь першим.
+ */
+export function readRegistry(dir) {
+  const sources = ["registry.json"]
+  const parts = []
+  // Обхід бачить і частини, додані під час нього; повторну чи циклічну `include` відсіює сам список.
+  for (const source of sources) {
+    assertKitFile(dir, source)
+    const part = readJson(path.join(dir, source), source)
+    parts.push(part)
+    for (const include of part.include ?? []) {
+      const file = fromKitRoot(source, include)
+      if (!sources.includes(file)) sources.push(file)
+    }
+  }
+  const items = parts.flatMap((part, i) =>
+    (part.items ?? []).map((item) => itemFromRoot(item, sources[i])),
+  )
+  return { homepage: parts[0].homepage, items, sources }
+}
+
+/**
+ * Відбиток реєстру версії (`registry` — з `readRegistry`): файли реєстру й усі файли, на які вони посилаються, —
+ * шляхи й їхні sha256 за абеткою. Не залежить від git і версії CLI shadcn: той самий вміст — той самий відбиток, хоч
+ * би й на іншому коміті.
  */
 export function registryFingerprint(dir, registry) {
-  const files = new Set(["registry.json"])
-  for (const item of registry.items ?? [])
-    for (const file of item.files ?? []) files.add(file.path)
+  const files = new Set(registry.sources)
+  for (const item of registry.items)
+    for (const file of item.files) files.add(file.path)
   const lines = [...files].sort().map((file) => {
-    // Посилання в архіві на файл поза ним (ключі, токени) не потрапить ні у відбиток, ні в проект.
-    if (!isPlainRelativePath(file) || !isRegularFileInside(dir, file))
-      throw new KitError(
-        `registry.json: ${String(file)} — не звичайний файл усередині кіта`,
-      )
+    assertKitFile(dir, file)
     return `${file}\0${sha256(readFileSync(path.join(dir, file)))}\n`
   })
   return sha256(lines.join(""))
 }
 
+/** `shadcn build` пише елемент у `<тека>/<назва>.json`: назва з `../` перезаписала б файл поза тимчасовою текою. */
+function assertItemNames(registry, ref) {
+  const bad = registry.items
+    .map((item) => item.name)
+    .filter((name) => !SAFE_ITEM.test(name))
+  if (bad.length)
+    throw new KitError(
+      `registry.json версії ${ref}: некоректні назви елементів (${forTerminal(bad.join(", "))})`,
+    )
+}
+
 /** Залежності елементів лише з цього реєстру: чужі CLI довантажив би поза SHA й відбитком. */
 function assertOwnRegistryDependencies(registry, ref) {
-  const names = new Set((registry.items ?? []).map((item) => item.name))
-  const foreign = (registry.items ?? [])
+  const names = new Set(registry.items.map((item) => item.name))
+  const foreign = registry.items
     .flatMap((item) => item.registryDependencies ?? [])
     .filter((dependency) => !names.has(dependency))
   if (foreign.length)
@@ -498,7 +559,7 @@ export async function buildKit({ ref, from, root, dir }) {
   const registryFile = path.join(dir, "registry.json")
   if (!existsSync(registryFile))
     throw new KitError(`У версії ${ref} немає registry.json: це не кіт erp-ui`)
-  const registry = readJson(registryFile, `registry.json версії ${ref}`)
+  const registry = readRegistry(dir)
   if (registry.homepage !== `https://github.com/${REPO}`)
     throw new KitError(`registry.json версії ${ref} — не з ${REPO}`)
   const { version } = readJson(
@@ -507,6 +568,7 @@ export async function buildKit({ ref, from, root, dir }) {
   )
   if (isReleaseTag(ref) && `v${String(version)}` !== ref)
     throw new KitError(`Тег ${ref} містить версію ${String(version)}`)
+  assertItemNames(registry, ref)
   assertOwnRegistryDependencies(registry, ref)
   const fingerprint = registryFingerprint(dir, registry)
   const out = path.join(dir, "r")

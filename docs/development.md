@@ -19,8 +19,8 @@ pnpm check:bundle # JS першого екрана: вхід під стелею
 pnpm format       # prettier --write
 pnpm themes       # згенерувати design/themes.css і звіт контрасту з palette-tokens.json
 pnpm check:contrast  # themes.css актуальний, контраст проходить (входить у lint)
-pnpm registry     # згенерувати registry.json і docs/CATALOG.md з registry/registry.config.mjs
-pnpm check:registry  # вони актуальні, схема shadcn, сторінки демо, чистий шар контрактів лише з zod (ADR-0093; входить у lint)
+pnpm registry     # згенерувати registry.json, registry/registry.json (шар erp, ADR-0125) і docs/CATALOG.md з registry/registry.config.mjs
+pnpm check:registry  # вони актуальні, кожен файл реєстру менший за межу CLI shadcn, схема shadcn, сторінки демо, чистий шар контрактів лише з zod (ADR-0093; входить у lint)
 pnpm adr-index    # стовпець «Статус» покажчика docs/adr/README.md з файлів ADR
 pnpm api-docs     # оновити довідник registry/docs/API.md з переліку адрес (знімок тесту; ADR-0109)
 pnpm check:docs   # покажчик ADR і рядки «Змінено», межі розміру скіла й блока проекту, назви в скілі є в коді (входить у lint)

@@ -15,7 +15,7 @@
  * кіта й проекту; з `mocks` вони є, але MSW і моки проекту — не в першому екрані.
  *
  * --local (CI): повний набір — з реєстру, зібраного з робочої копії (`shadcn build` + локальний
- *   сервер); з GitHub на --ref — лише ui/button в окремий проект, щоб перевірити саму доставку
+ *   сервер); з GitHub на --ref — лише GITHUB_ITEMS в окремий проект, щоб перевірити саму доставку
  *   (повний набір з GitHub — ~1400 запитів до API, ліміт ~1000 на годину). Ще кілька
  *   елементів ставляться поодинці в чисті проекти: залежність, якої бракує елементу, не принесе сусід.
  * Без --local — усе з GitHub на --ref (перевірка тегу перед випуском).
@@ -41,6 +41,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { readRegistry } from "../registry/tools/erp-ui-kit-lib.mjs"
 import { auditProject } from "./deps-watch.mjs"
 import {
   repinShadcnAfterInit,
@@ -63,9 +64,7 @@ if (!ref) {
   process.exit(1)
 }
 
-const registry = JSON.parse(
-  readFileSync(path.join(root, "registry.json"), "utf8"),
-)
+const registry = readRegistry(root)
 const repo = new URL(registry.homepage).pathname.slice(1)
 /** Пакунки, які ставить проект: основа, шар даних, моки, вхід, політика повторів запитів. */
 const BUNDLES = ["base", "data", "mocks", "auth", "lib/query-client"]
@@ -75,6 +74,15 @@ const uiItems = registry.items
 const modules = registry.items.filter((it) => it.meta?.layer === "modules")
 /** Елементи з реєстру робочої копії, що ставляться поодинці (--local): найбільше залежностей. */
 const ISOLATED = ["data", "erp/phone-input", ...modules.map((it) => it.name)]
+/**
+ * Елементи, які й з --local ставляться з GitHub: по одному з кожного файла реєстру (ADR-0125). У частині шляхи файлів —
+ * від її теки, і елемент із файлами кількох шарів перевіряє, що CLI читає їх звідти.
+ */
+const GITHUB_ITEMS = ["ui/button", "erp/auth-failure-alert"]
+if (GITHUB_ITEMS.length !== registry.sources.length)
+  throw new Error(
+    `GITHUB_ITEMS: потрібно по елементу з кожного файла реєстру (${registry.sources.join(", ")})`,
+  )
 /**
  * Шар моків у збірці за групами (ADR-0079): кожна група має знайтися в збірці на моках (інакше
  * сигнатури застаріли) і не знайтися в збірці з бекендом.
@@ -412,10 +420,10 @@ function checkModulesVerbatim(dir) {
     }
 }
 
-/** Один елемент у чистому проекті: компілюються лише його файли з його залежностями. */
-async function isolatedInstall(item, add) {
+/** Елементи з `add` у чистому проекті: компілюються лише їхні файли з їхніми залежностями. */
+async function isolatedInstall(add) {
   const { dir, run: exec, shadcn } = await createProject()
-  await add(shadcn, item)
+  await add(shadcn)
   writeFileSync(
     path.join(dir, "tsconfig.isolated.json"),
     JSON.stringify({
@@ -433,13 +441,17 @@ try {
   const isAuditClean = audit ? await auditProject(project) : true
   if (source) {
     for (const name of ISOLATED)
-      await isolatedInstall(name, (shadcn) =>
+      await isolatedInstall((shadcn) =>
         shadcn("add", source.url(name), "-y", "--overwrite"),
       )
-    // Сама доставка з GitHub — на одному елементі.
-    await isolatedInstall("ui/button", (shadcn) =>
+    await isolatedInstall((shadcn) =>
       fromGithub(() =>
-        shadcn("add", `${repo}/ui/button#${ref}`, "-y", "--overwrite"),
+        shadcn(
+          "add",
+          ...GITHUB_ITEMS.map((name) => `${repo}/${name}#${ref}`),
+          "-y",
+          "--overwrite",
+        ),
       ),
     )
   }
@@ -449,7 +461,7 @@ try {
     )
   console.log(
     local
-      ? `\nOK: ${String(uiItems.length + BUNDLES.length + modules.length)} елементів із робочої копії встановлено, файли модулів — дослівно, проект компілюється, моків у збірці з бекендом немає; поодинці: ${ISOLATED.join(", ")} і ui/button з ${repo}#${ref}.`
+      ? `\nOK: ${String(uiItems.length + BUNDLES.length + modules.length)} елементів із робочої копії встановлено, файли модулів — дослівно, проект компілюється, моків у збірці з бекендом немає; поодинці: ${ISOLATED.join(", ")}; з ${repo}#${ref} — ${GITHUB_ITEMS.join(", ")}.`
       : `\nOK: ${String(uiItems.length + BUNDLES.length + modules.length)} елементів із ${repo}#${ref} встановлено, проект компілюється, моків у збірці з бекендом немає.`,
   )
 } finally {

@@ -63,6 +63,7 @@ import {
   printReport,
   readJson,
   run,
+  SAFE_ITEM,
   sha256,
   shadcnBin,
 } from "./erp-ui-kit-lib.mjs"
@@ -83,7 +84,6 @@ const MANIFEST = "kit-files.json"
 /** Файли кіта, які проект після встановлення доповнює сам (стилі, блок для CLAUDE.md). */
 export const PROJECT_OWNED = ["src/index.css", "docs/erp-ui/CLAUDE.project.md"]
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/
-const SAFE_ITEM = /^[a-z0-9][a-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9-]*)?$/
 /**
  * Теки файлів кіта, які git проекту часто ігнорує: скіл (`.claude/` у `.git/info/exclude`) і довідка
  * кіта (`docs/` у `.gitignore`). Таких файлів немає у відбитках, а перезаписує їх кожне оновлення.

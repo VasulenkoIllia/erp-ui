@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 import {
   KIT_PATHS,
   mustRun,
+  readRegistry,
   run,
   sha256,
 } from "../registry/tools/erp-ui-kit-lib.mjs"
@@ -237,7 +238,7 @@ export async function repinShadcnAfterInit(dir) {
 
 /**
  * `shadcn init` і `base` версії `ref` (тег чи `HEAD` цієї копії) — шляхами `--from` команди, лише ті, що є у
- * версії (новий шлях цієї версії старий тег не має). Повертає registry.json версії.
+ * версії (новий шлях цієї версії старий тег не має). Повертає реєстр версії разом із частинами.
  */
 export async function addBase(ref, dir, temp) {
   const shadcn = path.join(dir, "node_modules/.bin/shadcn")
@@ -268,7 +269,7 @@ export async function addBase(ref, dir, temp) {
     ["add", path.join(built, "base.json"), "-y", "--overwrite"],
     { cwd: dir },
   )
-  return JSON.parse(readFileSync(registry, "utf8"))
+  return readRegistry(kitDir)
 }
 
 /**
