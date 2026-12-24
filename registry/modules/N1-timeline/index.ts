@@ -80,7 +80,12 @@ const TIMELINE_CARD = lazyWithPreload(() =>
 )
 
 const NO_EXTENSION: TimelineExtension = {}
-const DEFAULT_LABEL: LocalizedText = { uk: "Стрічка", en: "Timeline" }
+const DEFAULT_LABEL: LocalizedText = {
+  uk: "Стрічка",
+  en: "Timeline",
+  ru: "Лента",
+  de: "Verlauf",
+}
 
 export function createTimelineModule({
   basePath = "",
@@ -105,7 +110,12 @@ export function createTimelineModule({
         ? [
             {
               id: "N1-my-activities",
-              label: { uk: "Мої справи", en: "My activities" },
+              label: {
+                uk: "Мої справи",
+                en: "My activities",
+                ru: "Мои дела",
+                de: "Meine Aktivitäten",
+              },
               href: paths.myActivities,
               icon: MODULE_ICONS.N1,
             },

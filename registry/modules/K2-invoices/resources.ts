@@ -25,7 +25,12 @@ export type InvoicesResource = ModuleResourceWithActions
 export const INVOICES_RESOURCES: readonly InvoicesResource[] = [
   {
     name: INVOICES,
-    label: { uk: "Рахунки клієнтам", en: "Customer invoices" },
+    label: {
+      uk: "Рахунки клієнтам",
+      en: "Customer invoices",
+      ru: "Счета клиентам",
+      de: "Kundenrechnungen",
+    },
     actions: [
       "read",
       "create",
@@ -40,7 +45,12 @@ export const INVOICES_RESOURCES: readonly InvoicesResource[] = [
   },
   {
     name: CREDIT_NOTES,
-    label: { uk: "Кредит-ноти", en: "Credit notes" },
+    label: {
+      uk: "Кредит-ноти",
+      en: "Credit notes",
+      ru: "Кредит-ноты",
+      de: "Gutschriften",
+    },
     actions: [
       "read",
       "create",

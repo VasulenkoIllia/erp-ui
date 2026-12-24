@@ -1,15 +1,23 @@
 import * as React from "react"
-import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { FingerprintIcon } from "lucide-react"
 
-import { useFieldError } from "@/registry/erp/auth-layout"
-import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
+import { AuthFailureAlert } from "@/registry/erp/auth-failure-alert"
+import { CodeField } from "@/registry/erp/code-field"
+import {
+  authFailureText,
+  isFieldFailure,
+  useAuthRequest,
+} from "@/registry/hooks/use-auth-request"
 import {
   formatMinutesSeconds,
   useCountdown,
 } from "@/registry/hooks/use-countdown"
-import { isApiError } from "@/registry/lib/api"
-import type { AuthFactor, Challenge } from "@/registry/lib/auth"
+import type { Challenge } from "@/registry/lib/auth-core"
+import type { AuthFactor } from "@/registry/lib/auth-factors"
+import type {
+  AuthFormFailure,
+  AuthFormResult,
+} from "@/registry/lib/auth-failure"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukSignIn } from "@/registry/lib/i18n-uk-sign-in"
 import { PasskeyCancelledError, readSmsCode } from "@/registry/lib/passkey"
@@ -23,12 +31,6 @@ import {
   FieldLabel,
 } from "@/registry/ui/field"
 import { Input } from "@/registry/ui/input"
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSeparator,
-  InputOTPSlot,
-} from "@/registry/ui/input-otp"
 import { Spinner } from "@/registry/ui/spinner"
 import { Textarea } from "@/registry/ui/textarea"
 
@@ -43,6 +45,10 @@ const SENDS: AuthFactor[] = ["sms", "email"]
  * - «Запам'ятати пристрій» — лише для другого кроку після пароля, якщо проект це дозволяє.
  * - «Немає доступу до жодного способу?» (`onRequestRecovery`, ADR-0012) — запит адміністратору
  *   скинути другий крок; лише після пароля.
+ * - Без ra-core й провайдера входу (ADR-0119): запити робить той, хто показує форму. Свій сервер проекту повертає
+ *   причину відмови (`AuthFormFailure`): `codeInvalid` — під полем, `rateLimited` із секундами — відлік на кнопці;
+ *   помилку API кіта (`ApiError`) форма розбирає сама. Проект без SMS, листів і ключів передає
+ *   `{ method: "totp", methods: ["totp", "backup_code"], secondFactor: true }`.
  */
 export function ChallengeForm({
   challenge,
@@ -58,91 +64,93 @@ export function ChallengeForm({
     method: Exclude<AuthFactor, "passkey">,
     code: string,
     trustDevice: boolean,
-  ) => Promise<void>
-  /** Інший метод або повторне надсилання. */
-  onSend: (method: AuthFactor) => Promise<Challenge>
-  onPasskey?: (trustDevice: boolean) => Promise<void>
+  ) => AuthFormResult
+  /**
+   * Інший метод або повторне надсилання. Без нього метод міняється в самій формі: застосунку й резервному коду
+   * надсилати нічого.
+   */
+  onSend?: (method: AuthFactor) => Promise<Challenge | AuthFormFailure>
+  onPasskey?: (trustDevice: boolean) => AuthFormResult
   trustedDeviceDays?: number
   /** «Почати спочатку» (інший акаунт, забагато спроб). */
   onRestart?: () => void
   /** Запит адміністратору відновити доступ (`provider.requestRecovery`). */
-  onRequestRecovery?: (comment: string) => Promise<void>
+  onRequestRecovery?: (comment: string) => AuthFormResult
 }) {
   const t = useErpUiT(ukSignIn)
-  const apiMessage = useApiErrorMessage()
-  const fieldError = useFieldError()
   const ids = React.useId()
+  const codeId = `${ids}-code`
   const [current, setCurrent] = React.useState(challenge)
   const [code, setCode] = React.useState("")
   const [trust, setTrust] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
   // Поки сервер перемикає метод, поле старого методу вимкнене: введене в нього зникло б.
   const [switching, setSwitching] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const [codeError, setCodeError] = React.useState<string | null>(null)
+  // Один запит за раз: `onComplete` поля й відправка форми можуть збігтися.
+  const {
+    busy: verifying,
+    failure,
+    secondsLeft: waitSeconds,
+    run,
+    clear,
+  } = useAuthRequest()
+  // Надсилання — окремий запит: його «Забагато спроб» не забороняє ввести код, що вже прийшов.
+  const sending = useAuthRequest()
+  const busy = verifying || sending.busy
   const resend = useCountdown(challenge.resendIn ?? 0)
-  const { secondsLeft, until: resendAt } = resend
+  const { until: resendAt } = resend
+  const secondsLeft = Math.max(resend.secondsLeft, sending.secondsLeft)
   const method = current.method
   const length = current.codeLength ?? 6
   const digitsOnly = method !== "backup_code"
   const canTrust = current.secondFactor && trustedDeviceDays > 0
 
-  // Один запит коду за раз: `onComplete` поля й відправка форми можуть збігтися.
-  const verifyingRef = React.useRef(false)
   const verify = async (value: string) => {
-    if (method === "passkey" || switching || verifyingRef.current) return
-    verifyingRef.current = true
-    setBusy(true)
-    setError(null)
-    setCodeError(null)
-    try {
-      await onVerify(method, value, trust)
-    } catch (failure) {
-      if (isApiError(failure) && failure.status === 429)
-        setError(t("auth.challenge.tooManyAttempts"))
-      else if (fieldError(failure, "code"))
-        setCodeError(t("auth.challenge.invalidCode"))
-      else setError(apiMessage(failure))
-      setCode("")
-    } finally {
-      verifyingRef.current = false
-      setBusy(false)
-    }
+    if (method === "passkey" || switching || waitSeconds > 0) return
+    sending.clear()
+    const outcome = await run(() => onVerify(method, value, trust))
+    if (outcome === "failed") setCode("")
   }
 
   const switchTo = async (next: AuthFactor) => {
-    setBusy(true)
     setSwitching(true)
-    setError(null)
-    setCodeError(null)
-    try {
-      const updated = await onSend(next)
-      setCurrent(updated)
+    // «Забагато спроб» із відліком лишається: інший спосіб нових спроб не додає.
+    if (waitSeconds === 0) clear()
+    const outcome = await sending.run(async () => {
+      const result = onSend
+        ? await onSend(next)
+        : { ...current, method: next, resendIn: undefined }
+      if ("kind" in result) return result
+      setCurrent(result)
       setCode("")
-      resend.start(updated.resendIn ?? 0)
-    } catch (failure) {
-      setError(apiMessage(failure))
-    } finally {
-      setBusy(false)
-      setSwitching(false)
-    }
+      resend.start(result.resendIn ?? 0)
+      return undefined
+    })
+    setSwitching(false)
+    focusCode.current = outcome === "done"
   }
+  // Кнопка способу, яку натиснули, зникла з переліку чи чекає відліку: фокус — на поле коду, а не на початок сторінки.
+  const focusCode = React.useRef(false)
+  React.useEffect(() => {
+    if (switching || !focusCode.current) return
+    focusCode.current = false
+    document.getElementById(codeId)?.focus()
+  })
 
-  const passkey = async () => {
-    if (!onPasskey) return
-    setBusy(true)
-    setError(null)
-    try {
-      await onPasskey(trust)
-    } catch (failure) {
-      setError(
-        failure instanceof PasskeyCancelledError
-          ? t("auth.passkeyCancelled")
-          : t("auth.passkeyFailed"),
-      )
-    } finally {
-      setBusy(false)
-    }
+  const passkey = () => {
+    sending.clear()
+    return run(async () => {
+      try {
+        return await onPasskey?.(trust)
+      } catch (error) {
+        const cancelled = error instanceof PasskeyCancelledError
+        return {
+          kind: "message",
+          message: t(
+            cancelled ? "auth.passkeyCancelled" : "auth.passkeyFailed",
+          ),
+        }
+      }
+    })
   }
 
   // Chrome на Android сам читає код з SMS, якщо лист закінчується «@домен #код». Ефект лише ставить код у
@@ -172,19 +180,31 @@ export function ChallengeForm({
         })
       : t(`auth.challenge.${method}`)
   const others = current.methods.filter((m) => m !== method)
-  const codeId = `${ids}-code`
+  const codeError =
+    method !== "passkey" && isFieldFailure(failure)
+      ? t("auth.challenge.invalidCode")
+      : undefined
+  let banner: string | undefined
+  if (sending.failure) banner = authFailureText(t, sending.failure)
+  else if (failure && !codeError)
+    // Без секунд від сервера спроби для цього входу скінчились: далі — лише спочатку.
+    banner =
+      failure.kind === "rateLimited" && !waitSeconds
+        ? t("auth.challenge.tooManyAttempts")
+        : authFailureText(t, failure)
+  const typeCode = (value: string) => {
+    setCode(value)
+    if (codeError) clear()
+  }
 
   return (
     <div data-slot="challenge-form" className="space-y-4">
       <p className="text-sm text-muted-foreground">{description}</p>
-      {error ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <AuthFailureAlert text={banner} />
 
       {method === "passkey" ? (
         <Button
+          id={codeId}
           type="button"
           className="w-full"
           disabled={busy}
@@ -204,39 +224,24 @@ export function ChallengeForm({
             void verify(code)
           }}
         >
-          <Field data-invalid={codeError ? true : undefined}>
-            <FieldLabel htmlFor={codeId}>{t("auth.challenge.code")}</FieldLabel>
-            {digitsOnly ? (
-              <InputOTP
-                id={codeId}
-                maxLength={length}
-                pattern={REGEXP_ONLY_DIGITS}
-                inputMode="numeric"
-                value={code}
-                disabled={switching}
-                aria-invalid={codeError ? true : undefined}
-                aria-describedby={codeError ? `${ids}-error` : undefined}
-                onChange={(value) => {
-                  setCode(value)
-                  setCodeError(null)
-                }}
-                onComplete={(value: string) => {
-                  void verify(value)
-                }}
-              >
-                <InputOTPGroup>
-                  {Array.from({ length: Math.ceil(length / 2) }, (_, i) => (
-                    <InputOTPSlot key={i} index={i} />
-                  ))}
-                </InputOTPGroup>
-                <InputOTPSeparator />
-                <InputOTPGroup>
-                  {Array.from({ length: Math.floor(length / 2) }, (_, i) => (
-                    <InputOTPSlot key={i} index={i + Math.ceil(length / 2)} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-            ) : (
+          {digitsOnly ? (
+            <CodeField
+              id={codeId}
+              label={t("auth.challenge.code")}
+              length={length}
+              value={code}
+              disabled={switching}
+              error={codeError}
+              onChange={typeCode}
+              onComplete={(value) => {
+                void verify(value)
+              }}
+            />
+          ) : (
+            <Field data-invalid={codeError ? true : undefined}>
+              <FieldLabel htmlFor={codeId}>
+                {t("auth.challenge.code")}
+              </FieldLabel>
               <Input
                 id={codeId}
                 value={code}
@@ -246,17 +251,16 @@ export function ChallengeForm({
                 className="font-mono tracking-widest"
                 disabled={switching}
                 aria-invalid={codeError ? true : undefined}
-                aria-describedby={codeError ? `${ids}-error` : undefined}
+                aria-describedby={codeError ? `${ids}-code-error` : undefined}
                 onChange={(event) => {
-                  setCode(event.target.value)
-                  setCodeError(null)
+                  typeCode(event.target.value)
                 }}
               />
-            )}
-            {codeError ? (
-              <FieldError id={`${ids}-error`}>{codeError}</FieldError>
-            ) : null}
-          </Field>
+              {codeError ? (
+                <FieldError id={`${ids}-code-error`}>{codeError}</FieldError>
+              ) : null}
+            </Field>
+          )}
           {canTrust ? (
             <TrustDevice
               id={`${ids}-trust`}
@@ -270,11 +274,18 @@ export function ChallengeForm({
             type="submit"
             className="w-full"
             disabled={
-              busy || code.replace(/\W/g, "").length < (digitsOnly ? length : 6)
+              busy ||
+              waitSeconds > 0 ||
+              code.replace(/\W/g, "").length < (digitsOnly ? length : 6)
             }
           >
             {busy ? <Spinner aria-hidden /> : null}
             {t("auth.challenge.verify")}
+            {waitSeconds > 0 ? (
+              <span aria-hidden className="tabular-nums">
+                {formatMinutesSeconds(waitSeconds)}
+              </span>
+            ) : null}
           </Button>
         </form>
       )}
@@ -289,7 +300,7 @@ export function ChallengeForm({
         />
       ) : null}
 
-      {SENDS.includes(method) ? (
+      {onSend && SENDS.includes(method) ? (
         <Button
           type="button"
           variant="link"
@@ -354,16 +365,14 @@ export function ChallengeForm({
 function RecoveryRequest({
   onRequest,
 }: {
-  onRequest: (comment: string) => Promise<void>
+  onRequest: (comment: string) => AuthFormResult
 }) {
   const t = useErpUiT(ukSignIn)
-  const apiMessage = useApiErrorMessage()
   const id = React.useId()
   const [open, setOpen] = React.useState(false)
   const [comment, setComment] = React.useState("")
-  const [busy, setBusy] = React.useState(false)
+  const { busy, failure, run } = useAuthRequest()
   const [sent, setSent] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
   const panel = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     if (open) panel.current?.focus()
@@ -399,11 +408,7 @@ function RecoveryRequest({
       <p className="text-sm text-muted-foreground">
         {t("auth.recovery.description")}
       </p>
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <AuthFailureAlert text={failure && authFailureText(t, failure)} />
       <Field>
         <FieldLabel htmlFor={`${id}-comment`}>
           {t("auth.recovery.commentLabel")}
@@ -427,18 +432,9 @@ function RecoveryRequest({
           type="button"
           disabled={busy}
           onClick={() => {
-            setBusy(true)
-            setError(null)
-            onRequest(comment.trim())
-              .then(() => {
-                setSent(true)
-              })
-              .catch((failure: unknown) => {
-                setError(apiMessage(failure))
-              })
-              .finally(() => {
-                setBusy(false)
-              })
+            void run(() => onRequest(comment.trim())).then((outcome) => {
+              if (outcome === "done") setSent(true)
+            })
           }}
         >
           {busy ? <Spinner aria-hidden /> : null}

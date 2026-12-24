@@ -1,18 +1,20 @@
 import * as React from "react"
 
+import { AuthFailureAlert } from "@/registry/erp/auth-failure-alert"
 import {
   PasswordInput,
   PasswordStrengthMeter,
 } from "@/registry/erp/password-field"
 import {
-  formatMinutesSeconds,
-  useCountdown,
-} from "@/registry/hooks/use-countdown"
-import { useErpUiT, type ErpUiTranslate } from "@/registry/lib/i18n"
+  authFailureText,
+  useAuthRequest,
+} from "@/registry/hooks/use-auth-request"
+import { formatMinutesSeconds } from "@/registry/hooks/use-countdown"
+import type { AuthFormFailure } from "@/registry/lib/auth-failure"
+import { useErpUiT } from "@/registry/lib/i18n"
 import { ukSignIn } from "@/registry/lib/i18n-uk-sign-in"
 import { PASSWORD_MIN_LENGTH } from "@/registry/lib/password"
 import { cn } from "@/registry/lib/utils"
-import { Alert, AlertDescription } from "@/registry/ui/alert"
 import { Button } from "@/registry/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/registry/ui/field"
 import { Input } from "@/registry/ui/input"
@@ -46,100 +48,20 @@ import { Spinner } from "@/registry/ui/spinner"
  *   поки запит іде, нічого не робить.
  */
 
-/** Чому сервер не прийняв форму: проект перетворює відповідь свого сервера на цей тип. */
-export type AuthFormFailure =
-  /** Невірний логін (email) чи пароль. */
-  | { kind: "credentials" }
-  /** Забагато спроб; `retryAfterSeconds` — з `Retry-After`. */
-  | { kind: "rateLimited"; retryAfterSeconds?: number }
-  /** Посилання запрошення чи скидання пароля недійсне, застаріло чи вже використане. */
-  | { kind: "linkInvalid" }
-  | { kind: "offline" }
-  | { kind: "server" }
-  /** Свій текст проекту мовою інтерфейсу. */
-  | { kind: "message"; message: string }
+// Тип живе в lib/auth-failure: його беруть і форми коду та повторного підтвердження (ADR-0119).
+export type { AuthFormFailure }
 
-/** Довше за це відліку не показуємо: кнопка доступна, текст «Спробуйте пізніше». */
-const MAX_RETRY_COUNTDOWN_SECONDS = 3600
-
-function retrySeconds(failure: AuthFormFailure | undefined): number {
-  if (failure?.kind !== "rateLimited") return 0
-  const seconds = failure.retryAfterSeconds ?? 0
-  return Number.isFinite(seconds) &&
-    seconds > 0 &&
-    seconds <= MAX_RETRY_COUNTDOWN_SECONDS
-    ? Math.ceil(seconds)
-    : 0
-}
-
-function failureText(
-  t: ErpUiTranslate,
-  failure: AuthFormFailure,
-  identifier: "login" | "email",
-): string {
-  switch (failure.kind) {
-    case "credentials":
-      return identifier === "login"
-        ? t("auth.invalidLogin")
-        : t("auth.invalidCredentials")
-    case "rateLimited": {
-      const seconds = retrySeconds(failure)
-      return seconds
-        ? t("auth.tooManyAttemptsIn", { time: formatMinutesSeconds(seconds) })
-        : t("auth.tooManyAttempts")
-    }
-    case "linkInvalid":
-      return t("auth.link.expired")
-    case "offline":
-      return t("apiErrors.offline")
-    case "server":
-      return t("apiErrors.server")
-    case "message":
-      if (failure.message.trim()) return failure.message
-      break
-  }
-  // Невідома причина чи порожній текст (код проекту на JS, `as`): людина бачить хоча б «Помилка сервера».
-  return t("apiErrors.server")
-}
-
-/**
- * Відправка форми: один запит за раз, причина відмови, відлік після «Забагато спроб». Після успіху форма
- * лишається зайнятою: поки проект переходить далі, другий запит не піде (одноразове посилання не згорить двічі).
- */
+/** Відправка форми: поки йде відлік «Забагато спроб», запит не відправляється. */
 function useAuthFormSubmit<TValues>(
   onSubmit: (values: TValues) => Promise<AuthFormFailure | undefined>,
 ) {
-  const [busy, setBusy] = React.useState(false)
-  const [failure, setFailure] = React.useState<AuthFormFailure>()
-  const pending = React.useRef(false)
-  const { secondsLeft, start } = useCountdown()
-
+  const { busy, failure, secondsLeft, run } = useAuthRequest({
+    holdOnSuccess: true,
+  })
   const submit = (values: TValues) => {
-    if (pending.current || secondsLeft > 0) return
-    pending.current = true
-    setBusy(true)
-    setFailure(undefined)
-    // Через Promise.resolve синхронний виняток з onSubmit іде тим самим шляхом, що й відхилений запит.
-    void Promise.resolve()
-      .then(() => onSubmit(values))
-      .catch((error: unknown): AuthFormFailure => {
-        console.error("erp-ui: sign-in request failed", error)
-        return error instanceof TypeError
-          ? { kind: "offline" }
-          : { kind: "server" }
-      })
-      .then((result) => {
-        if (!result) return
-        pending.current = false
-        setBusy(false)
-        setFailure(result)
-        const seconds = retrySeconds(result)
-        if (seconds) start(seconds)
-      })
+    if (secondsLeft === 0) void run(() => onSubmit(values))
   }
-  // Відлік скінчився — «Спробуйте через 0:30» уже неправда, а кнопка знову доступна.
-  const expired = retrySeconds(failure) > 0 && secondsLeft === 0
-  return { busy, failure: expired ? undefined : failure, secondsLeft, submit }
+  return { busy, failure, secondsLeft, submit }
 }
 
 /** Текст поля форми за його `name`; поля немає — порожній рядок. */
@@ -174,14 +96,6 @@ function SubmitButton({
       ) : null}
     </Button>
   )
-}
-
-function FailureAlert({ text }: { text: string | undefined }) {
-  return text ? (
-    <Alert variant="destructive" role="alert">
-      <AlertDescription>{text}</AlertDescription>
-    </Alert>
-  ) : null
 }
 
 export interface LoginFormValues {
@@ -247,7 +161,7 @@ export function LoginForm({
         else submit(values)
       }}
     >
-      <FailureAlert text={failure && failureText(t, failure, kind)} />
+      <AuthFailureAlert text={failure && authFailureText(t, failure, kind)} />
       <FieldGroup>
         <Field data-invalid={missing.identifier || undefined}>
           <FieldLabel htmlFor={`${ids}-identifier`}>
@@ -348,7 +262,7 @@ export function SetPasswordForm({
         else submit({ password })
       }}
     >
-      <FailureAlert text={failure && failureText(t, failure, "login")} />
+      <AuthFailureAlert text={failure && authFailureText(t, failure)} />
       <FieldGroup>
         {children}
         <Field data-invalid={fieldMessage ? true : undefined}>

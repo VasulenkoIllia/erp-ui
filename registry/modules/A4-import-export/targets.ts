@@ -48,9 +48,9 @@ export interface ImportExportTargetDefinition {
   readonly matchField?: string
 }
 
-const NAME = { uk: "Назва", en: "Name" }
-const PHONE = { uk: "Телефон", en: "Phone" }
-const EMAIL = { uk: "Email", en: "Email" }
+const NAME = { uk: "Назва", en: "Name", ru: "Название", de: "Name" }
+const PHONE = { uk: "Телефон", en: "Phone", ru: "Телефон", de: "Telefon" }
+const EMAIL = { uk: "Email", en: "Email", ru: "Email", de: "E-Mail" }
 
 const CONTACT_METHODS = [
   {
@@ -69,21 +69,31 @@ const CONTACT_METHODS = [
 
 export const CONTACTS_TARGET: ImportExportTargetDefinition = {
   id: "contacts",
-  label: { uk: "Контакти", en: "Contacts" },
+  label: { uk: "Контакти", en: "Contacts", ru: "Контакты", de: "Kontakte" },
   matchField: "email",
   fields: [
     {
       key: "name",
-      label: { uk: "Ім'я", en: "Name" },
+      label: { uk: "Ім'я", en: "Name", ru: "Имя", de: "Name" },
       required: true,
       aliases: ["ПІБ", "контакт", "full name", "contact"],
-      example: { uk: "Олена Коваль", en: "Olena Koval" },
+      example: {
+        uk: "Олена Коваль",
+        en: "Olena Koval",
+        ru: "Елена Коваль",
+        de: "Olena Koval",
+      },
     },
     {
       key: "position",
-      label: { uk: "Посада", en: "Position" },
+      label: { uk: "Посада", en: "Position", ru: "Должность", de: "Position" },
       aliases: ["title", "job title"],
-      example: { uk: "Бухгалтерка", en: "Accountant" },
+      example: {
+        uk: "Бухгалтерка",
+        en: "Accountant",
+        ru: "Бухгалтер",
+        de: "Buchhalterin",
+      },
     },
     ...CONTACT_METHODS,
   ],
@@ -91,7 +101,12 @@ export const CONTACTS_TARGET: ImportExportTargetDefinition = {
 
 export const ORGANIZATIONS_TARGET: ImportExportTargetDefinition = {
   id: "organizations",
-  label: { uk: "Організації", en: "Organizations" },
+  label: {
+    uk: "Організації",
+    en: "Organizations",
+    ru: "Организации",
+    de: "Organisationen",
+  },
   matchField: "code",
   fields: [
     {
@@ -99,55 +114,86 @@ export const ORGANIZATIONS_TARGET: ImportExportTargetDefinition = {
       label: NAME,
       required: true,
       aliases: ["організація", "компанія", "organization", "company"],
-      example: { uk: "ТОВ Зоря", en: "Zoria LLC" },
+      example: {
+        uk: "ТОВ Зоря",
+        en: "Zoria LLC",
+        ru: "ООО Заря",
+        de: "Zoria GmbH",
+      },
     },
     {
       key: "type",
-      label: { uk: "Тип", en: "Type" },
+      label: { uk: "Тип", en: "Type", ru: "Тип", de: "Typ" },
       required: true,
       type: "enum",
       options: [
-        { value: "legal", label: { uk: "Юрособа", en: "Legal entity" } },
-        { value: "fop", label: { uk: "ФОП", en: "Sole proprietor" } },
+        {
+          value: "legal",
+          label: {
+            uk: "Юрособа",
+            en: "Legal entity",
+            ru: "Юрлицо",
+            de: "Juristische Person",
+          },
+        },
+        {
+          value: "fop",
+          label: {
+            uk: "ФОП",
+            en: "Sole proprietor",
+            ru: "ФЛП",
+            de: "Einzelunternehmer (FOP)",
+          },
+        },
       ],
-      example: { uk: "Юрособа", en: "Legal entity" },
+      example: {
+        uk: "Юрособа",
+        en: "Legal entity",
+        ru: "Юрлицо",
+        de: "Juristische Person",
+      },
     },
     {
       key: "code",
-      label: { uk: "Код", en: "Code" },
+      label: { uk: "Код", en: "Code", ru: "Код", de: "Code" },
       aliases: ["ЄДРПОУ", "РНОКПП", "ІПН", "tax id"],
       example: "00000000",
     },
     ...CONTACT_METHODS,
     {
       key: "city",
-      label: { uk: "Місто", en: "City" },
-      example: { uk: "Київ", en: "Kyiv" },
+      label: { uk: "Місто", en: "City", ru: "Город", de: "Ort" },
+      example: { uk: "Київ", en: "Kyiv", ru: "Киев", de: "Kyjiw" },
     },
   ],
 }
 
 export const TAXES_TARGET: ImportExportTargetDefinition = {
   id: "taxes",
-  label: { uk: "Податки", en: "Taxes" },
+  label: { uk: "Податки", en: "Taxes", ru: "Налоги", de: "Steuern" },
   matchField: "name",
   fields: [
     {
       key: "name",
       label: NAME,
       required: true,
-      example: { uk: "ПДВ 20%", en: "VAT 20%" },
+      example: { uk: "ПДВ 20%", en: "VAT 20%", ru: "НДС 20%", de: "USt. 20 %" },
     },
     {
       key: "rate",
-      label: { uk: "Ставка", en: "Rate" },
+      label: { uk: "Ставка", en: "Rate", ru: "Ставка", de: "Steuersatz" },
       required: true,
       type: "number",
       example: 20,
     },
     {
       key: "included",
-      label: { uk: "Уже в ціні", en: "Included in price" },
+      label: {
+        uk: "Уже в ціні",
+        en: "Included in price",
+        ru: "Уже в цене",
+        de: "Im Preis enthalten",
+      },
       type: "boolean",
       example: false,
     },
@@ -156,24 +202,44 @@ export const TAXES_TARGET: ImportExportTargetDefinition = {
 
 export const UNITS_TARGET: ImportExportTargetDefinition = {
   id: "units",
-  label: { uk: "Одиниці виміру", en: "Units" },
+  label: {
+    uk: "Одиниці виміру",
+    en: "Units",
+    ru: "Единицы измерения",
+    de: "Maßeinheiten",
+  },
   matchField: "name",
   fields: [
     {
       key: "name",
       label: NAME,
       required: true,
-      example: { uk: "Кілограм", en: "Kilogram" },
+      example: {
+        uk: "Кілограм",
+        en: "Kilogram",
+        ru: "Килограмм",
+        de: "Kilogramm",
+      },
     },
     {
       key: "shortName",
-      label: { uk: "Скорочення", en: "Short name" },
+      label: {
+        uk: "Скорочення",
+        en: "Short name",
+        ru: "Сокращение",
+        de: "Kürzel",
+      },
       required: true,
-      example: { uk: "кг", en: "kg" },
+      example: { uk: "кг", en: "kg", ru: "кг", de: "kg" },
     },
     {
       key: "decimals",
-      label: { uk: "Знаків після коми", en: "Decimal places" },
+      label: {
+        uk: "Знаків після коми",
+        en: "Decimal places",
+        ru: "Знаков после запятой",
+        de: "Nachkommastellen",
+      },
       required: true,
       type: "integer",
       example: 3,
@@ -183,7 +249,7 @@ export const UNITS_TARGET: ImportExportTargetDefinition = {
 
 export const TAGS_TARGET: ImportExportTargetDefinition = {
   id: "tags",
-  label: { uk: "Теги", en: "Tags" },
+  label: { uk: "Теги", en: "Tags", ru: "Теги", de: "Labels" },
   matchField: "name",
   fields: [
     {
@@ -194,17 +260,32 @@ export const TAGS_TARGET: ImportExportTargetDefinition = {
     },
     {
       key: "tone",
-      label: { uk: "Колір", en: "Colour" },
+      label: { uk: "Колір", en: "Colour", ru: "Цвет", de: "Farbe" },
       required: true,
       type: "enum",
       options: [
-        { value: "neutral", label: { uk: "Сірий", en: "Grey" } },
-        { value: "info", label: { uk: "Синій", en: "Blue" } },
-        { value: "success", label: { uk: "Зелений", en: "Green" } },
-        { value: "warning", label: { uk: "Жовтий", en: "Yellow" } },
-        { value: "destructive", label: { uk: "Червоний", en: "Red" } },
+        {
+          value: "neutral",
+          label: { uk: "Сірий", en: "Grey", ru: "Серый", de: "Grau" },
+        },
+        {
+          value: "info",
+          label: { uk: "Синій", en: "Blue", ru: "Синий", de: "Blau" },
+        },
+        {
+          value: "success",
+          label: { uk: "Зелений", en: "Green", ru: "Зелёный", de: "Grün" },
+        },
+        {
+          value: "warning",
+          label: { uk: "Жовтий", en: "Yellow", ru: "Жёлтый", de: "Gelb" },
+        },
+        {
+          value: "destructive",
+          label: { uk: "Червоний", en: "Red", ru: "Красный", de: "Rot" },
+        },
       ],
-      example: { uk: "Зелений", en: "Green" },
+      example: { uk: "Зелений", en: "Green", ru: "Зелёный", de: "Grün" },
     },
   ],
 }
@@ -212,30 +293,77 @@ export const TAGS_TARGET: ImportExportTargetDefinition = {
 /** Без поля збігу: назва причини не повторюється лише в межах виду, тож одне поле запису не знаходить. */
 export const REASONS_TARGET: ImportExportTargetDefinition = {
   id: "reasons",
-  label: { uk: "Причини", en: "Reasons" },
+  label: { uk: "Причини", en: "Reasons", ru: "Причины", de: "Gründe" },
   fields: [
     {
       key: "name",
       label: NAME,
       required: true,
-      example: { uk: "Клієнт передумав", en: "Customer changed their mind" },
+      example: {
+        uk: "Клієнт передумав",
+        en: "Customer changed their mind",
+        ru: "Клиент передумал",
+        de: "Kunde hat es sich anders überlegt",
+      },
     },
     {
       key: "kind",
-      label: { uk: "Де застосовується", en: "Used for" },
+      label: {
+        uk: "Де застосовується",
+        en: "Used for",
+        ru: "Где применяется",
+        de: "Verwendet für",
+      },
       required: true,
       type: "enum",
       options: [
-        { value: "cancel", label: { uk: "Скасування", en: "Cancellation" } },
-        { value: "reject", label: { uk: "Відмова", en: "Rejection" } },
-        { value: "return", label: { uk: "Повернення", en: "Return" } },
-        { value: "other", label: { uk: "Інше", en: "Other" } },
+        {
+          value: "cancel",
+          label: {
+            uk: "Скасування",
+            en: "Cancellation",
+            ru: "Отмена",
+            de: "Stornierung",
+          },
+        },
+        {
+          value: "reject",
+          label: {
+            uk: "Відмова",
+            en: "Rejection",
+            ru: "Отказ",
+            de: "Ablehnung",
+          },
+        },
+        {
+          value: "return",
+          label: {
+            uk: "Повернення",
+            en: "Return",
+            ru: "Возврат",
+            de: "Rückgabe",
+          },
+        },
+        {
+          value: "other",
+          label: { uk: "Інше", en: "Other", ru: "Другое", de: "Sonstiges" },
+        },
       ],
-      example: { uk: "Скасування", en: "Cancellation" },
+      example: {
+        uk: "Скасування",
+        en: "Cancellation",
+        ru: "Отмена",
+        de: "Stornierung",
+      },
     },
     {
       key: "commentRequired",
-      label: { uk: "Потрібен коментар", en: "Comment required" },
+      label: {
+        uk: "Потрібен коментар",
+        en: "Comment required",
+        ru: "Нужен комментарий",
+        de: "Kommentar erforderlich",
+      },
       type: "boolean",
       example: false,
     },

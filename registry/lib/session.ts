@@ -52,12 +52,14 @@ const ACTIVITY_THROTTLE_MS = 5_000
 let lastWrite = 0
 
 export function lastActivity(): number {
+  let stored = 0
   try {
-    const stored = Number(globalThis.localStorage?.getItem(ACTIVITY_KEY))
-    return Number.isFinite(stored) && stored > 0 ? stored : Date.now()
+    stored = Number(globalThis.localStorage?.getItem(ACTIVITY_KEY))
   } catch {
-    return Date.now()
+    // Сховище недоступне: лишається активність цієї вкладки, інакше автовихід не настав би ніколи.
   }
+  const latest = Math.max(Number.isFinite(stored) ? stored : 0, lastWrite)
+  return latest > 0 ? latest : Date.now()
 }
 
 export function markActivity(now = Date.now()): void {
@@ -107,8 +109,12 @@ function getChannel(): BroadcastChannel | null {
   return channel
 }
 
-/** Повідомити інші вкладки (у своїй вкладці подія не приходить). */
+/**
+ * Повідомити інші вкладки (у своїй вкладці подія не приходить). Вхід — це й активність: інакше автовихід порахував би
+ * бездіяльність від вчорашньої позначки й одразу вивів би того, хто щойно увійшов.
+ */
 export function broadcastAuthEvent(event: AuthEvent): void {
+  if (event.type === "login") markActivity()
   getChannel()?.postMessage(event)
 }
 

@@ -17,10 +17,11 @@
  * - Поля, яких немає в рядку, новий запис бере з `TARGET_DEFAULTS`: так сервер заповнює запис без цих
  *   полів, а схема модуля-цілі чекає всі поля форми.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/lib/api"
 import { isJobActive, type Job } from "@/lib/jobs"
+import { mockEndpoint } from "@/lib/mock-endpoint"
 import {
   createImportHandlers,
   type MockImportOptions,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/mock-imports"
 import { readMockJob } from "@/lib/mock-jobs"
 import { createResourceHandlers, type MockRecord } from "@/lib/mocks"
+import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 
 import {
   IMPORT_EXPORT_RESOURCES,
@@ -153,11 +155,14 @@ export function createImportExportMocks({
       if (job) Object.assign(run, runProgress(job, at))
     }
   }
-  const url = `${baseUrl}/${IMPORT_RUNS}`
   return {
     handlers: [
-      http.get(url, syncRuns),
-      http.get(`${url}/:id`, syncRuns),
+      mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.list, syncRuns, {
+        resource: IMPORT_RUNS,
+      }),
+      mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.one, syncRuns, {
+        resource: IMPORT_RUNS,
+      }),
       ...runs.handlers,
       ...targets.flatMap((target) =>
         target.handlers({ baseUrl, now, onStarted: recordRun }),

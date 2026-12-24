@@ -18,6 +18,7 @@ import { z } from "zod"
 
 import { deviceSchema } from "@/registry/lib/account"
 import { listResultSchema, type ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 /* --------------------------------- Схеми --------------------------------- */
 
@@ -91,6 +92,24 @@ export type AuditTarget = NonNullable<AuditEvent["target"]>
 const auditPageSchema = listResultSchema(auditEventSchema)
 export type AuditPage = z.infer<typeof auditPageSchema>
 
+const AUDIT_NORM = "ADR-0013"
+
+/** Адреси журналу аудиту (перелік — ADR-0109). */
+export const AUDIT_ENDPOINTS = {
+  events: {
+    method: "GET",
+    path: "/audit-events",
+    response: auditPageSchema,
+    norm: AUDIT_NORM,
+  },
+  export: {
+    method: "GET",
+    path: "/audit-events/export",
+    response: "file",
+    norm: AUDIT_NORM,
+  },
+} as const satisfies EndpointMap
+
 export interface AuditFilter {
   q?: string
   category?: string[]
@@ -141,14 +160,12 @@ export interface AuditApi {
 export function createAuditApi(client: ApiClient): AuditApi {
   return {
     getEvents: (filter, page, perPage) =>
-      client.get("/audit-events", {
+      callEndpoint(client, AUDIT_ENDPOINTS.events, {
         query: auditQuery(filter, { page, perPage }),
-        schema: auditPageSchema,
       }),
     exportEvents: (filter) =>
-      client.get<Blob>("/audit-events/export", {
+      callEndpoint(client, AUDIT_ENDPOINTS.export, {
         query: auditQuery(filter),
-        responseType: "blob",
       }),
   }
 }

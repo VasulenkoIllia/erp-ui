@@ -10,5 +10,13 @@ export const TIMELINE = "timeline"
 export type TimelineResource = ModuleResource
 
 export const TIMELINE_RESOURCES: readonly TimelineResource[] = [
-  { name: TIMELINE, label: { uk: "Стрічка запису", en: "Record timeline" } },
+  {
+    name: TIMELINE,
+    label: {
+      uk: "Стрічка запису",
+      en: "Record timeline",
+      ru: "Лента записи",
+      de: "Verlauf des Datensatzes",
+    },
+  },
 ]

@@ -21,20 +21,19 @@
  *   причина йде в `apply` і окремою подією журналу кожного зміненого запису, як у дії над одним.
  * - `apply` може видалити запис (`{ remove: true }`): той самий шлях, що й `DELETE` ресурсу.
  */
-import { http, type HttpHandler } from "msw/http"
-import { z } from "zod"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX, type FilterValue } from "@/registry/lib/api"
 import { TRANSITION_REASON_MAX_LENGTH } from "@/registry/lib/document-lifecycle"
 import {
-  BULK_PATH,
+  bulkSelectionSchema,
   JOB_FAILURE_SAMPLE,
-  JOBS_PATH,
   type Job,
   type JobFailureGroup,
 } from "@/registry/lib/jobs"
 import { recordAudit } from "@/registry/lib/mock-audit"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -49,6 +48,10 @@ import {
 import { mockDeniedAction, mockGrantsRecords } from "@/registry/lib/mock-scope"
 import type { MockRecord, MockResourceDb } from "@/registry/lib/mocks"
 import { RECORD_DENIAL_REASONS } from "@/registry/lib/record-access"
+import {
+  JOB_ENDPOINTS,
+  RESOURCE_ENDPOINTS,
+} from "@/registry/lib/resource-endpoints"
 
 /** Ресурс для сценаріїв опитування задач у панелі розробника. */
 export const MOCK_JOBS_RESOURCE = "jobs"
@@ -160,21 +163,6 @@ export function readMockJob(id: string, at: number): Job | undefined {
   advance(job, at)
   return toJob(job, at)
 }
-
-const filterValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-  z.null(),
-  z.array(z.union([z.string(), z.number(), z.boolean()])),
-])
-const selectionSchema = z.union([
-  z.object({ ids: z.array(z.string()).min(1) }),
-  z.object({
-    filter: z.record(z.string(), filterValueSchema),
-    exclude: z.array(z.string()).optional(),
-  }),
-])
 
 const validation = (field: string, code: string) =>
   errorResponse(422, {
@@ -407,8 +395,9 @@ export function createBulkHandlers<T extends MockRecord>({
   }
 
   return [
-    http.post(
-      `${baseUrl}/${resource}/${BULK_PATH}/:action`,
+    mockEndpoint(
+      baseUrl,
+      RESOURCE_ENDPOINTS.bulk,
       async ({ params, request }) => {
         const early = await applyScenario(scenarioFor(resource))
         if (early) return early
@@ -431,7 +420,7 @@ export function createBulkHandlers<T extends MockRecord>({
           })
         // Тіло не JSON — та сама 422, що й вибір не за контрактом.
         const body: unknown = await request.json().catch(() => undefined)
-        const parsed = selectionSchema.safeParse(body)
+        const parsed = bulkSelectionSchema.safeParse(body)
         if (!parsed.success) return validation("selection", "invalid")
         const reason = bulkReason(body, action.reason)
         if (reason instanceof Response) return reason
@@ -460,6 +449,7 @@ export function createBulkHandlers<T extends MockRecord>({
         )
         return json({ jobId: job.id }, { status: 202 })
       },
+      { resource },
     ),
   ]
 }
@@ -469,8 +459,6 @@ export function createJobHandlers({
   baseUrl = API_PREFIX,
   now = Date.now,
 }: { baseUrl?: string; now?: () => number } = {}): HttpHandler[] {
-  const url = `${baseUrl}/${JOBS_PATH}/:id`
-
   /**
    * Сценарій, сесія, власник і компанія задачі (A2c1): відмова або задача з правами того, хто питає,
    * у компанії запиту.
@@ -492,7 +480,7 @@ export function createJobHandlers({
   }
 
   return [
-    http.get(url, async ({ params, request }) => {
+    mockEndpoint(baseUrl, JOB_ENDPOINTS.one, async ({ params, request }) => {
       const owned = await own(request, params.id)
       if (owned instanceof Response) return owned
       const { job } = owned
@@ -501,7 +489,7 @@ export function createJobHandlers({
       return json(toJob(job, at))
     }),
 
-    http.post(`${url}/retry`, async ({ params, request }) => {
+    mockEndpoint(baseUrl, JOB_ENDPOINTS.retry, async ({ params, request }) => {
       const owned = await own(request, params.id)
       if (owned instanceof Response) return owned
       const { job } = owned

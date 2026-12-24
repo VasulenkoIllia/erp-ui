@@ -83,6 +83,10 @@ export const enRecords = {
     serverErrors: {
       duplicate: "Another record already has this value",
       tooLong: "The value is too long",
+      tooShort: "The value is too short",
+      tooLarge: "The value is too large",
+      tooSmall: "The value is too small",
+      tooMany: "Too many values",
       invalid: "The server didn't accept this value. Please check it.",
       periodLocked:
         "This period is closed: choose a date after the closed period",

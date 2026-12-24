@@ -1,0 +1,10 @@
+{
+  "inbox": {
+    "title": "Benachrichtigungen",
+    "lead": "Alles, was Sie betrifft: Erwähnungen, Aufgaben, Zahlungen, Sicherheit."
+  },
+  "settings": {
+    "title": "Benachrichtigungseinstellungen",
+    "lead": "Über welche Ereignisse und über welche Kanäle wir Sie benachrichtigen, Ruhezeiten, Push auf diesem Gerät."
+  }
+}

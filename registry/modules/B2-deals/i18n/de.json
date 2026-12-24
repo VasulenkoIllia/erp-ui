@@ -1,0 +1,276 @@
+{
+  "deals": {
+    "title": "Deals",
+    "lead": "Vertriebspipeline: Deals nach Phasen, als Board oder Tabelle. Beträge in der Firmenwährung.",
+    "search": "Nach Dealtitel suchen",
+    "create": "Deal anlegen",
+    "createDenied": "Keine Berechtigung, Deals anzulegen",
+    "moveDenied": "Keine Berechtigung, Deals zu ändern",
+    "tableLabel": "Deals",
+    "tabsLabel": "Welche Deals",
+    "tabs": {
+      "open": "Offen",
+      "mine": "Meine",
+      "won": "Gewonnen",
+      "lost": "Verloren",
+      "all": "Alle"
+    },
+    "layouts": {
+      "board": "Board",
+      "table": "Tabelle",
+      "forecast": "Prognose"
+    },
+    "columns": {
+      "title": "Deal",
+      "status": "Phase",
+      "clientId": "Kunde",
+      "amount": "Betrag",
+      "closeDate": "Abschluss"
+    },
+    "quickCreateLabel": "Dealtitel",
+    "empty": {
+      "title": "Noch keine Deals",
+      "description": "Legen Sie den ersten Deal mit der Schaltfläche oben oder direkt in einer Boardspalte an."
+    },
+    "count_one": "{{value}} Deal",
+    "count_other": "{{value}} Deals"
+  },
+  "deal": {
+    "title": "Deal",
+    "back": "Zu den Deals",
+    "history": "Verlauf",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung, Deals zu ändern",
+    "transferred": "Der Deal gehört nicht mehr Ihnen und ist daher nicht in Ihrer Liste.",
+    "statuses": {
+      "new": "Neu",
+      "negotiation": "Verhandlung",
+      "proposal": "Angebot",
+      "won": "Gewonnen",
+      "lost": "Verloren"
+    },
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung, Deals zu löschen",
+      "title": "Deal löschen?",
+      "description": "Der Deal wird endgültig gelöscht.",
+      "confirm": "Deal löschen",
+      "done": "Deal gelöscht",
+      "trashed": "Deal in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neuer Deal",
+      "editTitle": "Deal bearbeiten",
+      "fields": {
+        "title": "Titel",
+        "clientId": "Kunde",
+        "status": "Phase",
+        "amount": "Betrag",
+        "closeDate": "Erwarteter Abschluss",
+        "description": "Beschreibung",
+        "lostReasonId": "Verlustgrund",
+        "lostComment": "Kommentar zum Grund"
+      },
+      "amountHint": "In der Firmenwährung. Leer lassen, wenn der Betrag noch unbekannt ist.",
+      "created": "Deal angelegt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "fields": {
+      "clientId": "Kunde",
+      "amount": "Betrag",
+      "closeDate": "Erwarteter Abschluss",
+      "lostReasonId": "Verlustgrund"
+    },
+    "sections": {
+      "description": "Beschreibung"
+    },
+    "noDescription": "Keine Beschreibung.",
+    "noAmount": "Nicht angegeben",
+    "quote": {
+      "create": "Angebot erstellen",
+      "open": "Angebot öffnen",
+      "denied": "Sie dürfen keine Angebote erstellen",
+      "noClient": "Wählen Sie zuerst den Kunden des Deals",
+      "created": "Angebot erstellt. Fügen Sie Positionen hinzu und senden Sie es an den Kunden.",
+      "linked": "Aus diesem Deal wurde bereits ein Angebot erstellt"
+    }
+  },
+  "close": {
+    "none": "Nicht angegeben",
+    "overdue": "Überfällig",
+    "today": "Heute"
+  },
+  "leads": {
+    "title": "Leads",
+    "lead": "Anfragen, die noch geprüft werden müssen: wer, woher und wie es weitergeht.",
+    "search": "Nach Name oder Firma suchen",
+    "create": "Lead anlegen",
+    "createDenied": "Keine Berechtigung, Leads anzulegen",
+    "tableLabel": "Leads",
+    "tabsLabel": "Welche Leads",
+    "tabs": {
+      "open": "Offen",
+      "mine": "Meine",
+      "qualified": "Qualifiziert",
+      "disqualified": "Abgelehnt",
+      "all": "Alle"
+    },
+    "columns": {
+      "name": "Lead",
+      "organizationName": "Firma",
+      "status": "Status",
+      "source": "Quelle"
+    },
+    "empty": {
+      "title": "Noch keine Leads",
+      "description": "Fügen Sie die erste Anfrage mit der Schaltfläche oben hinzu."
+    },
+    "count_one": "{{value}} Lead",
+    "count_other": "{{value}} Leads"
+  },
+  "lead": {
+    "title": "Lead",
+    "back": "Zu den Leads",
+    "history": "Verlauf",
+    "edit": "Bearbeiten",
+    "editDenied": "Keine Berechtigung, Leads zu ändern",
+    "transferred": "Der Lead gehört nicht mehr Ihnen und ist daher nicht in Ihrer Liste.",
+    "statuses": {
+      "new": "Neu",
+      "in_progress": "In Bearbeitung",
+      "qualified": "Qualifiziert",
+      "disqualified": "Abgelehnt"
+    },
+    "sources": {
+      "website": "Website",
+      "referral": "Empfehlung",
+      "call": "Anruf",
+      "email": "E-Mail",
+      "social": "Soziale Medien",
+      "event": "Veranstaltung",
+      "other": "Sonstiges"
+    },
+    "delete": {
+      "button": "Löschen",
+      "denied": "Keine Berechtigung, Leads zu löschen",
+      "title": "Lead löschen?",
+      "description": "Der Lead wird endgültig gelöscht.",
+      "confirm": "Lead löschen",
+      "done": "Lead gelöscht",
+      "trashed": "Lead in den Papierkorb verschoben"
+    },
+    "form": {
+      "createTitle": "Neuer Lead",
+      "editTitle": "Lead bearbeiten",
+      "fields": {
+        "name": "Name",
+        "organizationName": "Firma",
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "source": "Quelle",
+        "status": "Status",
+        "description": "Notizen"
+      },
+      "created": "Lead angelegt: {{name}}",
+      "saved": "Änderungen gespeichert: {{name}}"
+    },
+    "fields": {
+      "organizationName": "Firma",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "source": "Quelle"
+    },
+    "sections": {
+      "conversion": "Konvertiert",
+      "description": "Notizen"
+    },
+    "noDescription": "Keine Notizen.",
+    "convert": {
+      "button": "Konvertieren",
+      "denied": "Sie dürfen keine Leads konvertieren",
+      "linked": "Der Lead wurde bereits konvertiert"
+    },
+    "conversion": {
+      "title": "Lead konvertieren",
+      "description": "Wir erstellen aus dem Lead einen Kontakt, ein Unternehmen und einen Deal. Ein erneutes Klicken erstellt keinen zweiten Kontakt.",
+      "submit": "Konvertieren",
+      "fields": {
+        "contactMode": "Kontakt",
+        "contactId": "Vorhandener Kontakt",
+        "clientMode": "Unternehmen",
+        "clientId": "Vorhandenes Unternehmen",
+        "dealMode": "Deal",
+        "title": "Deal-Titel",
+        "amount": "Deal-Betrag",
+        "closeDate": "Erwarteter Abschluss"
+      },
+      "contactModes": {
+        "new": "Neu: {{name}}",
+        "existing": "Vorhandenen wählen"
+      },
+      "clientModes": {
+        "new": "Neu: {{name}}",
+        "existing": "Vorhandenes wählen",
+        "none": "Ohne Unternehmen"
+      },
+      "dealModes": {
+        "new": "Deal erstellen",
+        "none": "Ohne Deal"
+      },
+      "contactRequired": "Wählen Sie einen Kontakt",
+      "clientRequired": "Wählen Sie ein Unternehmen",
+      "noOrganization": "Der Lead hat keinen Unternehmensnamen: wählen Sie ein vorhandenes oder „Ohne Unternehmen“",
+      "done": "Lead konvertiert: {{name}}"
+    },
+    "converted": {
+      "at": "Konvertiert am {{date}}",
+      "contact": "Kontakt",
+      "client": "Unternehmen",
+      "deal": "Deal",
+      "none": "Ohne Unternehmen",
+      "noDeal": "Ohne Deal"
+    }
+  },
+  "responsible": {
+    "label": "Verantwortlich",
+    "createHint": "Wenn Sie niemanden wählen, sind Sie verantwortlich.",
+    "transferHint": "Wenn Sie den Datensatz an einen Kollegen übergeben, gehört er nicht mehr Ihnen."
+  },
+  "form": {
+    "tooLong": "Nicht länger als {{max}} Zeichen"
+  },
+  "lost": {
+    "title": "Warum verloren?",
+    "descriptionSingle": "Der Deal „{{label}}“ wird zu „Verloren“ verschoben. Der Grund ist auf der Deal-Karte sichtbar.",
+    "description_one": "{{count}} Deal wird zu „Verloren“ verschoben. Der Grund gilt für alle.",
+    "description_other": "{{count}} Deals werden zu „Verloren“ verschoben. Der Grund gilt für alle.",
+    "confirm": "Zu „Verloren“ verschieben",
+    "keep": "Unverändert lassen",
+    "reason": "Grund",
+    "reasonPlaceholder": "Grund wählen",
+    "comment": "Kommentar",
+    "commentOptional": "Kommentar (optional)",
+    "reasonRequired": "Wählen Sie den Verlustgrund",
+    "commentRequired": "Dieser Grund erfordert einen Kommentar"
+  },
+  "forecast": {
+    "label": "Prognose nach Monaten",
+    "lead": "Offene Deals nach erwartetem Abschlussmonat. Der gewichtete Betrag berücksichtigt die Wahrscheinlichkeit der Phase.",
+    "columns": {
+      "period": "Zeitraum",
+      "count": "Deals",
+      "amount": "Betrag",
+      "weighted": "Gewichtet"
+    },
+    "periods": {
+      "overdue": "Überfällig",
+      "later": "Später",
+      "none": "Ohne Datum"
+    },
+    "total": "Gesamt",
+    "probabilities": "Wahrscheinlichkeit der Phasen: {{list}}.",
+    "stageProbability": "{{label}} {{percent}}",
+    "closedOnly": "Die Prognose zählt nur offene Deals: auf diesem Tab gibt es keine.",
+    "empty": "Keine offenen Deals unter diesen Bedingungen."
+  }
+}

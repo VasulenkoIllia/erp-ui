@@ -143,6 +143,21 @@ function NumbersSection() {
             label: t("numbers.eur"),
             value: format.money({ amount: 99_990, currency: "EUR" }),
           },
+          // Знак замість коду: проект обирає один раз, setCurrencyDisplay("symbol") (ADR-0118).
+          {
+            label: t("numbers.usdSymbol"),
+            value: format.money(
+              { amount: 120_000, currency: "USD" },
+              { currencyDisplay: "symbol" },
+            ),
+          },
+          {
+            label: t("numbers.eurSymbol"),
+            value: format.money(
+              { amount: 99_990, currency: "EUR" },
+              { currencyDisplay: "symbol" },
+            ),
+          },
           {
             label: t("numbers.big"),
             value: format.money({

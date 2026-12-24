@@ -19,7 +19,10 @@ import { enRichText } from "@/registry/lib/i18n-en-rich-text"
 import { enTimeline } from "@/registry/lib/i18n-en-timeline"
 import { enTrash } from "@/registry/lib/i18n-en-trash"
 import { enBoard } from "@/registry/lib/i18n-en-board"
+import { enCalendar } from "@/registry/lib/i18n-en-calendar"
+import { enDataColors } from "@/registry/lib/i18n-en-data-colors"
 import { enPhotos } from "@/registry/lib/i18n-en-photos"
+import { enProjectPalette } from "@/registry/lib/i18n-en-project-palette"
 import { enRecurrence } from "@/registry/lib/i18n-en-recurrence"
 import { enSetup } from "@/registry/lib/i18n-en-setup"
 import { enWizard } from "@/registry/lib/i18n-en-wizard"
@@ -37,6 +40,7 @@ export const en = {
     clear: "Clear",
     yes: "Yes",
     no: "No",
+    notInList: "not in the list",
   },
   nav: {
     title: "Navigation",
@@ -84,6 +88,8 @@ export const en = {
     density: "Density",
     language: "Language",
     darkSidebar: "Dark sidebar",
+    asProject: "Same as the project",
+    asCompany: "Same as the company",
   },
   palettes: {
     sapphire: "Sapphire",
@@ -242,6 +248,12 @@ export const en = {
       "This account is blocked. Contact your company administrator.",
     transition_not_allowed:
       "This action isn't available in the record's status",
+    method_not_allowed: "The server doesn't support this action",
+    pin_limit:
+      "You have pinned as many records as you can. Unpin one to pin another.",
+    restore_conflict: "Can't restore: another record took this record's place",
+    request_id_reused:
+      "This request was already processed with different data. Check what was saved. To send new data, open the form again",
     unknown: "Something went wrong. Please try again",
     chunk_load:
       "Part of the app failed to load. Reload the page: a new version may be out",
@@ -1218,6 +1230,9 @@ export const en = {
     paletteNone: "Same as the brand",
     paletteHint:
       "The default for everyone in the company; anyone can pick their own in appearance settings.",
+    ownPalette:
+      "You use your own palette: {{palette}}. The company palette is shown to people who have not picked another one.",
+    resetOwnPalette: "Show me the company palette",
     save: "Save",
     saved: "Company details saved",
     logo: "Logo",
@@ -1473,4 +1488,7 @@ export const en = {
   ...enBoard,
   ...enPhotos,
   ...enRecurrence,
+  ...enDataColors,
+  ...enProjectPalette,
+  ...enCalendar,
 } satisfies ErpUiTranslation

@@ -1,5 +1,10 @@
 import * as React from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  notifyManager,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query"
 import {
   useAuthProvider,
   useLocation,
@@ -11,7 +16,16 @@ import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
 import { clearEmailLinkTokens } from "@/registry/hooks/use-email-link-token"
 import { isApiError } from "@/registry/lib/api"
 import { setBrandAppearance, type Palette } from "@/registry/lib/appearance"
-import type { Branding, ErpAuthProvider } from "@/registry/lib/auth"
+import {
+  isReauthCancelled,
+  markReauthCancelled,
+} from "@/registry/lib/auth-failure"
+import {
+  ME_QUERY_KEY,
+  type Branding,
+  type ErpAuthProvider,
+} from "@/registry/lib/auth"
+import { COMPANY_QUERY_KEYS } from "@/registry/lib/company"
 import { localizedText } from "@/registry/lib/localized-text"
 import { useErpUiT, useLanguage, type ErpUiKey } from "@/registry/lib/i18n"
 import { isChunkLoadError } from "@/registry/lib/lazy"
@@ -62,17 +76,56 @@ export function useBranding(): Branding | undefined {
   return useAuthMethods().data?.branding
 }
 
+/** Від чого залежить палітра без вибору людини: хто увійшов, його компанія й бренд. */
+const PALETTE_SOURCES = [
+  ME_QUERY_KEY,
+  COMPANY_QUERY_KEYS.profile,
+  AUTH_METHODS_QUERY_KEY,
+]
+
+/**
+ * Чи прийшли перші відповіді: `waiting` — ще в дорозі або чекають мережі, `failed` — якоїсь не буде. Рахуються лише
+ * запити, які хтось на сторінці слухає: покинутий профіль попередньої компанії нової палітри не тримає.
+ */
+function paletteAnswers(
+  queryClient: QueryClient,
+): "waiting" | "failed" | "ready" {
+  const unanswered = PALETTE_SOURCES.flatMap((queryKey) =>
+    queryClient.getQueryCache().findAll({ queryKey, type: "active" }),
+  ).filter((query) => query.state.data === undefined)
+  if (unanswered.some((query) => query.state.fetchStatus !== "idle"))
+    return "waiting"
+  return unanswered.some((query) => query.state.status === "error")
+    ? "failed"
+    : "ready"
+}
+
 /**
  * Палітра бренду — типова для всього застосунку (де користувач не обрав свою). Викликати один раз
  * у корені; AuthLayout робить це сам. `override` — палітра компанії (erp/company-settings).
+ *
+ * Поки профіль людини, профіль компанії чи бренд завантажуються вперше, лишається палітра, яку браузер
+ * запам'ятав минулого разу (ADR-0123): інакше кожне відкриття починалось би з типової. Збій її теж не стирає.
  */
 export function useBrandAppearance(override?: Palette | null): void {
+  const queryClient = useQueryClient()
   const brand = useBranding()?.palette
+  const subscribe = React.useCallback(
+    (onChange: () => void) =>
+      queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
+    [queryClient],
+  )
+  const getAnswers = () => paletteAnswers(queryClient)
+  const answers = React.useSyncExternalStore(subscribe, getAnswers, getAnswers)
   // Палітра компанії (налаштування компанії, SPEC §6.2) важливіша за бренд сторінки входу.
   const palette = override ?? brand
   React.useEffect(() => {
+    // Запит, що почався в цьому ж рендері, `answers` покаже лише в наступному: питаємо кеш ще раз.
+    const current = answers === "ready" ? paletteAnswers(queryClient) : answers
+    if (!override && current === "waiting") return
+    if (!palette && current === "failed") return
     setBrandAppearance(palette ? { palette } : null)
-  }, [palette])
+  }, [answers, override, palette, queryClient])
 }
 
 const initials = (name: string) =>
@@ -220,6 +273,13 @@ export function useAfterLogin(fallback = "/") {
   }, [navigate, queryClient, target])
 }
 
+/**
+ * Ключ рядка за кодом поля: код — `too_long` (ADR-0111), ключ — `tooLong`. Попереднє написання коду
+ * (`tooLong`) збігається з ключем, тож сервер зі старими кодами дає той самий текст.
+ */
+const fieldErrorKey = (code: string) =>
+  code.replace(/_([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase())
+
 /** Текст помилки поля з `fieldErrors` сервера (`weak`, `taken`…) мовою інтерфейсу. */
 export function useFieldError(): (
   error: unknown,
@@ -231,7 +291,7 @@ export function useFieldError(): (
       if (!isApiError(error)) return null
       const code = error.fieldErrors?.[field]
       if (!code) return null
-      const key = `auth.fieldErrors.${code}` as ErpUiKey
+      const key = `auth.fieldErrors.${fieldErrorKey(code)}` as ErpUiKey
       const text = t(key)
       return text === key ? t("auth.fieldErrors.invalid") : text
     },
@@ -239,22 +299,8 @@ export function useFieldError(): (
   )
 }
 
-/**
- * Помилки `reauth_required`, на яких людина натиснула «Скасувати» в діалозі повторного
- * підтвердження (`useReauth().guard` позначає їх). Той самий код без діалогу (екран без `guard`,
- * повторна відмова після підтвердження) — звичайна помилка (ADR-0032).
- */
-const cancelledReauth = new WeakSet<object>()
-
-export function markReauthCancelled(error: unknown): void {
-  if (typeof error === "object" && error !== null) cancelledReauth.add(error)
-}
-
-export function isReauthCancelled(error: unknown): boolean {
-  return (
-    typeof error === "object" && error !== null && cancelledReauth.has(error)
-  )
-}
+// Позначки скасованого підтвердження живуть у lib/auth-failure: їх ставить і діалог легкого набору (ADR-0119).
+export { isReauthCancelled, markReauthCancelled }
 
 /**
  * Загальний текст помилки для банера над формою. Скасоване повторне підтвердження — «дію не

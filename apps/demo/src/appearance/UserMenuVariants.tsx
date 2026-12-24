@@ -13,6 +13,10 @@ const FULL: MenuUser = {
   name: "Марта Демченко",
   email: "marta@zoriana.example",
 }
+const COMPANY: MenuUser = {
+  name: "Юрій Мельник",
+  email: "yurii@zoriana.example",
+}
 const NO_APPEARANCE: MenuUser = {
   name: "Ігор Савчук",
   email: "ihor@zoriana.example",
@@ -42,7 +46,7 @@ function MenuVariant({
   )
 }
 
-/** Варіанти `erp/user-menu`: усі пункти, без палітри й щільності, мова на сервер проекту. */
+/** Варіанти `erp/user-menu`: усі пункти, «Як у компанії», без палітри й щільності, мова на сервер проекту. */
 export function UserMenuVariants() {
   const { t } = useDemoTranslation([ukAppearancePage], {
     keyPrefix: "appearancePage.userMenu",
@@ -54,6 +58,9 @@ export function UserMenuVariants() {
       <ul className="space-y-4">
         <MenuVariant title={t("full")} hint={t("fullHint")}>
           <UserMenu user={FULL} />
+        </MenuVariant>
+        <MenuVariant title={t("company")} hint={t("companyHint")}>
+          <UserMenu user={COMPANY} showCompanyPalette />
         </MenuVariant>
         <MenuVariant title={t("noAppearance")} hint={t("noAppearanceHint")}>
           <UserMenu

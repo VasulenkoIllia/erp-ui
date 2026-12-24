@@ -5,9 +5,11 @@ import {
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 
+import { columnDragOf } from "@/registry/erp/kanban-column-drag"
+
 /**
- * Частина erp/kanban: перетягування карток між колонками на Pragmatic drag and drop (ADR-0103). Ставиться
- * разом з erp/kanban.
+ * Частина erp/kanban: перетягування карток між колонками на Pragmatic drag and drop (ADR-0103); самі колонки —
+ * erp/kanban-column-drag. Ставиться разом з erp/kanban.
  *
  * - Бібліотека бере перетягування браузера: мишею, а на телефоні й планшеті — довгим натиском. Картку
  *   кидають у клітинку колонки своєї доріжки чи на згорнуту колонку; своя колонка й чужі доріжки картку
@@ -142,7 +144,7 @@ export function useCardDropTarget(
   }, [ref, board, column, lane])
 }
 
-/** Прокрутка дошки, коли картку підносять до краю (вбік і, на широкому контейнері, вниз). */
+/** Прокрутка дошки, коли картку підносять до краю (вбік і, на широкому контейнері, вниз), а колонку — лише вбік. */
 export function useBoardAutoScroll(
   ref: React.RefObject<HTMLElement | null>,
   board: string | undefined,
@@ -152,7 +154,11 @@ export function useBoardAutoScroll(
     if (!element || board === undefined) return
     return autoScrollForElements({
       element,
-      canScroll: ({ source }) => cardDragOf(source.data, board) !== undefined,
+      canScroll: ({ source }) =>
+        cardDragOf(source.data, board) !== undefined ||
+        columnDragOf(source.data, board) !== undefined,
+      getAllowedAxis: ({ source }) =>
+        columnDragOf(source.data, board) ? "horizontal" : "all",
     })
   }, [ref, board])
 }

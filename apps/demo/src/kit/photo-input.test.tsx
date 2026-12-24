@@ -76,10 +76,12 @@ function Harness({
   options,
   disabled,
   hidden,
+  hint,
 }: {
   options?: PhotoChoiceOptions
   disabled?: boolean
   hidden?: boolean
+  hint?: string
 }) {
   const photos = usePhotoChoice(options)
   useEffect(() => {
@@ -88,7 +90,12 @@ function Harness({
   return (
     <div hidden={hidden}>
       <input aria-label="Пошук" />
-      <PhotoInput photos={photos} label="Фото товару" disabled={disabled} />
+      <PhotoInput
+        photos={photos}
+        label="Фото товару"
+        hint={hint}
+        disabled={disabled}
+      />
     </div>
   )
 }
@@ -136,6 +143,39 @@ describe("PhotoInput", () => {
       "На виході 1024 × 768 px",
     )
     expect(screen.getByRole("button", { name: "Додати фото" })).toBeEnabled()
+  })
+
+  it("кнопки — одразу під мініатюрами, підказки — під кнопками й лишаються описом поля", async () => {
+    render(<Harness hint="Фото з каталогу постачальника" />)
+    await userEvent.upload(input(), [png("a.png"), png("b.png")])
+    await waitFor(() => {
+      expect(thumbs()).toHaveLength(2)
+    })
+    const isBefore = (first: Node, second: Node) =>
+      Boolean(
+        first.compareDocumentPosition(second) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    const list = screen.getByRole("list", { name: "Вибрані фото" })
+    const buttons = ["Додати фото", "Прибрати всі"].map((name) =>
+      screen.getByRole("button", { name }),
+    )
+    const hints = [
+      "Фото з каталогу постачальника",
+      /^Обведіть потрібну частину фото/,
+      "На виході 1024 × 768 px",
+      /^До 4 фото/,
+    ].map((text) => screen.getByText(text))
+    for (const button of buttons) {
+      expect(isBefore(list, button)).toBe(true)
+      for (const hint of hints) expect(isBefore(button, hint)).toBe(true)
+    }
+    const group = screen.getByRole("group", { name: "Фото товару" })
+    expect(group).toHaveAccessibleDescription(
+      /^Фото з каталогу постачальника\s*Обведіть[^]*На виході 1024 × 768 px\s*До 4 фото/,
+    )
+    // Опис — лише підказки: кнопки в нього не потрапляють.
+    expect(group).not.toHaveAccessibleDescription(/Додати фото|Прибрати всі/)
   })
 
   it("відхиляє SVG, нечитабельне, повтор і зайве з поясненням", async () => {

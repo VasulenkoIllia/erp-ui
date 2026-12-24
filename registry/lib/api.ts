@@ -3,7 +3,10 @@
  *
  * - Ресурси: `GET /api/v1/<ресурс>` (список), `GET …/<id>`, `POST`, `PATCH …/<id>`, `DELETE …/<id>`.
  * - Список: плоскі параметри — `status=paid&status=sent&amount_gte=10000&q=…&sort=-date,number&page=2&perPage=50`;
- *   повтор ключа — «одне з»; суфікси `_gte`, `_lte`, `_gt`, `_lt`, `_ne`; `q` — повнотекстовий пошук.
+ *   повтор ключа — «одне з»; суфікси `_gte`, `_lte`, `_gt`, `_lt`, `_ne`; `q` — підрядок без урахування регістру
+ *   по полях пошуку ресурсу. `perPage` понад `MAX_PER_PAGE` і поле, якого ресурс не має, — 422 (`lib/list-params`,
+ *   ADR-0111); `null` у сортуванні — останнім за зростанням, рядки — за правилами мови компанії (моки — за
+ *   українською абеткою).
  *   Відповідь — `{ data: T[], total: number }`. Суми за фільтром (колонка дошки, ADR-0100): `sumOf=amount` (повтор —
  *   кілька полів) → `sums: { amount: 123400 }` у відповіді; сервер, що сум не рахує, параметр пропускає.
  * - Помилки — `{ code, message, fieldErrors?, providerCode?, providerMessage?, current? }` + HTTP-статус.
@@ -56,7 +59,13 @@ export const MAX_PER_PAGE = 500
 export const FILTER_OPERATORS = ["gte", "lte", "gt", "lt", "ne"] as const
 export type FilterOperator = (typeof FILTER_OPERATORS)[number] | "eq"
 
-const RESERVED = new Set(["page", "perPage", "sort", LIST_SUM_PARAM])
+/** Службові параметри списку: поле фільтра з такою назвою сервер прочитає як сторінку, сортування чи суми. */
+export const RESERVED_LIST_PARAMS: ReadonlySet<string> = new Set([
+  "page",
+  "perPage",
+  "sort",
+  LIST_SUM_PARAM,
+])
 
 /** Ключ фільтра → поле й оператор: "amount_gte" → { field: "amount", op: "gte" }. */
 export function parseFilterKey(key: string): {
@@ -111,7 +120,7 @@ export function toSearchParams(params: Partial<ListParams>): URLSearchParams {
 export function fromSearchParams(sp: URLSearchParams): ListParams {
   const filter: Record<string, FilterValue> = {}
   for (const key of new Set(sp.keys())) {
-    if (RESERVED.has(key)) continue
+    if (RESERVED_LIST_PARAMS.has(key)) continue
     const values = sp.getAll(key)
     filter[key] = values.length > 1 ? values : values[0]
   }
@@ -151,6 +160,14 @@ export const API_ERROR_CODES = [
   "account_blocked",
   /** Граф переходів сервера не має цієї дії з поточного статусу запису (ADR-0057). */
   "transition_not_allowed",
+  /** Сервер не має цього методу для адреси: серії нумерації створює він сам (ADR-0058). */
+  "method_not_allowed",
+  /** Закріплено найбільше можливих записів ресурсу (ADR-0024). */
+  "pin_limit",
+  /** Місце запису з кошика зайняв інший (ADR-0095). */
+  "restore_conflict",
+  /** Ключ ідемпотентності `requestId` уже був з іншим тілом запиту (ADR-0111). */
+  "request_id_reused",
 ] as const
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number] | (string & {})
 

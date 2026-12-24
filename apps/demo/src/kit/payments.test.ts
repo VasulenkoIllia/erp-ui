@@ -324,6 +324,36 @@ describe("оплата K4: моки", () => {
     )
   })
 
+  it("той самий ключ з іншою сумою — 409 request_id_reused, другої оплати немає", async () => {
+    const body = await payInFull(OVERDUE, "request-reused")
+    const first = await register(body)
+    const error = await failureOf(
+      register({
+        ...body,
+        amount: body.amount - 100,
+        allocations: [{ invoiceId: OVERDUE, amount: body.amount - 100 }],
+      }),
+    )
+    expect(error).toMatchObject({ status: 409, code: "request_id_reused" })
+    expect(
+      payments.db.all().filter((item) => item.id === first.id),
+    ).toHaveLength(1)
+  })
+
+  it("дані скинули: той самий ключ з іншим тілом створює нову оплату, а не 409", async () => {
+    const body = await payInFull(OVERDUE, "request-after-reset")
+    await register(body)
+    invoices.db.reset()
+    payments.db.reset()
+    // Першої оплати вже немає, тож і порівнювати тіло немає з чим.
+    const again = await register({
+      ...body,
+      amount: body.amount - 100,
+      allocations: [{ invoiceId: OVERDUE, amount: body.amount - 100 }],
+    })
+    expect(again).toMatchObject({ status: "received", docStatus: "submitted" })
+  })
+
   it("номер, статус, стан, версію й зв'язки сторно веде сервер: з тіла запиту їх не бере", async () => {
     const created = await register({
       ...(await payInFull(UNPAID, "request-server-fields")),

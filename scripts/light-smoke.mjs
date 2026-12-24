@@ -7,11 +7,13 @@
  *   node scripts/light-smoke.mjs [--keep]
  *
  * Перевіряє: кіт не ставить ra-core і не чіпає роутер проекту; typecheck і збірка; ассети, шрифти й чанк англійських
- * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця й
- * новий пароль за посиланням з токеном у `#` працюють під `/new/`, англійська довантажується, шрифт Geist завантажено,
- * жодного запиту з помилкою. Усе — із закоміченого стану цієї копії кіта, без GitHub.
+ * рядків — під `/new/`; у браузері (Chromium з Playwright демо) вхід логіном, оболонка з посиланнями роутера, таблиця,
+ * фільтр за постачальником в адресі, масова дія з підсумком і вибір запису (ADR-0120), палітра проекту (ADR-0121), нова колонка дошки й подія
+ * з порожнього дня (ADR-0122), вихід на пристрої з паролем ще раз і новий пароль за посиланням з токеном у `#` працюють
+ * під `/new/`, англійська довантажується, шрифт Geist завантажено, жодного запиту з помилкою. Усе — із закоміченого
+ * стану цієї копії кіта, без GitHub.
  */
-/* global document -- функцію page.evaluate виконує браузер */
+/* global document, getComputedStyle -- функцію page.evaluate виконує браузер */
 import {
   cpSync,
   existsSync,
@@ -52,6 +54,8 @@ const SMOKE_PASSWORD = "smoke-password-12"
 /** Пакети, яких кіт легкому проекту не ставить; роутер проекту — його власний запис. */
 const FORBIDDEN = ["ra-core", "msw"]
 const ROUTER = "react-router"
+/** `ui/*`, які шаблон бере сам: сповіщення масової дії показує `<Toaster />` проекту. */
+const TEMPLATE_UI = ["ui/sonner"]
 const BROWSER_TIMEOUT_MS = 15_000
 /** Токен запрошення в `#`: формат «сервера» шаблону (`App.tsx.after-install`, `TOKEN`). */
 const INVITE_TOKEN = "invite-token-0123456789"
@@ -119,10 +123,11 @@ function assertBuild(dist) {
     outside.length === 0,
     `шрифти поза ${BASE}: ${outside.slice(0, 3).join(", ")}`,
   )
-  expect(
-    assets.some((file) => /^i18n-en.*\.js$/.test(file)),
-    "у збірці немає окремого чанка англійських рядків (i18n-en)",
-  )
+  for (const language of ["en", "ru", "de"])
+    expect(
+      assets.some((file) => new RegExp(`^i18n-${language}.*\\.js$`).test(file)),
+      `у збірці немає окремого чанка рядків i18n-${language}`,
+    )
 }
 
 /** Статика `dist` під `/new/`; адреса екрана без файла — index.html (роутер у браузері). */
@@ -158,7 +163,90 @@ function serveDist(dist) {
   })
 }
 
-/** Сторінки під `/new/` у Chromium: вхід, оболонка й таблиця, англійська, новий пароль; без запитів із помилкою. */
+/** Списки й пошук (ADR-0120): вибір запису, фільтр в адресі, масова дія з «Подробиці», закріплення. */
+async function assertLists(page, url) {
+  await page.goto(url)
+  await page.getByRole("combobox", { name: "Постачальник рахунку" }).click()
+  await page.getByRole("option", { name: /^Опт Південь/ }).click()
+  await page
+    .getByRole("combobox", { name: "Постачальник рахунку" })
+    .filter({ hasText: "Опт Південь" })
+    .waitFor()
+
+  await page.getByRole("button", { name: "Фільтри" }).click()
+  await page.getByLabel("Постачальник", { exact: true }).click()
+  await page.getByRole("option", { name: /^Опт Південь/ }).click()
+  await page.getByRole("button", { name: "Застосувати" }).click()
+  await page.waitForURL(`${url}?supplier=42`)
+  await page
+    .getByRole("list", { name: "Активні фільтри" })
+    .getByText("Опт Південь")
+    .waitFor()
+  await page.getByRole("tab", { name: "Усі 2" }).waitFor()
+
+  await page.getByRole("button", { name: "Закріпити вгорі: R-3" }).click()
+  // Стан кнопки видно ще до відповіді; збережене закріплення — це новий порядок рядків.
+  await page
+    .getByRole("row")
+    .nth(1)
+    .getByRole("button", { name: "Закріпити вгорі: R-3", pressed: true })
+    .waitFor()
+
+  await page.getByRole("tab", { name: "Оплачені 1" }).click()
+  await page.waitForURL(`${url}?tab=paid&supplier=42`)
+  await page.goBack()
+  await page.getByRole("tab", { name: "Усі 2", selected: true }).waitFor()
+
+  await page
+    .getByRole("checkbox", { name: "Вибрати рядки на сторінці" })
+    .click()
+  await page.getByRole("button", { name: "Оплатити", exact: true }).click()
+  await page.getByRole("button", { name: "Оплатити 2" }).click()
+  await page.getByText("Готово 1 з 2, не вдалося: 1").waitFor()
+  await page.getByRole("button", { name: "Подробиці" }).click()
+  await page
+    .getByRole("dialog", { name: "Не вдалося: 1" })
+    .getByText("Вже оплачено: 1")
+    .waitFor()
+}
+
+/** Палітра проекту (ADR-0121): збережена діє одразу, на іншій сторінці й з першого кадру після перезавантаження. */
+async function assertProjectPalette(page, origin) {
+  const teal = page.locator("html[data-palette=teal]")
+  await page.goto(`${origin}${BASE}appearance`)
+  await page.getByRole("radio", { name: "Бірюза" }).click()
+  await page.getByRole("button", { name: "Зберегти для всіх" }).click()
+  await page.getByText("Палітру проекту збережено").waitFor()
+  // Сторінка входу налаштувань не питає: палітру дає лише пам'ять браузера.
+  await page.goto(`${origin}${BASE}login`)
+  await teal.waitFor({ state: "attached" })
+  const swatch = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue(
+      "--palette-teal",
+    ),
+  )
+  expect(swatch.trim() !== "", "у темах проекту немає токена --palette-teal")
+}
+
+/** Дошка й календар (ADR-0122): колонку додано й переставлено з меню, клік по дню сітки дає дату нової події. */
+async function assertPlanning(page, url) {
+  await page.goto(url)
+  await page.getByRole("button", { name: "Додати колонку" }).click()
+  await page.getByLabel("Назва нової колонки").fill("Перевірка")
+  await page.keyboard.press("Enter")
+  await page.getByRole("button", { name: "Дії з колонкою «Перевірка»" }).click()
+  await page.getByRole("menuitem", { name: "Перемістити ліворуч" }).click()
+  await page
+    .locator("[data-kanban-slot]")
+    .nth(1)
+    .getByRole("heading", { level: 2, name: /^Перевірка/ })
+    .waitFor()
+  // Порожній день сітки: клітинка без ролі, тож клік — за датою.
+  await page.locator("[data-date]").nth(10).click()
+  await page.getByText(/^Нова подія: \d{4}-\d{2}-\d{2}$/).waitFor()
+}
+
+/** Сторінки під `/new/` у Chromium: вхід, оболонка, безпека, англійська, новий пароль; без запитів із помилкою. */
 async function assertInBrowser(dist) {
   const { chromium } = createRequire(path.join(root, "apps/demo/package.json"))(
     "@playwright/test",
@@ -206,6 +294,21 @@ async function assertInBrowser(dist) {
     })
     expect(geist, `шрифт Geist не завантажено під ${BASE}`)
 
+    await assertLists(page, `${origin}${BASE}invoices`)
+    await assertProjectPalette(page, origin)
+    await assertPlanning(page, `${origin}${BASE}planning`)
+
+    // Вхід і безпека (ADR-0119): вихід на пристрої просить пароль ще раз, після нього повторюється сам.
+    await page.goto(`${origin}${BASE}access`)
+    const phone = page.getByRole("button", {
+      name: "Вийти на пристрої: Safari",
+    })
+    await phone.click()
+    const reauth = page.getByRole("dialog", { name: "Підтвердьте, що це ви" })
+    await reauth.getByLabel("Пароль", { exact: true }).fill(SMOKE_PASSWORD)
+    await reauth.getByRole("button", { name: "Підтвердити" }).click()
+    await phone.waitFor({ state: "detached" })
+
     await page.getByRole("button", { name: "English" }).click()
     await page.locator("html[lang=en]").waitFor({ state: "attached" })
 
@@ -249,7 +352,8 @@ try {
   )
   await startProject(dir, temp)
   const before = readJson(path.join(dir, "package.json"))
-  await kit(dir, COMMAND, toHead("--items", LIGHT_SET.join(",")))
+  const items = [...LIGHT_SET, ...TEMPLATE_UI]
+  await kit(dir, COMMAND, toHead("--items", items.join(",")))
   assertDependencies(dir, before)
   await commitAll(dir, "erp-ui: легкий набір")
   renameSync(

@@ -152,31 +152,63 @@ function DatesSection() {
   )
 }
 
-function TimeSection() {
+/** Поле часу з перевіркою при виході з поля (SPEC §8.3). */
+function TimeExample({
+  label,
+  initial,
+  touchedFromStart = false,
+  readOnly,
+  disabled,
+}: {
+  label: string
+  initial: string
+  touchedFromStart?: boolean
+  readOnly?: boolean
+  disabled?: boolean
+}) {
   const t = usePageT()
   const kitT = useErpUiT()
-  const [value, setValue] = useState("14:30")
-  const [touched, setTouched] = useState(false)
+  const [value, setValue] = useState(initial)
+  const [touched, setTouched] = useState(touchedFromStart)
   const error =
     touched && value && !isTime(value) ? kitT("validation.time.invalid") : null
   return (
+    <DemoField
+      label={label}
+      error={error}
+      hint={t("stored", { value: value || "—" })}
+    >
+      {(aria) => (
+        <TimeInput
+          {...aria}
+          value={value}
+          readOnly={readOnly}
+          disabled={disabled}
+          onValueChange={setValue}
+          onBlur={() => {
+            setTouched(true)
+          }}
+        />
+      )}
+    </DemoField>
+  )
+}
+
+function TimeSection() {
+  const t = usePageT()
+  return (
     <Section title={t("time.title")} description={t("time.description")}>
-      <DemoField
-        label={t("time.start")}
-        error={error}
-        hint={t("stored", { value: value || "—" })}
-      >
-        {(aria) => (
-          <TimeInput
-            {...aria}
-            value={value}
-            onValueChange={setValue}
-            onBlur={() => {
-              setTouched(true)
-            }}
-          />
-        )}
-      </DemoField>
+      <div className="grid gap-4 @md:grid-cols-2">
+        <TimeExample label={t("time.start")} initial="14:30" />
+        <TimeExample label={t("time.empty")} initial="" />
+        <TimeExample
+          label={t("time.invalid")}
+          initial="25:70"
+          touchedFromStart
+        />
+        <TimeExample label={t("time.readOnly")} initial="09:00" readOnly />
+        <TimeExample label={t("time.disabled")} initial="18:00" disabled />
+      </div>
     </Section>
   )
 }

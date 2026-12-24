@@ -6,13 +6,15 @@
  * - Сценарії — ресурс `notifications` (`notificationsScenario`). Події дає проект, тож `empty` тут
  *   працює як `success`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
+import { ACCOUNT_ENDPOINTS } from "@/registry/lib/account"
 import { API_PREFIX } from "@/registry/lib/api"
 import {
   localizedText,
   type LocalizedText,
 } from "@/registry/lib/localized-text"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   applyScenario,
@@ -156,55 +158,63 @@ export function createNotificationHandlers({
   }
 
   return [
-    http.get(`${baseUrl}/me/notification-settings`, async ({ request }) => {
-      const early = await notificationsScenario()
-      if (early) return early
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      return response(user, languageOf(request))
-    }),
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.notificationSettings,
+      async ({ request }) => {
+        const early = await notificationsScenario()
+        if (early) return early
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        return response(user, languageOf(request))
+      },
+    ),
 
-    http.put(`${baseUrl}/me/notification-settings`, async ({ request }) => {
-      const early = await notificationsScenario({ write: true })
-      if (early) return early
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const body = (await request.json()) as Partial<StoredSettings>
-      const fields: Record<string, string> = {}
-      const next = read(user)
-      for (const [eventId, selected] of Object.entries(body.settings ?? {})) {
-        const event = events.find((e) => e.id === eventId)
-        if (
-          !event ||
-          !Array.isArray(selected) ||
-          selected.some((c) => !event.channels.includes(c))
-        ) {
-          fields[`settings.${eventId}`] = "invalid"
-          continue
+    mockEndpoint(
+      baseUrl,
+      ACCOUNT_ENDPOINTS.updateNotificationSettings,
+      async ({ request }) => {
+        const early = await notificationsScenario({ write: true })
+        if (early) return early
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const body = (await request.json()) as Partial<StoredSettings>
+        const fields: Record<string, string> = {}
+        const next = read(user)
+        for (const [eventId, selected] of Object.entries(body.settings ?? {})) {
+          const event = events.find((e) => e.id === eventId)
+          if (
+            !event ||
+            !Array.isArray(selected) ||
+            selected.some((c) => !event.channels.includes(c))
+          ) {
+            fields[`settings.${eventId}`] = "invalid"
+            continue
+          }
+          if ((event.required ?? []).some((c) => !selected.includes(c))) {
+            fields[`settings.${eventId}`] = "required"
+            continue
+          }
+          next.settings[eventId] = [...new Set(selected)]
         }
-        if ((event.required ?? []).some((c) => !selected.includes(c))) {
-          fields[`settings.${eventId}`] = "required"
-          continue
+        if (body.quietHours !== undefined) {
+          const parsed = quietHoursSchema.safeParse(body.quietHours)
+          if (parsed.success) next.quietHours = parsed.data
+          else fields.quietHours = "invalid"
         }
-        next.settings[eventId] = [...new Set(selected)]
-      }
-      if (body.quietHours !== undefined) {
-        const parsed = quietHoursSchema.safeParse(body.quietHours)
-        if (parsed.success) next.quietHours = parsed.data
-        else fields.quietHours = "invalid"
-      }
-      if (Object.keys(fields).length)
-        return errorResponse(422, {
-          code: "validation",
-          message: "Validation failed",
-          fieldErrors: fields,
-        })
-      try {
-        globalThis.localStorage?.setItem(KEY(user.id), JSON.stringify(next))
-      } catch {
-        // Без сховища — до перезавантаження.
-      }
-      return response(user, languageOf(request))
-    }),
+        if (Object.keys(fields).length)
+          return errorResponse(422, {
+            code: "validation",
+            message: "Validation failed",
+            fieldErrors: fields,
+          })
+        try {
+          globalThis.localStorage?.setItem(KEY(user.id), JSON.stringify(next))
+        } catch {
+          // Без сховища — до перезавантаження.
+        }
+        return response(user, languageOf(request))
+      },
+    ),
   ]
 }

@@ -15,6 +15,8 @@ export const ukLists = {
     active: "Активні фільтри",
     remove: "Прибрати фільтр «{{label}}»",
     clearAll: "Скинути фільтри",
+    staleFilter: "Сервер не фільтрує за: {{fields}}. Фільтр прибрано.",
+    staleSort: "Сервер не сортує за цим полем. Повернуто звичне сортування.",
     clearDraft: "Очистити",
     apply: "Застосувати",
     from: "Від",
@@ -87,6 +89,9 @@ export const ukLists = {
     failuresTitle: "Не вдалося: {{value}}",
     failuresDescription:
       "Цих записів дія не змінила. Ті, що можна повторити, були зайняті чи змінились під час задачі.",
+    unknownResult:
+      "Сервер не повідомив, скільки записів змінено. Перевірте список.",
+    failuresNotice: "Цих записів дія не змінила.",
     canRetry: "можна повторити",
     andMore: "і ще {{value}}",
     unknownReason: "Інша причина ({{code}})",

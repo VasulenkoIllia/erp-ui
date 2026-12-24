@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { http, HttpResponse } from "msw"
+import { delay, http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { CoreAdminContext } from "@/registry/lib/ra-core"
 import { MemoryRouter, useRoutes, type RouteObject } from "react-router"
@@ -34,6 +34,7 @@ import {
   type MockUser,
 } from "@/registry/lib/mocks"
 import { createQueryClient } from "@/registry/lib/query-client"
+import { broadcastAuthEvent, setSessionExpiresAt } from "@/registry/lib/session"
 
 /** Крок 1.9 (ADR-0029): брама сесії, вихід із повідомленням, маршрути входу, політика повторів. */
 
@@ -79,6 +80,8 @@ afterAll(() => {
 beforeEach(() => {
   signInMock(null)
   setCompanyId(null)
+  // Строк сесії живе в модулі: тест, що не дійшов до виходу, лишив би його наступному.
+  setSessionExpiresAt(null)
   vi.mocked(toast).mockClear()
   vi.mocked(toast.error).mockClear()
 })
@@ -362,6 +365,73 @@ describe("SessionGuard: автовихід за політикою сервер�
     expect(
       await screen.findByRole("alertdialog", { name: "Ви ще тут?" }),
     ).toBeVisible()
+  })
+
+  it("пропс idleMinutes, давня активність у браузері: відкрили знову — сторінка входу, щойно увійшли — автовиходу немає", async () => {
+    // Лише дата: таймери справжні. Активність цієї вкладки живе в модулі, тож «сьогодні» — через два дні.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.now() + 2 * 24 * 60 * 60_000,
+    })
+    try {
+      const app = () => {
+        signInMock("u1")
+        return renderApp(
+          <SessionGate idleMinutes={30}>
+            <p>Вміст застосунку</p>
+          </SessionGate>,
+        )
+      }
+      const { unmount } = app()
+      expect(await screen.findByText("Сторінка входу")).toBeVisible()
+      unmount()
+
+      vi.setSystemTime(Date.now() + 24 * 60 * 60_000)
+      // Так вхід позначає провайдер (lib/auth) після будь-якого способу входу.
+      broadcastAuthEvent({ type: "login" })
+      app()
+      expect(await screen.findByText("Вміст застосунку")).toBeVisible()
+      // Вихід, якби він почався, встиг би показати сторінку входу.
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(screen.getByText("Вміст застосунку")).toBeVisible()
+      expect(screen.queryByText("Сторінка входу")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("«Вийти» зависло на сервері, а час скінчився — сторінка входу одразу, не чекаючи відповіді", async () => {
+    server.use(
+      http.post(`${BASE}/auth/logout`, async () => {
+        await delay("infinite")
+      }),
+    )
+    // Пізніше за позначки попереднього тесту: час у вкладці назад не йде.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.now() + 10 * 24 * 60 * 60_000,
+    })
+    try {
+      broadcastAuthEvent({ type: "login" })
+      signInMock("u1")
+      renderApp(
+        <>
+          <p>Дані на екрані</p>
+          <SessionGuard warnSeconds={120} />
+        </>,
+      )
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Вийти" }),
+      )
+      expect(screen.getByText("Дані на екрані")).toBeVisible()
+      vi.setSystemTime(Date.now() + 5 * 60_000)
+      expect(
+        await screen.findByText("Сторінка входу", {}, { timeout: 3000 }),
+      ).toBeVisible()
+      expect(screen.queryByText("Дані на екрані")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("idleMinutes={null} — лише термін сесії сервера", async () => {

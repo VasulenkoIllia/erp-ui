@@ -135,7 +135,12 @@ export function createCompanyModule({
     nav: [
       {
         id: "A1-company",
-        label: { uk: "Компанія", en: "Company" },
+        label: {
+          uk: "Компанія",
+          en: "Company",
+          ru: "Компания",
+          de: "Unternehmen",
+        },
         href: paths.company,
         icon: MODULE_ICONS.A1,
       },
@@ -143,14 +148,24 @@ export function createCompanyModule({
         ? [
             {
               id: "A1-currencies",
-              label: { uk: "Валюти", en: "Currencies" },
+              label: {
+                uk: "Валюти",
+                en: "Currencies",
+                ru: "Валюты",
+                de: "Währungen",
+              },
               href: paths.currencies,
               icon: CoinsIcon,
               access: { resource: CURRENCIES, action: "read" },
             },
             {
               id: "A1-rates",
-              label: { uk: "Курси валют", en: "Exchange rates" },
+              label: {
+                uk: "Курси валют",
+                en: "Exchange rates",
+                ru: "Курсы валют",
+                de: "Wechselkurse",
+              },
               href: paths.rates,
               icon: TrendingUpIcon,
               access: { resource: EXCHANGE_RATES, action: "read" },

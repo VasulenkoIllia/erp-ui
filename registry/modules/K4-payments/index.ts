@@ -161,14 +161,19 @@ export function createPaymentsModule({
     nav: [
       {
         id: "K4-payments",
-        label: { uk: "Оплати", en: "Payments" },
+        label: { uk: "Оплати", en: "Payments", ru: "Оплаты", de: "Zahlungen" },
         href: paths.payments,
         icon: MODULE_ICONS.K4,
         access: { resource: PAYMENTS, action: "read" },
       },
       {
         id: "K4-refunds",
-        label: { uk: "Повернення", en: "Refunds" },
+        label: {
+          uk: "Повернення",
+          en: "Refunds",
+          ru: "Возвраты",
+          de: "Rückerstattungen",
+        },
         href: paths.refunds,
         icon: ACTION_ICONS.refund,
         access: { resource: REFUNDS, action: "read" },

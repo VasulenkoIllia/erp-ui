@@ -121,13 +121,17 @@ function FormField<
 /**
  * Поле з помилкою в контейнері поля форми — для переходу зі зведення помилок. Спершу
  * `aria-invalid` (у полі телефону першою стоїть кнопка країни), потім перше поле вводу.
+ * Радіогрупа (перемикач, вибір кольору) фокуса сама не бере: фокус — на її зупинку Tab.
  */
 function focusField(scope: ParentNode, name: string) {
   const container = scope.querySelector<HTMLElement>(
     `[data-field-name="${CSS.escape(name)}"]`,
   )
+  const invalid = container?.querySelector<HTMLElement>("[aria-invalid=true]")
   const control =
-    container?.querySelector<HTMLElement>("[aria-invalid=true]") ??
+    (invalid?.getAttribute("role") === "radiogroup"
+      ? invalid.querySelector<HTMLElement>('[tabindex="0"]')
+      : invalid) ??
     container?.querySelector<HTMLElement>(
       "input:not([type=hidden]), textarea, select, button, [tabindex]",
     )

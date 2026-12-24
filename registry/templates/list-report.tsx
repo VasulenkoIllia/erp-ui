@@ -28,6 +28,7 @@ import {
   useSavedViews,
   type SavedViewsApi,
 } from "@/registry/hooks/use-saved-views"
+import { useStaleListParams } from "@/registry/hooks/use-stale-list-params"
 import type { FilterDefinition } from "@/registry/lib/filters"
 import { LIST_PAGE_SIZES, withPageSize } from "@/registry/lib/list-settings"
 import {
@@ -150,6 +151,8 @@ export function useListReport({
     views: views.views,
     viewsFailed: Boolean(views.error),
   })
+  // Поле, якого сервер уже не знає (старий вид, закладка), зі стану прибирається (ADR-0111).
+  useStaleListParams(resource, state, filters)
   const { tab, filter } = state.state
   // Постійні параметри — під фільтром вкладки, як у лічильниках: рядки й числа вкладок рахує той самий запит.
   const filterWithFixed = React.useMemo(

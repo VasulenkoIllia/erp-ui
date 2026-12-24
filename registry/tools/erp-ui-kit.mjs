@@ -4,10 +4,10 @@
  * не правлені. Файл ставить `shadcn add` (елементи `base` і `tools/kit`): у проекті його не правте.
  *
  *   node scripts/erp-ui-kit.mjs check                     # файли кіта як у версії (додайте в pnpm lint)
- *   node scripts/erp-ui-kit.mjs update v1.6.0             # усі встановлені елементи — до тегу
- *   node scripts/erp-ui-kit.mjs update v1.6.0 --dry-run   # лише показати, що зміниться
- *   node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/command-palette   # ще й новий елемент
- *   node scripts/erp-ui-kit.mjs update v1.6.0 --prune     # і видалити незмінені файли-сироти
+ *   node scripts/erp-ui-kit.mjs update vX.Y.Z             # усі встановлені елементи — до тегу
+ *   node scripts/erp-ui-kit.mjs update vX.Y.Z --dry-run   # лише показати, що зміниться
+ *   node scripts/erp-ui-kit.mjs update vX.Y.Z --add erp/command-palette   # ще й новий елемент
+ *   node scripts/erp-ui-kit.mjs update vX.Y.Z --prune     # і видалити незмінені файли-сироти
  *   node scripts/erp-ui-kit.mjs update <гілка|SHA> --from ../erp-ui       # з локальної копії кіта
  *
  * Запуск — з теки з `components.json`; у монорепо — з теки пакета адмінки: файли кіта й нові залежності йдуть у
@@ -63,6 +63,7 @@ import {
   printReport,
   readJson,
   run,
+  SAFE_ITEM,
   sha256,
   shadcnBin,
 } from "./erp-ui-kit-lib.mjs"
@@ -83,7 +84,6 @@ const MANIFEST = "kit-files.json"
 /** Файли кіта, які проект після встановлення доповнює сам (стилі, блок для CLAUDE.md). */
 export const PROJECT_OWNED = ["src/index.css", "docs/erp-ui/CLAUDE.project.md"]
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/
-const SAFE_ITEM = /^[a-z0-9][a-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9-]*)?$/
 /**
  * Теки файлів кіта, які git проекту часто ігнорує: скіл (`.claude/` у `.git/info/exclude`) і довідка
  * кіта (`docs/` у `.gitignore`). Таких файлів немає у відбитках, а перезаписує їх кожне оновлення.

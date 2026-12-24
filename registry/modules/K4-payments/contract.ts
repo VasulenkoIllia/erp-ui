@@ -9,8 +9,8 @@
  * - Тіло: `requestId`, `date`, `clientId`, `currency`, `method`, `reference`, `amount` і `allocations` — рахунки
  *   й сума кожному (`invoiceId`, `amount`). Назву клієнта, номери й дати рахунків сервер бере з рахунків.
  * - Повтор із тим самим `requestId` у компанії повертає вже зареєстровану оплату (200) і другої не створює:
- *   подвійне натискання, повтор після втраченої відповіді. Тіло повтору сервер не порівнює: новий ключ —
- *   на кожну нову форму.
+ *   подвійне натискання, повтор після втраченої відповіді. Той самий ключ з іншим тілом — 409
+ *   `request_id_reused` (ADR-0111): новий ключ — на кожну нову форму.
  * - Рознесення (рішення власника 11.11.2026): оплата йде на один чи кілька виставлених рахунків того самого
  *   клієнта й тієї самої валюти. Кожному рахунку — не більше за його борг: «виставлено мінус кредит-ноти
  *   мінус оплачено» (ADR-0072), інакше 422 `exceeds_debt` біля `allocations.<i>.amount`. Рахунок не той
@@ -59,6 +59,7 @@ import { moneyAmountSchema, recordBaseSchema } from "@/lib/api"
 import { documentExchangeSchema } from "@/lib/currency-conversion"
 import { isCalendarDate } from "@/lib/dates"
 import { documentLifecycleSchema } from "@/lib/document-lifecycle"
+import type { EndpointMap } from "@/lib/endpoints"
 import {
   extendSchema,
   type ExtensionField,
@@ -69,6 +70,8 @@ import {
   type ExtensionStatusChanges,
   type StatusTransition,
 } from "@/lib/statuses-core"
+
+import { PAYMENTS, REFUNDS } from "./resources"
 
 export { PAYMENTS, PAYMENTS_RESOURCES, REFUNDS } from "./resources"
 
@@ -184,6 +187,63 @@ export const paymentAllocationSchema = z.object({
   amount: moneyAmountSchema.positive(),
 })
 export type PaymentAllocation = z.infer<typeof paymentAllocationSchema>
+
+/**
+ * Тіло нової оплати й нового повернення, як його перевіряє сервер: `requestId` — ключ ідемпотентності,
+ * у рознесенні лише рахунок і сума. Номер, статус, назву клієнта, знімки рахунків і курс веде сервер;
+ * поля розширення йдуть далі до схеми запису.
+ */
+export const paymentRequestSchema = z.looseObject({
+  requestId: z.string().min(1).max(REQUEST_ID_MAX),
+  date: calendarDateSchema,
+  clientId: z.string().min(1),
+  currency: z.string().length(3),
+  method: z.string().min(1),
+  reference: z.string().trim().max(PAYMENT_REFERENCE_MAX).nullable().optional(),
+  amount: moneyAmountSchema.positive(),
+  allocations: z
+    .array(
+      z.object({
+        invoiceId: z.string().min(1),
+        amount: moneyAmountSchema.positive(),
+      }),
+    )
+    .min(1),
+})
+export type PaymentRequest = z.infer<typeof paymentRequestSchema>
+
+/**
+ * Адреси модуля зі своїм тілом чи своїм списком (ADR-0109); решта — загальні адреси ресурсу
+ * (`lib/resource-endpoints`). Екран ходить на них через `dataProvider`, мок звіряє прийняте тіло зі схемою.
+ */
+export const PAYMENT_ENDPOINTS = {
+  register: {
+    method: "POST",
+    path: `/${PAYMENTS}`,
+    request: paymentRequestSchema,
+    response: "record",
+    norm: "ADR-0073",
+  },
+  openInvoices: {
+    method: "GET",
+    path: `/${PAYMENTS}/${OPEN_INVOICES_PATH}`,
+    response: "list",
+    norm: "ADR-0073",
+  },
+  refund: {
+    method: "POST",
+    path: `/${REFUNDS}`,
+    request: paymentRequestSchema,
+    response: "record",
+    norm: "ADR-0083",
+  },
+  overpaidInvoices: {
+    method: "GET",
+    path: `/${REFUNDS}/${OVERPAID_INVOICES_PATH}`,
+    response: "list",
+    norm: "ADR-0083",
+  },
+} as const satisfies EndpointMap
 
 const paymentShape = recordBaseSchema
   .extend({

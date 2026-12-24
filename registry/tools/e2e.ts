@@ -19,7 +19,7 @@ export interface AppearanceSeed {
   theme?: "light" | "dark" | "system"
   density?: "comfortable" | "compact"
   sidebar?: "light" | "dark"
-  language?: "uk" | "en"
+  language?: "uk" | "en" | "ru" | "de"
 }
 
 /** Правила axe: WCAG 2.2 AA (SPEC §10). */

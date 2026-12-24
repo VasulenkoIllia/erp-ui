@@ -1,0 +1,276 @@
+{
+  "deals": {
+    "title": "Deals",
+    "lead": "Sales pipeline: deals by stage, as a board or a table. Amounts in the company currency.",
+    "search": "Search by deal title",
+    "create": "Create deal",
+    "createDenied": "You can't create deals",
+    "moveDenied": "You can't change deals",
+    "tableLabel": "Deals",
+    "tabsLabel": "Which deals",
+    "tabs": {
+      "open": "Open",
+      "mine": "Mine",
+      "won": "Won",
+      "lost": "Lost",
+      "all": "All"
+    },
+    "layouts": {
+      "board": "Board",
+      "table": "Table",
+      "forecast": "Forecast"
+    },
+    "columns": {
+      "title": "Deal",
+      "status": "Stage",
+      "clientId": "Client",
+      "amount": "Amount",
+      "closeDate": "Close"
+    },
+    "quickCreateLabel": "Deal title",
+    "empty": {
+      "title": "No deals yet",
+      "description": "Create the first deal with the button above or right in a board column."
+    },
+    "count_one": "{{value}} deal",
+    "count_other": "{{value}} deals"
+  },
+  "deal": {
+    "title": "Deal",
+    "back": "Back to deals",
+    "history": "History",
+    "edit": "Edit",
+    "editDenied": "You can't change deals",
+    "transferred": "The deal is no longer yours, so it isn't in your list.",
+    "statuses": {
+      "new": "New",
+      "negotiation": "Negotiation",
+      "proposal": "Proposal",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "delete": {
+      "button": "Delete",
+      "denied": "You can't delete deals",
+      "title": "Delete the deal?",
+      "description": "The deal will be deleted for good.",
+      "confirm": "Delete deal",
+      "done": "Deal deleted",
+      "trashed": "Deal moved to the bin"
+    },
+    "form": {
+      "createTitle": "New deal",
+      "editTitle": "Edit deal",
+      "fields": {
+        "title": "Title",
+        "clientId": "Client",
+        "status": "Stage",
+        "amount": "Amount",
+        "closeDate": "Expected close",
+        "description": "Description",
+        "lostReasonId": "Loss reason",
+        "lostComment": "Reason comment"
+      },
+      "amountHint": "In the company currency. Leave empty if the amount isn't known yet.",
+      "created": "Deal created: {{name}}",
+      "saved": "Changes saved: {{name}}"
+    },
+    "fields": {
+      "clientId": "Client",
+      "amount": "Amount",
+      "closeDate": "Expected close",
+      "lostReasonId": "Loss reason"
+    },
+    "sections": {
+      "description": "Description"
+    },
+    "noDescription": "No description.",
+    "noAmount": "Not set",
+    "quote": {
+      "create": "Create quote",
+      "open": "Open quote",
+      "denied": "You can't create quotes",
+      "noClient": "Choose the deal's client first",
+      "created": "Quote created. Add lines and send it to the client.",
+      "linked": "A quote has already been created from this deal"
+    }
+  },
+  "close": {
+    "none": "Not set",
+    "overdue": "Overdue",
+    "today": "Today"
+  },
+  "leads": {
+    "title": "Leads",
+    "lead": "Requests still to be checked: who, where from and what's next.",
+    "search": "Search by name or company",
+    "create": "Create lead",
+    "createDenied": "You can't create leads",
+    "tableLabel": "Leads",
+    "tabsLabel": "Which leads",
+    "tabs": {
+      "open": "Open",
+      "mine": "Mine",
+      "qualified": "Qualified",
+      "disqualified": "Disqualified",
+      "all": "All"
+    },
+    "columns": {
+      "name": "Lead",
+      "organizationName": "Company",
+      "status": "Status",
+      "source": "Source"
+    },
+    "empty": {
+      "title": "No leads yet",
+      "description": "Add the first request with the button above."
+    },
+    "count_one": "{{value}} lead",
+    "count_other": "{{value}} leads"
+  },
+  "lead": {
+    "title": "Lead",
+    "back": "Back to leads",
+    "history": "History",
+    "edit": "Edit",
+    "editDenied": "You can't change leads",
+    "transferred": "The lead is no longer yours, so it isn't in your list.",
+    "statuses": {
+      "new": "New",
+      "in_progress": "In progress",
+      "qualified": "Qualified",
+      "disqualified": "Disqualified"
+    },
+    "sources": {
+      "website": "Website",
+      "referral": "Referral",
+      "call": "Call",
+      "email": "Email",
+      "social": "Social media",
+      "event": "Event",
+      "other": "Other"
+    },
+    "delete": {
+      "button": "Delete",
+      "denied": "You can't delete leads",
+      "title": "Delete the lead?",
+      "description": "The lead will be deleted for good.",
+      "confirm": "Delete lead",
+      "done": "Lead deleted",
+      "trashed": "Lead moved to the bin"
+    },
+    "form": {
+      "createTitle": "New lead",
+      "editTitle": "Edit lead",
+      "fields": {
+        "name": "Name",
+        "organizationName": "Company",
+        "phone": "Phone",
+        "email": "Email",
+        "source": "Source",
+        "status": "Status",
+        "description": "Notes"
+      },
+      "created": "Lead created: {{name}}",
+      "saved": "Changes saved: {{name}}"
+    },
+    "fields": {
+      "organizationName": "Company",
+      "phone": "Phone",
+      "email": "Email",
+      "source": "Source"
+    },
+    "sections": {
+      "conversion": "Converted",
+      "description": "Notes"
+    },
+    "noDescription": "No notes.",
+    "convert": {
+      "button": "Convert",
+      "denied": "You can't convert leads",
+      "linked": "The lead has already been converted"
+    },
+    "conversion": {
+      "title": "Convert lead",
+      "description": "We will create a contact, a company and a deal from the lead. Pressing again won't create a second contact.",
+      "submit": "Convert",
+      "fields": {
+        "contactMode": "Contact",
+        "contactId": "Existing contact",
+        "clientMode": "Company",
+        "clientId": "Existing company",
+        "dealMode": "Deal",
+        "title": "Deal title",
+        "amount": "Deal amount",
+        "closeDate": "Expected close"
+      },
+      "contactModes": {
+        "new": "New: {{name}}",
+        "existing": "Choose an existing one"
+      },
+      "clientModes": {
+        "new": "New: {{name}}",
+        "existing": "Choose an existing one",
+        "none": "No company"
+      },
+      "dealModes": {
+        "new": "Create a deal",
+        "none": "No deal"
+      },
+      "contactRequired": "Choose a contact",
+      "clientRequired": "Choose a company",
+      "noOrganization": "The lead has no company name: choose an existing one or “No company”",
+      "done": "Lead converted: {{name}}"
+    },
+    "converted": {
+      "at": "Converted {{date}}",
+      "contact": "Contact",
+      "client": "Company",
+      "deal": "Deal",
+      "none": "No company",
+      "noDeal": "No deal"
+    }
+  },
+  "responsible": {
+    "label": "Responsible",
+    "createHint": "If you don't choose anyone, you'll be responsible.",
+    "transferHint": "If you hand the record over to a colleague, it will no longer be yours."
+  },
+  "form": {
+    "tooLong": "No longer than {{max}} characters"
+  },
+  "lost": {
+    "title": "Why was it lost?",
+    "descriptionSingle": "Deal “{{label}}” moves to “Lost”. The reason will show on the deal card.",
+    "description_one": "{{count}} deal moves to “Lost”. The reason will be the same for all.",
+    "description_other": "{{count}} deals move to “Lost”. The reason will be the same for all.",
+    "confirm": "Move to “Lost”",
+    "keep": "Keep as is",
+    "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "comment": "Comment",
+    "commentOptional": "Comment (optional)",
+    "reasonRequired": "Choose the loss reason",
+    "commentRequired": "This reason needs a comment"
+  },
+  "forecast": {
+    "label": "Forecast by month",
+    "lead": "Open deals by expected close month. The weighted amount accounts for the stage probability.",
+    "columns": {
+      "period": "Period",
+      "count": "Deals",
+      "amount": "Amount",
+      "weighted": "Weighted"
+    },
+    "periods": {
+      "overdue": "Overdue",
+      "later": "Later",
+      "none": "No date"
+    },
+    "total": "Total",
+    "probabilities": "Stage probability: {{list}}.",
+    "stageProbability": "{{label}} {{percent}}",
+    "closedOnly": "The forecast counts open deals only: this tab has none.",
+    "empty": "No open deals match these conditions."
+  }
+}

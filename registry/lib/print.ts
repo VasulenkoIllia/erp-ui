@@ -14,6 +14,8 @@ import {
   DEFAULT_LANGUAGE,
   ERP_UI_NAMESPACE,
   LOCALES,
+  projectLanguage,
+  projectLanguagesOf,
   toLanguage,
   type ErpUiStrings,
   type ErpUiTranslate,
@@ -161,8 +163,11 @@ export function usePrintLanguage(
   const { i18n } = useTranslation()
   // Рядки функції, які бере аркуш (ADR-0094): мовою документа англійська приходить цілою, українська — частинами.
   addStrings(i18n, ERP_UI_NAMESPACE, ...parts)
-  const requested = toLanguage(
-    language ?? i18n.resolvedLanguage ?? i18n.language,
+  // Мова документа поза мовами проекту (`createI18n({ languages })`) — українська одразу, а не через запит мови, якої
+  // i18next не вантажить (ADR-0110, доповнення).
+  const requested = projectLanguage(
+    toLanguage(language ?? i18n.resolvedLanguage ?? i18n.language),
+    projectLanguagesOf(i18n),
   )
   const { t, ready } = useTranslation(ERP_UI_NAMESPACE as never, {
     lng: requested,

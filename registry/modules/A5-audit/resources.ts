@@ -12,7 +12,12 @@ export type AuditResource = ModuleResourceWithActions
 export const AUDIT_RESOURCES: readonly AuditResource[] = [
   {
     name: AUDIT,
-    label: { uk: "Журнал аудиту", en: "Audit log" },
+    label: {
+      uk: "Журнал аудиту",
+      en: "Audit log",
+      ru: "Журнал аудита",
+      de: "Prüfprotokoll",
+    },
     actions: ["read"],
   },
 ]

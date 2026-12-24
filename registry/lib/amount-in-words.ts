@@ -7,9 +7,29 @@
  *   чоловічого роду й не змінюється («один євро»). Іншу валюту передайте в `currencies`.
  * - Мова документа задається явно: вона може відрізнятися від мови інтерфейсу (SPEC §11).
  * - Англійська — британська: "one hundred and five", короткі шкали (billion = 10⁹).
+ * - Лише українською й англійською (ADR-0110): документ російською чи німецькою друкує суму цифрами
+ *   (`hasCurrencyWords` — `false`). `amountInWords` і `numberInWords` беруть `WordsLanguage`, тож виклик з
+ *   мовою інтерфейсу (`Language`) без `isWordsLanguage` — помилка компіляції; мова з даних без типів —
+ *   RangeError.
  */
 import { currencyDigits, type Money } from "@/registry/lib/format-core"
 import type { Language } from "@/registry/lib/i18n-core"
+
+/** Мови, якими кіт пише суму прописом (ADR-0110). */
+export type WordsLanguage = "uk" | "en"
+
+/** Чи пише кіт суму прописом цією мовою: звужує мову інтерфейсу чи документа перед `amountInWords`. */
+export const isWordsLanguage = (language: string): language is WordsLanguage =>
+  language === "uk" || language === "en"
+
+/** Перевірка під час виконання: мова з даних чи з коду без типів може бути будь-якою. */
+function wordsLanguage(language: string): WordsLanguage {
+  if (!isWordsLanguage(language))
+    throw new RangeError(
+      `Сума прописом мовою ${language} не пишеться: лише uk і en (ADR-0110)`,
+    )
+  return language
+}
 
 type Gender = "masculine" | "feminine"
 
@@ -24,7 +44,7 @@ export interface CurrencyWords {
 }
 
 export const CURRENCY_WORDS: Record<
-  Language,
+  WordsLanguage,
   Readonly<Record<string, CurrencyWords>>
 > = {
   uk: {
@@ -60,27 +80,28 @@ export interface AmountInWordsOptions {
 }
 
 /** Скільки форм слова валюти потрібно: uk — 1, 2, 5; en — однина й множина. */
-const FORMS_COUNT: Record<Language, number> = { uk: 3, en: 2 }
+const FORMS_COUNT: Record<WordsLanguage, number> = { uk: 3, en: 2 }
 
 const wordsOf = (
   currency: string,
-  language: Language,
+  language: WordsLanguage,
   currencies?: AmountInWordsOptions["currencies"],
 ) => currencies?.[currency] ?? CURRENCY_WORDS[language][currency]
 
-const hasAllForms = (words: CurrencyWords, language: Language) =>
+const hasAllForms = (words: CurrencyWords, language: WordsLanguage) =>
   words.major.length >= FORMS_COUNT[language] &&
   words.minor.length >= FORMS_COUNT[language]
 
 /**
- * Чи запише `amountInWords` суму цієї валюти цією мовою без помилки: є слова й усі форми слова. Для
- * аркуша, який без слів друкує суму лише цифрами (`erp/print-document`).
+ * Чи запише `amountInWords` суму цієї валюти цією мовою без помилки: мова, якою кіт пише суму прописом, є
+ * слова й усі форми слова. Для аркуша, який без слів друкує суму лише цифрами (`erp/print-document`).
  */
 export function hasCurrencyWords(
   currency: string,
   language: Language,
   currencies?: AmountInWordsOptions["currencies"],
 ): boolean {
+  if (!isWordsLanguage(language)) return false
   const words = wordsOf(currency.toUpperCase(), language, currencies)
   return words !== undefined && hasAllForms(words, language)
 }
@@ -269,22 +290,23 @@ function enNumber(value: bigint): string {
 /** Ціле число словами мовою документа; рід — для uk («одна тисяча», «два долари»). */
 export function numberInWords(
   value: number | bigint,
-  language: Language,
+  language: WordsLanguage,
   gender: Gender = "masculine",
 ): string {
+  const lang = wordsLanguage(language)
   if (typeof value === "number" && !Number.isSafeInteger(value))
     throw new RangeError(`Очікується ціле число, отримано ${String(value)}`)
   const big = BigInt(value)
   const abs = big < 0n ? -big : big
-  const words = language === "uk" ? ukNumber(abs, gender) : enNumber(abs)
+  const words = lang === "uk" ? ukNumber(abs, gender) : enNumber(abs)
   if (big >= 0n) return words
-  return `${language === "uk" ? "мінус" : "minus"} ${words}`
+  return `${lang === "uk" ? "мінус" : "minus"} ${words}`
 }
 
 function unitWord(
   forms: readonly string[],
   value: bigint,
-  language: Language,
+  language: WordsLanguage,
 ): string {
   if (language === "uk") return forms[ukForm(value)]
   return value === 1n ? forms[0] : forms[1]
@@ -296,21 +318,22 @@ function unitWord(
  */
 export function amountInWords(
   money: Money,
-  language: Language,
+  language: WordsLanguage,
   {
     minor = "digits",
     capitalize = true,
     currencies,
   }: AmountInWordsOptions = {},
 ): string {
+  const lang = wordsLanguage(language)
   const currency = money.currency.toUpperCase()
-  const words = wordsOf(currency, language, currencies)
+  const words = wordsOf(currency, lang, currencies)
   if (!words)
-    throw new RangeError(`Немає слів для валюти ${currency} (${language})`)
+    throw new RangeError(`Немає слів для валюти ${currency} (${lang})`)
   // Без усіх форм у документ потрапило б «П'ять  00 » — краще помилка.
-  if (!hasAllForms(words, language))
+  if (!hasAllForms(words, lang))
     throw new RangeError(
-      `Для валюти ${currency} (${language}) потрібно ${String(FORMS_COUNT[language])} форми слова`,
+      `Для валюти ${currency} (${lang}) потрібно ${String(FORMS_COUNT[lang])} форми слова`,
     )
   if (typeof money.amount === "number" && !Number.isSafeInteger(money.amount))
     throw new RangeError(
@@ -325,18 +348,18 @@ export function amountInWords(
   const minorValue = abs % scale
 
   const parts = [
-    numberInWords(major, language, words.majorGender),
-    unitWord(words.major, major, language),
+    numberInWords(major, lang, words.majorGender),
+    unitWord(words.major, major, lang),
   ]
   if (digits > 0) {
     parts.push(
       minor === "words"
-        ? numberInWords(minorValue, language, words.minorGender)
+        ? numberInWords(minorValue, lang, words.minorGender)
         : minorValue.toString().padStart(digits, "0"),
-      unitWord(words.minor, minorValue, language),
+      unitWord(words.minor, minorValue, lang),
     )
   }
-  if (negative) parts.unshift(language === "uk" ? "мінус" : "minus")
+  if (negative) parts.unshift(lang === "uk" ? "мінус" : "minus")
   const text = parts.join(" ")
   return capitalize ? text.charAt(0).toUpperCase() + text.slice(1) : text
 }

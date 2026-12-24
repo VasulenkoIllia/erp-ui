@@ -1,5 +1,5 @@
 /**
- * Опис елементів реєстру erp-ui — джерело для registry.json і docs/CATALOG.md (scripts/build-registry.mjs).
+ * Опис елементів реєстру erp-ui — джерело для registry.json з частинами й docs/CATALOG.md (scripts/build-registry.mjs).
  * Кожен файл у registry/{ui,erp,templates,lib,hooks} мусить мати тут запис: так каталог завжди повний.
  *
  * status: draft — у роботі; beta — є в демо й тестах, API може змінитися; stable — після стрес-сторінки (крок 0.6).
@@ -8,6 +8,57 @@
  */
 
 export const REPO = "VasulenkoIllia/erp-ui"
+
+/** Групи рядків кіта іншою мовою (ADR-0110): файл `lib/i18n-<мова>-<група>` → назва й що в ньому. */
+const TRANSLATION_GROUPS = {
+  base: ["база", "каркас застосунку й загальні рядки компонентів"],
+  account: ["акаунт", "вхід, безпека акаунта й профіль"],
+  access: ["доступ", "керування доступом, ролі, запрошення, аудит і вебхуки"],
+  company: [
+    "компанія",
+    "налаштування компанії, палітра проекту, назви модулів, панель сценаріїв, перший запуск, майстер, push і «Редагує …»",
+  ],
+  lists: [
+    "списки",
+    "списки, фільтри, збережені види, вибір запису, форми записів, клавіші, кошик, імпорт і експорт",
+  ],
+  documents: [
+    "документи",
+    "стани й дії документа, потік, рядки, генератор, нумерація, друк, реквізити сторін, закриті періоди",
+  ],
+  planning: [
+    "планування",
+    "дошка, календар, повтори, стрічка запису, оформлений текст і фото",
+  ],
+}
+
+/**
+ * Записи рядків кіта мовою `code` (ADR-0110): увесь переклад `lib/i18n-<code>` і його групи. Мова вантажиться
+ * цілим чанком, коли людина її обирає; паритет ключів і форм множини з українськими перевіряє тест.
+ */
+function translationItems(code, inLanguage) {
+  return {
+    [`lib/i18n-${code}`]: {
+      title: `Рядки кіта ${code}`,
+      description: `Усі рядки кіта ${inLanguage} тими самими ключами, що в lib/i18n-uk; окремим чанком, коли людина обирає цю мову (ADR-0110). Паритет ключів і форм множини перевіряє тест.`,
+      status: "beta",
+      demo: "formats",
+      spec: ["§11"],
+    },
+    ...Object.fromEntries(
+      Object.entries(TRANSLATION_GROUPS).map(([group, [title, content]]) => [
+        `lib/i18n-${code}-${group}`,
+        {
+          title: `Рядки кіта ${code}: ${title}`,
+          description: `Рядки кіта ${inLanguage}, ${content}; входять у lib/i18n-${code}.`,
+          status: "beta",
+          demo: "formats",
+          spec: ["§11"],
+        },
+      ]),
+    ),
+  }
+}
 
 /** Елементи з кодом: ключ — `<тека>/<файл без розширення>`. */
 export const CODE_ITEMS = {
@@ -21,7 +72,7 @@ export const CODE_ITEMS = {
   "lib/i18n": {
     title: "Мови інтерфейсу",
     description:
-      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
+      "i18next + react-i18next: createI18n, українська за замовчуванням, англійська з британськими форматами, російська й німецька (ADR-0110), мови проекту (опція languages, useProjectLanguages, projectLanguagesOf), <html lang>, useLanguage, useErpUiT; у пам'яті лише мова інтерфейсу, інші довантажуються (whenI18nReady, ADR-0009); рядки функції приходять із її чанком — useErpUiT(частина), useStrings і addStrings для рядків проекту (ADR-0094).",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -29,7 +80,7 @@ export const CODE_ITEMS = {
   "lib/i18n-core": {
     title: "Мови без i18next",
     description:
-      "Мови інтерфейсу без i18next і React (ADR-0093): LANGUAGES, Language, DEFAULT_LANGUAGE, LOCALES, isLanguage, toLanguage; для чистого шару й сервера на TypeScript, lib/i18n реекспортує.",
+      "Мови інтерфейсу без i18next і React (ADR-0093): LANGUAGES, Language, DEFAULT_LANGUAGE, LOCALES, isLanguage, toLanguage, projectLanguage; для чистого шару й сервера на TypeScript, lib/i18n реекспортує.",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -37,7 +88,7 @@ export const CODE_ITEMS = {
   "lib/i18n-namespaces": {
     title: "Рядки модуля",
     description:
-      "Свій простір імен i18next для модуля (ADR-0025): useNamespaceResources (українські разом зі сторінками, інші мови — лінивим чанком із повтором), useNamespaceT, перевизначення з файлу розширення — mergeMessages і MessagesOverride; createModuleT — хук перекладу модуля з рядками strings розширення з хука модуля (ADR-0085).",
+      "Свій простір імен i18next для модуля (ADR-0025): useNamespaceResources (українські разом зі сторінками, інші мови — лінивим чанком із повтором), useNamespaceT, перевизначення з файлу розширення — mergeMessages і MessagesOverride; createModuleT — хук перекладу модуля з рядками strings розширення з хука модуля (ADR-0085); рядки інших мов — перелік завантажувачів ModuleLoaders { en, ru, de } (ADR-0110).",
     status: "beta",
     demo: "contacts",
     spec: ["§11", "§17"],
@@ -142,6 +193,8 @@ export const CODE_ITEMS = {
     demo: "formats",
     spec: ["§11"],
   },
+  ...translationItems("ru", "російською"),
+  ...translationItems("de", "німецькою"),
   "lib/i18n-uk-lists": {
     title: "Рядки списків uk",
     description:
@@ -374,6 +427,22 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "UI03"],
   },
+  "lib/record-source": {
+    title: "Довідник проекту",
+    description:
+      "RecordSource: як проект зі своїм сервером шукає записи за текстом, читає їх за id і називає — для вибору запису й фільтра; RecordSearch і RecordById — стан пошуку, спільний із вибором запису на шарі даних кіта. Без React і ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§17"],
+  },
+  "lib/request-failure": {
+    title: "Причина відмови запиту",
+    description:
+      "RequestFailure: немає з'єднання, помилка сервера чи свій текст проекту — для запитів проекту зі своїм сервером; describeError — помилка для консолі без тіла запиту (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.2", "§8.3"],
+  },
   "lib/record-label": {
     title: "Підпис запису з довідника",
     description:
@@ -446,10 +515,26 @@ export const CODE_ITEMS = {
     demo: "recurrence",
     spec: ["UI41", "§11"],
   },
+  "lib/calendar-events": {
+    title: "Події календаря",
+    description:
+      "Контракт UI08: CalendarEvent (початок і кінець — мітка ISO 8601 чи дата на весь день, людина, причина, чому не можна перенести, «Редагує …», адреса запису), CalendarPerson, вид календаря; personColor — один із п'яти кольорів графіків за порядком людей; movedEvent і eventStartParts — перенесення з тією самою тривалістю в поясі календаря; CalendarSlot, clickedSlot і periodSlot — день і час для нової події з кліку чи з видимого періоду (ADR-0122); calendarRangeFilter — фільтр списку за видимим періодом (подія перетинає період чи починається в ньому, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.1"],
+  },
+  "lib/data-colors": {
+    title: "Кольори з даних",
+    description:
+      "DATA_COLORS — набір кіта з 10 кольорів для даних (колір послуги, пріоритету, мітки): у записі назва кольору, а не код; DataColor, dataColorSchema для схеми запису, isDataColor. Значення кольорів — токени тем, однакові в усіх палітрах і перевірені на контраст у світлій і темній темі (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§17"],
+  },
   "lib/amount-in-words": {
     title: "Сума прописом",
     description:
-      "Сума словами для документів (uk, en-GB): гривня, долар США, євро у всіх формах числа, копійки цифрами чи словами, bigint без втрати копійок; інші валюти — словами з параметра.",
+      "Сума словами для документів (uk, en-GB): гривня, долар США, євро у всіх формах числа, копійки цифрами чи словами, bigint без втрати копійок; інші валюти — словами з параметра. Іншою мовою документа (ru, de) суми прописом немає: amountInWords бере лише uk і en (звуження — isWordsLanguage), hasCurrencyWords — false, аркуш друкує цифри (ADR-0110).",
     status: "beta",
     demo: "formats",
     spec: ["§11"],
@@ -513,7 +598,7 @@ export const CODE_ITEMS = {
   "lib/appearance": {
     title: "Вподобання вигляду",
     description:
-      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next.",
+      "Палітра, тема, щільність, сайдбар і мова: атрибути <html>, кеш у localStorage, initAppearance, syncLanguage з i18next; палітра проекту, яку обрав адміністратор (setProjectPalette), і палітра компанії чи бренду (setBrandAppearance): браузер пам'ятає останню; «Як у проекті» (resetAppearance), примірка без збереження (previewPalette) — ADR-0121, ADR-0123.",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "§11", "PF11"],
@@ -521,7 +606,7 @@ export const CODE_ITEMS = {
   "lib/appearance-core": {
     title: "Значення вигляду",
     description:
-      "Палітри, теми, щільність і сайдбар без DOM та i18next (ADR-0093): їх бере схема профілю компанії lib/company, lib/appearance реекспортує.",
+      "Палітри, теми, щільність і сайдбар без DOM та i18next (ADR-0093): їх бере схема профілю компанії lib/company, lib/appearance реекспортує; toPalette — назва палітри з сервера, невідома — null.",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2"],
@@ -537,7 +622,7 @@ export const CODE_ITEMS = {
   "lib/language-names": {
     title: "Назви мов",
     description:
-      "Назви мов інтерфейсу їхніми ж мовами («Українська», «English») для перемикачів.",
+      "Назви мов інтерфейсу їхніми ж мовами («Українська», «English», «Русский», «Deutsch») для перемикачів.",
     status: "beta",
     demo: "appearance",
     spec: ["§11"],
@@ -546,6 +631,70 @@ export const CODE_ITEMS = {
     title: "Конвенції API",
     description:
       "HTTP-клієнт і контракт REST (ADR-0002): плоскі параметри списку, { data, total }, суми за фільтром sumOf → sums (ADR-0100), єдиний формат помилок ApiError, version для конфліктів, X-Company-Id, cookie-сесія; межа часу запиту timeoutMs (сервер мовчить — ApiError offline).",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/api-errors": {
+    title: "Перелік кодів помилок API",
+    description:
+      "Коди помилок одним переліком (ADR-0111): API_ERROR_STATUS — код верхнього рівня → HTTP-статус, CLIENT_ERROR_CODES — коди, які ставить клієнт; FIELD_ERROR_CODES — спільні коди полів fieldErrors одним стилем (too_long, too_large…), fieldErrorCode читає попереднє написання (tooLong); zodFieldErrors зводить помилку zod до кодів для сервера на TypeScript і моків.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/list-params": {
+    title: "Краї параметрів списку",
+    description:
+      "Що сервер відхиляє у запиті списку (ADR-0111): perPage понад стелю адреси (500, службові стрічки — FEED_MAX_PER_PAGE) — 422 too_large, фільтр, сортування чи сума за полем, якого ресурс не має, — 422 unknown_field біля ключа. listParamErrors — перевірка для моків і сервера на TypeScript; staleListParams читає таку відповідь на клієнті.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/endpoints": {
+    title: "Перелік адрес API",
+    description:
+      "Запис адреси даними (ADR-0109): метод, шлях, схема тіла, схема відповіді, ADR. callEndpoint викликає клієнт за записом і виводить тип тіла зі схеми; endpointPath і endpointRoute будують шлях.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/resource-endpoints": {
+    title: "Адреси ресурсу",
+    description:
+      "Загальні адреси будь-якого ресурсу (ADR-0109): список, запис, створення, зміна, видалення, пачка, імпорт, закріплення, замок редагування, перехід статусу, потік документів; задачі й налаштування списку.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/api-endpoints": {
+    title: "Зведений перелік адрес",
+    description:
+      "API_ENDPOINTS: усі карти адрес кіта одним об'єктом (ADR-0109) для довідника docs/erp-ui/API.md і сервера на TypeScript; застосунок його не імпортує.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/mock-idempotency": {
+    title: "Ключ ідемпотентності в моках",
+    description:
+      "createRequestPrints: відбитки тіл за ключем requestId (ADR-0111) — повтор із тим самим тілом повертає перший результат, з іншим тілом — 409 request_id_reused; filePrint — файл у відбитку multipart-тіла.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/mock-endpoint": {
+    title: "Обробник мока за записом адреси",
+    description:
+      "mockEndpoint: обробник MSW з методом і шляхом запису переліку (ADR-0109); у тестах і розробці звіряє прийняте тіло зі схемою запису.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/dev-build": {
+    title: "Режим розробки",
+    description:
+      "isDevBuild, isTestRun і devWarnOnce: підказки розробникові в консолі раз на причину; у продакшн-збірці гілка випадає.",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -561,7 +710,7 @@ export const CODE_ITEMS = {
   "lib/data-provider": {
     title: "dataProvider ra-core",
     description:
-      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
+      "createDataProvider: getList/getOne/getMany/create/update/delete за конвенціями API; getMany просить добірку частинами по 100 (GET_MANY_CHUNK_SIZE, ADR-0111); суми списку — meta.sumOf у запиті, meta.sums у результаті (listSums, ADR-0100); update надсилає змінені поля + version; масові дії — startBulk, getJob, retryJob (lib/jobs, ADR-0018); закріплення й розмір сторінки — setPinned, getListSettings, saveListSettings (ADR-0024); дія над записом за графом переходів — runTransition (ADR-0057); потік документів — getDocumentFlow (ADR-0061).",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -570,6 +719,14 @@ export const CODE_ITEMS = {
     title: "Вхід і права",
     description:
       "createAuthProvider (ADR-0003): httpOnly cookie + 2FA (TOTP), /me з ролями, правами й компаніями, hasPermission із діями ra-core.",
+    status: "beta",
+    demo: "data",
+    spec: ["PF01", "A2"],
+  },
+  "lib/auth-core": {
+    title: "Схеми й адреси входу",
+    description:
+      "Схеми способів входу, кроків, сесії й тіл запитів входу та AUTH_ENDPOINTS без клієнта й ra-core (ADR-0093, ADR-0109): lib/auth реекспортує.",
     status: "beta",
     demo: "data",
     spec: ["PF01", "A2"],
@@ -617,7 +774,15 @@ export const CODE_ITEMS = {
   "lib/preferences": {
     title: "Вподобання на сервері",
     description:
-      "syncPreferences: після входу застосовує вподобання з /me/preferences і зберігає кожну зміну (PF11).",
+      "syncPreferences: після входу застосовує вподобання з /me/preferences і зберігає кожну зміну, яку зробила людина; chosen каже серверу, що обрано, наявний сервер отримує п'ять значень, як раніше (PF11, ADR-0123).",
+    status: "beta",
+    demo: "data",
+    spec: ["PF11", "§6.2"],
+  },
+  "lib/preferences-core": {
+    title: "Схема вподобань",
+    description:
+      "preferencesSchema і PREFERENCES_ENDPOINTS без сховища й i18next (ADR-0093, ADR-0109): lib/preferences реекспортує.",
     status: "beta",
     demo: "data",
     spec: ["PF11", "§6.2"],
@@ -649,7 +814,15 @@ export const CODE_ITEMS = {
   "lib/mock-records": {
     title: "Записи мок-ресурсу",
     description:
-      "Фільтри й сортування списку за ADR-0002, унікальні поля, компанія запису, обгортки доступу до ресурсу (ADR-0037, ADR-0039); чисті функції для createResourceHandlers.",
+      "Фільтри й сортування списку за ADR-0002, унікальні поля, компанія запису, обгортки доступу до ресурсу (ADR-0037, ADR-0039); чисті функції для createResourceHandlers. Краї списку (ADR-0111): mockListFields — поля ресурсу зі схеми, invalidListParams — 422 на сторінку понад межу й невідоме поле; fieldErrors зводить помилку zod до кодів переліку.",
+    status: "beta",
+    demo: "data",
+    spec: ["§17"],
+  },
+  "lib/mock-resource-audit": {
+    title: "Журнал змін мок-ресурсу",
+    description:
+      "Кожна зміна запису мок-ресурсу — подія журналу аудиту з «було → стало» й подія на шині (вебхуки, реальний час) для createResourceHandlers. Особистий запис (ADR-0114, задача без проекту) — у журналі компанії без назви й змін, на шині — лише id і версія.",
     status: "beta",
     demo: "data",
     spec: ["§17"],
@@ -718,10 +891,50 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "UI03", "PF06"],
   },
+  "hooks/use-stale-list-params": {
+    title: "Старе поле у списку",
+    description:
+      "useStaleListParams: сервер відповів 422 unknown_field на фільтр чи сортування списку (збережений вид або закладка з полем, якого ресурс уже не має) — поле прибирається зі стану й адреси, список повторює запит, людина бачить сповіщення; поля вкладки й постійного фільтра не чіпає (ADR-0111). Підключено в useListReport.",
+    status: "beta",
+    demo: "data",
+    spec: ["§7", "§17"],
+  },
+  "hooks/use-debounced-value": {
+    title: "Значення після паузи",
+    description:
+      "useDebouncedValue: рядок, що не змінювався вказаний час, — пошук чекає паузу після останньої літери (ADR-0023).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40"],
+  },
+  "hooks/use-request": {
+    title: "Запит проекту",
+    description:
+      "useRequest: запит проекту зі своїм сервером для масової дії чи закріплення — відповідь, текст причини відмови мовою інтерфейсу чи «Скасувати» в повторному підтвердженні; помилку, крім помилок API кіта, видно в консолі. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.2"],
+  },
+  "hooks/use-record-source": {
+    title: "Дані довідника проекту",
+    description:
+      "useSourceSearch: пошук варіантів у довіднику проекту (RecordSource) — пауза після останньої літери, скасування попереднього запиту, повтор, офлайн; useSourceRecords і useSourceRecordById — записи за id для підписів. Без бібліотеки даних (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§8.1"],
+  },
+  "hooks/use-pin-state": {
+    title: "Стан закріплення",
+    description:
+      "usePinState: вибраний стан, поки запит іде, без повторних натискань, оголошення для скрінрідера; запит дає hooks/use-pin чи erp/pin-button. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§7", "§10"],
+  },
   "hooks/use-row-selection": {
     title: "Вибір рядків",
     description:
-      "useRowSelection(scope): вибір для DataTable і масових дій — окремі записи чи всі за фільтром; інший фільтр чи компанія скидають вибір, сортування й сторінка — ні (ADR-0018).",
+      "useRowSelection(scope): вибір для DataTable і масових дій — окремі записи чи всі за фільтром; інший фільтр чи компанія скидають вибір, сортування й сторінка — ні (ADR-0018); без react-query (ADR-0120).",
     status: "beta",
     demo: "data",
     spec: ["§8.1"],
@@ -801,7 +1014,7 @@ export const CODE_ITEMS = {
   "hooks/use-window-rows": {
     title: "useWindowRows",
     description:
-      "Віртуальні рядки форми у вікні сторінки на TanStack Virtual (useWindowVirtualizer): прокручується сама сторінка, рядки поза екраном, які мають лишитися в DOM (у фокусі, куди піде фокус, перший із помилкою), за порядком; висота невиміряних — середня з виміряних; відступ списку переміряється зі зміною висоти сторінки; у вкладеній прокрутці (діалог, шторка) малюються всі рядки (ADR-0060).",
+      "Віртуальні рядки форми у вікні сторінки на TanStack Virtual (useWindowVirtualizer): прокручується сама сторінка, рядки поза екраном, які мають лишитися в DOM (у фокусі, куди піде фокус, перший із помилкою), за порядком; висота невиміряних — середня з виміряних, а на порозі — висоти рядків, які до порога були в DOM, тож рядки на екрані лишаються на місці й прокрутка не стрибає; відступ списку переміряється зі зміною висоти сторінки; у вкладеній прокрутці (діалог, шторка) малюються всі рядки (ADR-0060).",
     status: "beta",
     demo: "documentForm",
     spec: ["UI05", "§10", "§18.1"],
@@ -821,6 +1034,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "lightLogin",
     spec: ["PF01"],
+  },
+  "hooks/use-auth-request": {
+    title: "Запит форми входу",
+    description:
+      "useAuthRequest: один запит за раз, причина відмови (AuthFormFailure від проекту, помилка API кіта чи збій мережі), відлік після «Забагато спроб», holdOnSuccess — форма зайнята, поки проект переходить далі; useSettleAuthRequest — те саме без стану форми; authFailureText — текст причини мовою інтерфейсу. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
   },
   "hooks/use-photo-choice": {
     title: "Стан поля фото",
@@ -925,6 +1146,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "periodLock",
     spec: ["PF13", "§8", "§8.3"],
+  },
+  "hooks/use-company-today": {
+    title: "Сьогодні компанії",
+    description:
+      "useCompanyToday: сьогоднішній день у часовому поясі компанії (timezone профілю, ADR-0112) для закритих періодів, років компанії й винятків; без поясу в профілі — пояс людини; підказка людині, у якої зараз інший день, ніж у компанії.",
+    status: "beta",
+    demo: "periodLock",
+    spec: ["PF13", "§17"],
   },
   "hooks/use-trash": {
     title: "Кошик в інтерфейсі",
@@ -1044,6 +1273,14 @@ export const CODE_ITEMS = {
       "Термін сесії з заголовка X-Session-Expires-At, активність користувача по всіх вкладках, події входу й виходу між вкладками.",
     status: "beta",
     demo: "security",
+    spec: ["PF01"],
+  },
+  "lib/auth-failure": {
+    title: "Причина відмови входу",
+    description:
+      "AuthFormFailure — чому сервер не прийняв форму (невірні дані, код не підійшов, забагато спроб із секундами, недійсне посилання, офлайн, помилка сервера, свій текст), AuthFormResult — відповідь запиту форми; isReauthCancelled — людина сама скасувала підтвердження. Без залежностей (ADR-0099, ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
     spec: ["PF01"],
   },
   "lib/account": {
@@ -1581,12 +1818,57 @@ export const CODE_ITEMS = {
     demo: "recurrence",
     spec: ["UI41", "§11"],
   },
+  "lib/i18n-uk-data-colors": {
+    title: "Назви кольорів даних українською",
+    description:
+      "Назви 10 кольорів набору кіта для вибору кольору (ADR-0118): окремий файл, простір імен erp-ui той самий; вантажиться з вибором кольору: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§11"],
+  },
+  "lib/i18n-uk-project-palette": {
+    title: "Рядки палітри проекту українською",
+    description:
+      "Розділ «Палітра проекту» (ADR-0121): окремий файл, простір імен erp-ui той самий; вантажиться з розділом: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§11"],
+  },
+  "lib/i18n-en-project-palette": {
+    title: "Рядки палітри проекту англійською",
+    description: "Ті самі рядки палітри проекту англійською.",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§11"],
+  },
   "lib/i18n-en-recurrence": {
     title: "Рядки повторів англійською",
     description: "Ті самі рядки повторів англійською.",
     status: "beta",
     demo: "recurrence",
     spec: ["UI41", "§11"],
+  },
+  "lib/i18n-en-data-colors": {
+    title: "Назви кольорів даних англійською",
+    description: "Ті самі назви кольорів даних англійською.",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§11"],
+  },
+  "lib/i18n-uk-calendar": {
+    title: "Рядки календаря українською",
+    description:
+      "Види, «Сьогодні», попередній і наступний період, «ще N», меню події, «Перенести…» з причинами, вікно перенесення, кількість подій і межа завантаження (UI08, ADR-0105): окремий файл, простір імен erp-ui той самий; вантажиться з календарем: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§11"],
+  },
+  "lib/i18n-en-calendar": {
+    title: "Рядки календаря англійською",
+    description: "Ті самі рядки календаря англійською.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§11"],
   },
   "lib/i18n-uk-document-lines": {
     title: "Рядки редактора рядків документа українською",
@@ -1738,10 +2020,18 @@ export const CODE_ITEMS = {
     demo: "photos",
     spec: ["UI11"],
   },
+  "lib/reorder": {
+    title: "Порядок елементів",
+    description:
+      "Чисті функції для переставляння фото й колонок дошки: dropIndex — місце після кидка перед елементом чи за ним, moveItem — список з елементом на новому місці (ADR-0103, ADR-0122).",
+    status: "beta",
+    demo: "lightBoards",
+    spec: ["UI07", "UI11"],
+  },
   "lib/photo-choice": {
     title: "Вибрані фото",
     description:
-      "Чисті функції вибору фото: додати до межі без повторів, прибрати з розумним наступним показаним, рамка фото, показане фото, нове місце фото (movePhoto, dropIndex); encodeChosenPhoto — готовий JPEG (частина UI11, ADR-0101, ADR-0103).",
+      "Чисті функції вибору фото: додати до межі без повторів, прибрати з розумним наступним показаним, рамка фото, показане фото, нове місце фото (movePhoto, dropIndex з lib/reorder); encodeChosenPhoto — готовий JPEG (частина UI11, ADR-0101, ADR-0103).",
     status: "beta",
     demo: "photos",
     spec: ["UI11"],
@@ -1773,7 +2063,7 @@ export const CODE_ITEMS = {
   "erp/photo-gallery": {
     title: "Перегляд фото товару",
     description:
-      "PhotoGallery (частина UI11): головне фото з мініатюрами й перемиканням, велике — посиланням у новій вкладці, запасні джерела по черзі (FallbackImage), lazy і no-referrer, «Без фото» й «Фото не завантажилось», позначка в куті (ADR-0101).",
+      "PhotoGallery (частина UI11): головне фото з мініатюрами й перемиканням, велике — посиланням у новій вкладці, запасні джерела по черзі (FallbackImage), lazy і no-referrer, «Без фото» й «Фото не завантажилось», позначка в куті (ADR-0101); біла плитка й у темній темі, рамка 4:3 і мініатюри 56 px — параметрами, data-slot на мініатюрах (ADR-0106).",
     status: "beta",
     demo: "photos",
     spec: ["UI11", "§8.1", "§10"],
@@ -1781,7 +2071,7 @@ export const CODE_ITEMS = {
   "erp/product-grid": {
     title: "Сітка карток товарів",
     description:
-      "ProductGrid: колонки за шириною контейнера, до сотні карток без зайвих перемальовувань, скелетони; ProductCard зі слотами (фото, назва, опис, ціни, позначки, варіанти, дії); ProductVariants — згорнута таблиця варіантів, малюється при відкритті, порожні колонки сховано (ADR-0101).",
+      'ProductGrid: колонки за шириною контейнера, до сотні карток без зайвих перемальовувань, скелетони; ProductCard зі слотами (фото, назва, опис, ціни, позначки, варіанти, дії); ProductVariants — таблиця варіантів розгорткою в картці чи в бічній панелі (display="sheet", ADR-0106), малюється при відкритті, порожні колонки сховано (ADR-0101).',
     status: "beta",
     demo: "photos",
     spec: ["UI11", "§8.1", "§9", "§10"],
@@ -1877,7 +2167,7 @@ export const CODE_ITEMS = {
   "lib/period-lock": {
     title: "Закриті періоди",
     description:
-      "Контракт закритих періодів (PF13): period-lock/current — дата «закрито по» компанії й чинний виняток того, хто питає; винятки period-lock-exceptions — одній людині до часу не далі ніж за 7 днів, із причиною; код period_locked позначки запису й помилки поля дати; сторно дозволене (PERIOD_LOCK_ALLOWED_ACTIONS); isPeriodLocked, reopensPeriod, isLockDateTooLate, isExceptionActive, exceptionUntilIssue; роки компанії fiscalYears з fiscalYearStartMonth профілю (поточний і два попередні, стан щодо закриття), previousMonthEnd (ADR-0069).",
+      "Контракт закритих періодів (PF13): period-lock/current — дата «закрито по» компанії й чинний виняток того, хто питає; винятки period-lock-exceptions — одній людині до часу не далі ніж за 7 днів, із причиною; код period_locked позначки запису й помилки поля дати; сторно дозволене (PERIOD_LOCK_ALLOWED_ACTIONS); isPeriodLocked, reopensPeriod, isLockDateTooLate, isExceptionActive, exceptionUntilIssue (межа в календарних днях компанії), periodLockToday — «сьогодні» в часовому поясі компанії (ADR-0112); роки компанії fiscalYears з fiscalYearStartMonth профілю (поточний і два попередні, стан щодо закриття), previousMonthEnd (ADR-0069).",
     status: "beta",
     demo: "periodLock",
     spec: ["PF13", "§17"],
@@ -2010,6 +2300,14 @@ export const CODE_ITEMS = {
     demo: "appearance",
     spec: ["§6.2"],
   },
+  "hooks/use-project-palette": {
+    title: "Палітра проекту",
+    description:
+      "useProjectPalette(палітра зі свого сервера) — застосувати палітру, яку адміністратор обрав для всіх (undefined — ще вантажиться, null — не обирали); usePaletteChoice — палітра проекту, своя палітра людини, «Як у проекті» і чи запам'ятає це сервер вподобань. Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2"],
+  },
   "hooks/use-breakpoint": {
     title: "useBreakpoint",
     description:
@@ -2084,7 +2382,7 @@ export const CODE_ITEMS = {
   "erp/user-menu": {
     title: "Меню користувача",
     description:
-      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), обрану мову зберігає у себе (onLanguageChange).",
+      "Профіль, тема, палітра, щільність, мова, темний сайдбар, вихід; пункти проекту — дочірніми елементами; палітру й щільність проект може сховати (showPalette, showDensity), «Як у проекті» серед палітр — showProjectPalette (ADR-0121), «Як у компанії» — showCompanyPalette (ADR-0123), обрану мову зберігає у себе (onLanguageChange).",
     status: "beta",
     demo: "appearance",
     spec: ["§6.2", "PF11"],
@@ -2257,10 +2555,26 @@ export const CODE_ITEMS = {
     demo: "contacts",
     spec: ["§7", "PF16"],
   },
+  "templates/list-calendar": {
+    title: "Календар (Calendar)",
+    description:
+      "Шаблон календаря: подання List Report (layouts) з тими самими вкладками, пошуком і видами; записи за видимим періодом одним запитом (фільтр поля початку й кінця, до MAX_PER_PAGE, порада уточнити фільтр на межі), колір і ім'я людини з поля запису; перенесення зміною полів з версією чи дією модуля, оптимістичне, 409 і 404 з поясненням; причина без права, з позначкою запису, для повтору серії (переносять у формі) чи коли запис редагує інша людина; створення з порожнього дня чи часу й кнопкою за правом create (onCreate, ADR-0122); стани колекції SPEC §8.1 (SPEC §7, UI08, ADR-0091, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§7", "§8.1", "§8.4", "§9", "§10"],
+  },
+  "templates/list-calendar-actions": {
+    title: "Дії календаря",
+    description:
+      "Частина templates/list-calendar: перенесення події (дія модуля чи зміна полів початку й кінця з версією), подія одразу на новому місці зі спінером, 409, 404 чи збій повертають її з поясненням, оголошення після успіху (ADR-0105). Ставиться разом із шаблоном.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.1", "§10"],
+  },
   "templates/board": {
     title: "Дошка (Board)",
     description:
-      "Шаблон Board: дошка списку сутностей — подання List Report (layouts) з тими самими вкладками, пошуком, видами й вибором; колонки за полем запису, запит на колонку з «Показати ще», сума від сервера (sumOf), згорнуті колонки в особистих налаштуваннях списку, доріжки, швидке створення з правом create, «Перемістити в…» зміною поля з версією чи дією модуля, причина без права, з позначкою запису чи коли картку редагує інша людина; перенесення оптимістичне з відкатом, перетягування (вибрану картку — разом з усіма вибраними), з правом update — вибір і «Перемістити в…» на панелі вибраного; стани колекції SPEC §8.1 (SPEC §7, UI07, ADR-0091, ADR-0100, ADR-0103).",
+      "Шаблон Board: дошка списку сутностей — подання List Report (layouts) з тими самими вкладками, пошуком, видами й вибором; колонки за полем запису, запит на колонку з «Показати ще», сума від сервера (sumOf), згорнуті колонки в особистих налаштуваннях списку, доріжки, швидке створення з правом create, «Перемістити в…» зміною поля з версією чи дією модуля, з опцією prepareMove — питання модуля до перенесення (відповідь іде в запит, null скасовує), з quickCreate.columns — швидке створення лише в названих колонках, з опцією compare — порівняння на 409 одного перенесення (templates/board-conflict), причина без права, з позначкою запису чи коли картку редагує інша людина; перенесення оптимістичне з відкатом, перетягування (вибрану картку — разом з усіма вибраними), з правом update — вибір і «Перемістити в…» на панелі вибраного; стани колекції SPEC §8.1 (SPEC §7, UI07, ADR-0091, ADR-0100, ADR-0103, ADR-0117).",
     status: "beta",
     demo: "board",
     spec: ["UI07", "§7", "§8.1", "§8.4", "§9", "§10"],
@@ -2276,7 +2590,7 @@ export const CODE_ITEMS = {
   "templates/board-actions": {
     title: "Дії дошки",
     description:
-      "Частина templates/board: перенесення однієї й кількох карток (дія модуля чи зміна поля з версією), оптимістичне: картка одразу на новому місці, 409, 404 чи збій повертають її з поясненням; підсумок «Перенесено N з M»; фокус на картку на новому місці й оголошення; швидке створення з помилкою поля під полем (ADR-0103). Ставиться разом із шаблоном.",
+      "Частина templates/board: перенесення однієї й кількох карток (дія модуля чи зміна поля з версією), спершу питання модуля (prepareMove: відповідь іде в запит, null чи збій скасовують, ті самі картки вдруге не переносяться, ADR-0117), оптимістичне: картка одразу на новому місці, 409, 404 чи збій повертають її з поясненням; підсумок «Перенесено N з M»; фокус на картку на новому місці й оголошення; швидке створення з помилкою поля під полем (ADR-0103). Ставиться разом із шаблоном.",
     status: "beta",
     demo: "board",
     spec: ["UI07", "§8.1", "§10"],
@@ -2297,12 +2611,28 @@ export const CODE_ITEMS = {
     demo: "board",
     spec: ["UI07", "§8.1"],
   },
+  "templates/board-conflict": {
+    title: "Конфлікт перенесення на дошці",
+    description:
+      "Частина templates/board: з опцією compare 409 одного перенесення відкриває порівняння — що людина хотіла (картка з новою колонкою) і що збережено зараз (current відповіді), рядки словами модуля, з кнопками «Перемістити в «…»» (те саме перенесення з новою версією) і «Залишити як є»; картка тим часом уже повернулась, дошка оновлена, фокус після закриття — на картку на її місці (ADR-0116). Ставиться разом із шаблоном.",
+    status: "beta",
+    demo: "dealsModule",
+    spec: ["UI07", "§8.2", "§10"],
+  },
   "erp/status-tabs": {
     title: "Вкладки-статуси",
     description:
       "Вкладки списку з лічильниками (List Report): вкладка — фільтр поверх фільтрів панелі, вибір Enter чи пробілом, прокрутка вбік на вузькому контейнері (ADR-0017).",
     status: "beta",
     demo: "data",
+    spec: ["§7", "§9", "§10"],
+  },
+  "erp/pin-button": {
+    title: "Закріпити вгорі: свій сервер",
+    description:
+      "PinButton: перемикач aria-pressed у рядку списку (іконка з назвою запису) чи в шапці картки (з підписом); запит робить проект, відмова — сповіщення з причиною; фокус іде за записом на нове місце; usePinButtonColumn — колонка таблиці: перша й липка, на телефоні — дія картки. Без ra-core (ADR-0120); на шарі даних кіта — erp/pin-toggle.",
+    status: "beta",
+    demo: "lightLists",
     spec: ["§7", "§9", "§10"],
   },
   "erp/pin-toggle": {
@@ -2328,6 +2658,38 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "data",
     spec: ["UI03", "UI38", "§7", "§9", "§10"],
+  },
+  "erp/list-filters": {
+    title: "Панель фільтрів: свій сервер",
+    description:
+      "ListFilters: пошук із паузою, «Фільтри» з лічильником (поповер, на вузькому контейнері — нижня шторка), чипи з «Прибрати» й «Скинути фільтри»; види фільтрів — варіанти, період, діапазон суми й запис довідника проекту (lookup). Без ra-core (ADR-0120); на шарі даних кіта — erp/filter-bar.",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI38", "§7", "§9", "§10"],
+  },
+  "erp/filter-bar-parts": {
+    title: "Вигляд панелі фільтрів",
+    description:
+      "Частина erp/filter-bar і erp/list-filters: пошук із паузою, кнопка «Фільтри» з поповером чи нижньою шторкою; форму панелі й назву запису ресурсу дає той, хто її ставить. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI38"],
+  },
+  "erp/filter-chips": {
+    title: "Чипи фільтрів",
+    description:
+      "Частина erp/filter-bar і erp/list-filters: активні фільтри з «Прибрати» й «Скинути фільтри», фокус після прибирання — на сусідній чип чи «Фільтри». Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "§10"],
+  },
+  "erp/filter-panel-parts": {
+    title: "Поля форми фільтрів",
+    description:
+      "Частина erp/filter-panel і erp/list-filters: поля за описом фільтрів, чернетка, «Застосувати» одним запитом, помилка діапазону біля поля. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "§8.3"],
   },
   "erp/filter-panel": {
     title: "Форма фільтрів",
@@ -2361,10 +2723,74 @@ export const CODE_ITEMS = {
     demo: "data",
     spec: ["§7", "§8.1", "§10"],
   },
+  "erp/event-calendar": {
+    title: "Календар",
+    description:
+      "EventCalendar на FullCalendar 7 лінивим чанком: місяць, тиждень, день і список; на вузькому контейнері (до 40rem) лише список і день, список за замовчуванням; колір людини з легендою (п'ять кольорів графіків) і ім'я чи ініціали на події — колір не єдина ознака; подію перетягують мишею цілою, без зміни тривалості, а з клавіатури — меню події «Перенести…» з датою й часом; причина, чому не можна, — у меню (SPEC §8.4); нова подія — кліком по порожньому дню чи часу або кнопкою в панелі, форма за проектом (onCreate, ADR-0122); фокус переживає перемальовування; лише токени тем. Без даних і без ra-core: дані дає templates/list-calendar чи свій сервер проекту (SPEC §7, UI08, ADR-0105).",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§7", "§8.1", "§9", "§10"],
+  },
+  "erp/calendar-views": {
+    title: "Види календаря",
+    description:
+      "Частина erp/event-calendar (лінивий чанк з FullCalendar і Temporal): панель календаря, сітка місяця, тижня й дня, список, меню й вікно перенесення; назва періоду мовою кіта, перший день — понеділок, тижні ISO, години 24. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§9", "§10", "§11"],
+  },
+  "erp/calendar-create": {
+    title: "Створення з календаря",
+    description:
+      "Частина erp/event-calendar: клік по порожньому дню, рядку «весь день» чи годині дає місце нової події, без миші — кнопка в панелі з датою в назві (сьогодні чи перший видимий день); без права — причина; клік повз відкритий список «ще N» лише закриває його; фокус після форми повертається на кнопку (ADR-0122). Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "lightBoards",
+    spec: ["UI08", "§8.4", "§10"],
+  },
+  "erp/calendar-skin": {
+    title: "Оформлення календаря",
+    description:
+      "Частина erp/event-calendar: класи FullCalendar на токенах тем (перебудова shadcn-теми FullCalendar, ADR-0006): тло події з кольору людини й смуга збоку, текст кольору тексту, кільце фокуса, сьогодні — основний колір; без зміни тривалості, фонових подій і номерів тижнів. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§6", "§10"],
+  },
+  "erp/calendar-toolbar": {
+    title: "Панель календаря",
+    description:
+      "Частина erp/event-calendar: «Сьогодні», попередній і наступний період з назвою за видом, назва періоду (h2, aria-live), кнопка створення, кнопки видів з aria-pressed. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
+  },
+  "erp/calendar-event": {
+    title: "Подія календаря",
+    description:
+      "Частина erp/event-calendar: вміст події (час, назва, ім'я чи ініціали, «Редагує …», спінер перенесення; повна назва для скрінрідера) і меню події біля неї: «Відкрити», «Перенести…» чи причина, чому не можна. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§8.4", "§10"],
+  },
+  "erp/calendar-move-dialog": {
+    title: "Вікно перенесення події",
+    description:
+      "Частина erp/event-calendar: «Перенести…» з клавіатури — дата й час початку в поясі календаря (для події на весь день лише дата), тривалість та сама, помилка біля поля. Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
+  },
+  "erp/calendar-focus": {
+    title: "Фокус на події календаря",
+    description:
+      "Частина erp/event-calendar: подія з фокусом лишається з фокусом, коли FullCalendar малює її заново (перенесення, оновлення з сервера); туди ж повертається фокус після меню й вікна (WCAG 2.4.3). Ставиться разом з erp/event-calendar.",
+    status: "beta",
+    demo: "calendar",
+    spec: ["UI08", "§10"],
+  },
   "erp/kanban": {
     title: "Дошка-канбан",
     description:
-      "Kanban: колонки з назвою, кількістю й сумою, доріжки (рядки дошки, «Інше» для невідомих), згортання колонки з поверненням фокуса, місце для швидкого створення, скелетон і стан колонки, «Показати ще» під картками; вужче за 42rem контейнера — одна колонка з перемикачем (useKanbanNarrow). Без даних і без ra-core: дані дає templates/board чи свій сервер проекту. Перетягування карток (drag) на широкому контейнері: у клітинку колонки своєї доріжки чи на шапку колонки; «Перемістити в…» картки лишається. Стрілки між картками й колонками; на широкому контейнері дошка прокручується сама до низу екрана, шапки колонок і назви доріжок лишаються видимими (SPEC §7 Board, §9, UI07, ADR-0100, ADR-0103).",
+      "Kanban: колонки з назвою, кількістю й сумою, доріжки (рядки дошки, «Інше» для невідомих), згортання колонки з поверненням фокуса, місце для швидкого створення, скелетон і стан колонки, «Показати ще» під картками; вужче за 42rem контейнера — одна колонка з перемикачем (useKanbanNarrow). Без даних і без ra-core: дані дає templates/board чи свій сервер проекту. Перетягування карток (drag) на широкому контейнері: у клітинку колонки своєї доріжки чи на шапку колонки; «Перемістити в…» картки лишається. Колонки змінює людина (columnsEdit): додати, перейменувати, переставити мишею чи з меню, видалити з вибором, куди перейдуть картки. Стрілки між картками й колонками; на широкому контейнері дошка прокручується сама до низу екрана, шапки колонок і назви доріжок лишаються видимими (SPEC §7 Board, §9, UI07, ADR-0100, ADR-0103, ADR-0122).",
     status: "beta",
     demo: "board",
     spec: ["UI07", "§7", "§8.1", "§9", "§10"],
@@ -2372,7 +2798,7 @@ export const CODE_ITEMS = {
   "erp/kanban-column": {
     title: "Шапка колонки дошки",
     description:
-      "Частина erp/kanban: назва з кількістю (h2), сума, «Згорнути» й згорнута смужка «Розгорнути», швидке створення, скелетон чи стан колонки; перемикач колонки на вузькому контейнері; клітинка колонки в доріжці з картками; шапка й клітинка приймають перетягнуту картку. Ставиться разом з erp/kanban.",
+      "Частина erp/kanban: назва з кількістю (h2), сума, «Згорнути» й згорнута смужка «Розгорнути», швидке створення, скелетон чи стан колонки; перемикач колонки на вузькому контейнері; клітинка колонки в доріжці з картками; шапка й клітинка приймають перетягнуту картку, шапка — ще й меню й місце перетягнутої колонки (ADR-0122). Ставиться разом з erp/kanban.",
     status: "beta",
     demo: "board",
     spec: ["UI07", "§9", "§10"],
@@ -2401,6 +2827,38 @@ export const CODE_ITEMS = {
     demo: "board",
     spec: ["UI07", "§10"],
   },
+  "erp/kanban-column-edit": {
+    title: "Зміна колонок дошки",
+    description:
+      "Частина erp/kanban: меню «⋯» колонки (перейменувати, ліворуч, праворуч, видалити чи причина, чому не можна), поле нової назви на місці назви, «Додати колонку», вікно видалення з вибором, куди перейдуть картки; останню колонку не видаляють (ADR-0122). Ставиться разом з erp/kanban.",
+    status: "beta",
+    demo: "lightBoards",
+    spec: ["UI07", "§8.2", "§8.4", "§10"],
+  },
+  "erp/kanban-columns-editor": {
+    title: "Стан зміни колонок дошки",
+    description:
+      "Частина erp/kanban: KanbanColumnsEdit — функції проекту (додати, перейменувати, переставити, видалити) з RequestFailure; новий порядок видно до відповіді сервера, на відмову колонка повертається; оголошення зміни (ADR-0122). Ставиться разом з erp/kanban.",
+    status: "beta",
+    demo: "lightBoards",
+    spec: ["UI07", "§8.2"],
+  },
+  "erp/kanban-column-drag": {
+    title: "Перетягування колонок дошки",
+    description:
+      "Частина erp/kanban: колонку тягнуть за назву й кидають будь-де на дошці, місце визначає найближча шапка, риска показує бік; без перетягування — пункти меню колонки (ADR-0122, WCAG 2.5.7). Ставиться разом з erp/kanban.",
+    status: "beta",
+    demo: "lightBoards",
+    spec: ["UI07", "§9", "§10"],
+  },
+  "erp/kanban-name-form": {
+    title: "Поле назви на дошці",
+    description:
+      "Частина erp/kanban і erp/kanban-quick-create: поле назви картки чи колонки — Enter зберігає, Esc скасовує, помилка під полем; кнопка, що стає цим полем і лишає його відкритим для наступної назви (ADR-0100, ADR-0122). Ставиться разом з erp/kanban.",
+    status: "beta",
+    demo: "board",
+    spec: ["UI07", "§8.3", "§10"],
+  },
   "erp/kanban-quick-create": {
     title: "Швидке створення на дошці",
     description:
@@ -2420,10 +2878,34 @@ export const CODE_ITEMS = {
   "erp/job-failures": {
     title: "Невдачі масової дії",
     description:
-      "Частина erp/job-progress: діалог «Подробиці» з причинами невдач групами, кількістю й першими записами та «Повторити (N)»; невдачі повтору й попередніх задач — одна група на причину (ADR-0018). Ставиться разом з erp/job-progress.",
+      "Частина erp/job-progress і erp/selection-action: підсумок дії й діалог «Подробиці» з причинами невдач групами, кількістю й першими записами та «Повторити (N)»; невдачі повтору й попередніх задач — одна група на причину (ADR-0018). Без ra-core (ADR-0120).",
     status: "beta",
     demo: "data",
     spec: ["PF15", "§8.1"],
+  },
+  "erp/selection-action": {
+    title: "Масова дія: свій сервер",
+    description:
+      "useSelectionAction: кнопка панелі вибраного (без права — неактивна з причиною), підтвердження з кількістю й кнопкою-наслідком, поле причини, запит проекту й підсумок — «Готово 10 з 12, не вдалося: 2» з «Подробиці» (причини й записи); відмова — сповіщення, вікно лишається; після дії вибір знімається, фокус — на таблицю. Без ra-core (ADR-0120); фоновою задачею сервера кіта — erp/bulk-action.",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.1", "§8.2", "§8.4"],
+  },
+  "erp/bulk-action-parts": {
+    title: "Частини масової дії",
+    description:
+      "Частина erp/bulk-action і erp/selection-action: кнопка панелі вибраного, знімок вибору, підтвердження з полем причини, повернення фокуса на таблицю. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.1", "§8.2"],
+  },
+  "erp/reason-field": {
+    title: "Причина дії",
+    description:
+      "TransitionReasonField: поле причини дії над документом чи масової дії — обов'язкова чи ні, межа довжини контракту, помилка під полем. Без ra-core (ADR-0057, ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["§8.3"],
   },
   "erp/bulk-action": {
     title: "Масова дія зі списку",
@@ -2481,6 +2963,22 @@ export const CODE_ITEMS = {
     demo: "lightLogin",
     spec: ["PF01", "§10"],
   },
+  "erp/auth-failure-alert": {
+    title: "Причина відмови над формою",
+    description:
+      "AuthFailureAlert: текст причини банером із role=alert над полями форми входу, коду чи підтвердження; без тексту — нічого (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
+  },
+  "erp/code-field": {
+    title: "Поле коду",
+    description:
+      "CodeField: підпис, клітинки коду з цифр (6 чи інша довжина), помилка під полем, onComplete після останньої цифри; одне справжнє поле для скрінрідера, вставки й автозаповнення. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§10"],
+  },
   "erp/login-form": {
     title: "Вхід для свого сервера",
     description:
@@ -2500,7 +2998,7 @@ export const CODE_ITEMS = {
   "erp/challenge-form": {
     title: "Код підтвердження",
     description:
-      "Застосунок, резервний код, SMS/Viber, email, ключ доступу; клітинки коду, повтор із відліком, інший спосіб, «Запам'ятати пристрій».",
+      "Застосунок, резервний код, SMS/Viber, email, ключ доступу; клітинки коду, повтор із відліком, інший спосіб, «Запам'ятати пристрій». Запити — ззовні: провайдер входу кіта чи свій сервер проекту, без ra-core (ADR-0119).",
     status: "beta",
     demo: "login",
     spec: ["PF01"],
@@ -2793,6 +3291,14 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["PF01"],
   },
+  "erp/session-timeout": {
+    title: "Автовихід",
+    description:
+      "SessionTimeout: попередження з відліком перед кінцем сесії (expiresAt) чи виходом через бездіяльність (idleMinutes, по всіх вкладках), «Продовжити роботу», «Вийти», на нулі — onExpire один раз. Запити робить проект, без ra-core (ADR-0119); з провайдером входу кіта — erp/session-guard.",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01"],
+  },
   "erp/app-gate": {
     title: "Брама сесії",
     description:
@@ -2816,6 +3322,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "security",
     spec: ["PF01"],
+  },
+  "erp/reauth-prompt": {
+    title: "Повторне підтвердження для свого сервера",
+    description:
+      "ReauthPrompt — діалог «Підтвердьте, що це ви» паролем чи кодом застосунку; useReauthPrompt — guard(дія) показує його, коли сервер просить підтвердження, і повторює дію один раз. Запит робить проект і повертає причину відмови. Без ra-core (ADR-0119); з провайдером входу кіта — erp/reauth-dialog.",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "§8.3"],
   },
   "erp/account-security": {
     title: "Безпека акаунта",
@@ -2841,6 +3355,22 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["PF01"],
   },
+  "erp/session-device": {
+    title: "Пристрій сесії",
+    description:
+      "DeviceIcon і deviceLabel: значок пристрою (комп'ютер, телефон, планшет) і підпис «Chrome, Windows»; без подробиць — тип пристрою. Для списку сесій, журналу входів і журналу аудиту, без ra-core (ADR-0011, ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01"],
+  },
+  "erp/session-list": {
+    title: "Де виконано вхід",
+    description:
+      "SessionList: пристрій, місце, IP, остання активність, «Вийти» на кожному, крім цього, і на всіх інших із підтвердженням; owner=other — той самий список для адміністратора («Завершити», причина, чому не можна). Завантаження, помилка з повтором, порожньо; фокус після зникнення рядка. Сесії й запити дає проект, без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["PF01", "A2", "§8.4"],
+  },
   "erp/impersonation": {
     title: "«Увійти як…»",
     description:
@@ -2855,6 +3385,14 @@ export const CODE_ITEMS = {
       "Діалоги застосунку з QR, SMS, email і ключа доступу, резервні коди, useFactorSetup; FactorSetupStep — крок входу, коли політика вимагає другий крок.",
     status: "beta",
     demo: "security",
+    spec: ["PF01"],
+  },
+  "erp/totp-setup": {
+    title: "Вікна застосунку кодів",
+    description:
+      "TotpSetupDialog — QR, ключ для введення вручну з копіюванням і поле коду; BackupCodesDialog — резервні коди один раз: копіювати, завантажити файлом, «Я зберіг коди». Запити й кнопки «Увімкнути», «Вимкнути» — проекту. Без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
     spec: ["PF01"],
   },
   "erp/profile-form": {
@@ -2971,10 +3509,18 @@ export const CODE_ITEMS = {
   "erp/permission-gate": {
     title: "Перевірка права",
     description:
-      "PermissionGate: вміст лише з правом <ресурс>:<дія> (ADR-0003) і коли запис не забороняє дію (record — позначка сервера deniedActions, ADR-0037); fallback і стан, поки профіль вантажиться. DeniedAction: дія без права — неактивна, у фокусі, причина в підказці й для скрінрідера (SPEC §8.4).",
+      "PermissionGate: вміст лише з правом <ресурс>:<дія> (ADR-0003) і коли запис не забороняє дію (record — позначка сервера deniedActions, ADR-0037); fallback і стан, поки профіль вантажиться. DeniedAction (erp/denied-action) — дія без права неактивна з причиною (SPEC §8.4).",
     status: "beta",
     demo: "roles",
     spec: ["A2", "PF01"],
+  },
+  "erp/denied-action": {
+    title: "Дія без права",
+    description:
+      "DeniedAction: дія видима й у фокусі, але неактивна, причина — у підказці й для скрінрідера (SPEC §8.4). Права перевіряє той, хто її показує; без ra-core (ADR-0119).",
+    status: "beta",
+    demo: "lightAccess",
+    spec: ["§8.4"],
   },
   "erp/roles-editor": {
     title: "Ролі й матриця прав",
@@ -3080,10 +3626,26 @@ export const CODE_ITEMS = {
     demo: "company",
     spec: ["A1", "LC12"],
   },
+  "erp/palette-picker": {
+    title: "Вибір палітри",
+    description:
+      "PalettePicker: п'ять палітр кіта плитками радіогрупою, у кожній зразок основного кольору й назва; вимкнено, лише читання, помилка; нічого не застосовує сам — для своєї форми чи майстра. Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.1", "§6.2", "§10"],
+  },
+  "erp/project-palette": {
+    title: "Палітра проекту: розділ налаштувань",
+    description:
+      "ProjectPalette: адміністратор обирає палітру для всіх — примірка лише в нього, «Зберегти для всіх», «Скасувати»; підказка, коли в нього своя палітра, з «Показувати мені палітру проекту»; вантажиться, не завантажилось, без права, відмова з причиною. Запит робить проект. Без ra-core (ADR-0121).",
+    status: "beta",
+    demo: "lightAppearance",
+    spec: ["§6.2", "§8", "§10"],
+  },
   "erp/company-selects": {
     title: "Вибір типу й палітри компанії",
     description:
-      "CompanyKindSelect і CompanyPaletteSelect: спільні для форми реквізитів і майстра першого запуску.",
+      "CompanyKindSelect, CompanyPaletteSelect і OwnPaletteNote (підказка адміністраторові, що обрав собі свою палітру, з «Показувати мені палітру компанії», ADR-0124): спільні для форми реквізитів і майстра першого запуску.",
     status: "beta",
     demo: "company",
     spec: ["A1"],
@@ -3184,6 +3746,30 @@ export const CODE_ITEMS = {
     demo: "security",
     spec: ["UI43"],
   },
+  "erp/segmented-control": {
+    title: "Сегментований перемикач",
+    description:
+      "SegmentedControl — ряд кнопок, вибрана одна («Таблиця | Дошка», «Усі | Мої»): радіогрупа Base UI з однією зупинкою Tab і стрілками, значення у форму за name; вимкнено вся група чи варіант, лише читання з пунктирною рамкою, помилка; висота з токена щільності, на дотику зона ≥ --touch-min; у вузькому контейнері сегменти переносяться, fullWidth ділить ширину порівну (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§8.3", "§9", "§10"],
+  },
+  "erp/data-color": {
+    title: "Колір із даних",
+    description:
+      "DataColorDot — кружечок кольору з набору кіта поруч із назвою запису (прикраса, ≥ 3:1 з фоном); DataColorBadge — мітка з м'яким фоном і текстом того ж кольору (≥ 4.5:1), довгий підпис трикрапкою; невідома назва — сірий (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§10"],
+  },
+  "erp/data-color-picker": {
+    title: "Вибір кольору",
+    description:
+      "DataColorPicker — 10 кольорів набору кіта радіогрупою: кожен названий для скрінрідера, вибраний — галочка, кільце й назва поруч; значення — назва кольору у форму за name; вимкнено, лише читання, помилка; на дотику кружечки більші з проміжком (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§6.8", "§8.3", "§9", "§10"],
+  },
   "erp/copyable-value": {
     title: "Значення з «Копіювати»",
     description:
@@ -3200,10 +3786,42 @@ export const CODE_ITEMS = {
     demo: "pickers",
     spec: ["UI40", "UI38", "§8.1", "§8.3", "§9", "§10"],
   },
+  "erp/record-lookup": {
+    title: "Вибір запису: свій сервер",
+    description:
+      "RecordLookup: те саме поле, що erp/record-picker, для проекту зі своїм сервером — пошук, записи за id і назву дає RecordSource проекту; «Створити…» з текстом пошуку (без права — неактивне з причиною), запис значення можна передати готовим. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "UI38", "§8.1", "§8.3", "§9", "§10"],
+  },
+  "erp/record-picker-field": {
+    title: "Поле вибору запису",
+    description:
+      "Частина erp/record-picker і erp/record-lookup: кнопка з підписом, список із пошуком під полем, на телефоні — нижня шторка, «Очистити», лише читання. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "UI38", "§9"],
+  },
+  "erp/record-source-labels": {
+    title: "Назви записів довідника",
+    description:
+      "Частина erp/list-filters: назви вибраних записів довідника проекту в чипі фільтра одним запитом; «Завантаження…», «Запис не знайдено», «Не вдалося завантажити запис». Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI03", "UI40"],
+  },
+  "erp/record-choice": {
+    title: "Вибір запису без джерела даних",
+    description:
+      "Частина erp/record-picker і erp/record-lookup: стан поля (список, пошук, значення), клавіші (літера на закритому полі відкриває пошук, Enter на застарілих варіантах нічого не вибирає), варіанти й «Створити…», рядок стану для скрінрідера, підпис значення. Без ra-core (ADR-0120).",
+    status: "beta",
+    demo: "lightLists",
+    spec: ["UI40", "§8.1", "§10"],
+  },
   "erp/record-picker-parts": {
     title: "Частини вибору запису",
     description:
-      "Частина erp/record-picker: стан поля (список, пошук, значення), клавіші (літера на закритому полі відкриває пошук, Enter на застарілих варіантах нічого не вибирає), варіанти й «Створити…», рядок стану для скрінрідера, підпис значення. Ставиться разом з erp/record-picker.",
+      "Частина erp/record-picker: пошук, запис значення й право на «Створити…» із шару даних кіта; стан поля, клавіші й варіанти — erp/record-choice.",
     status: "beta",
     demo: "pickers",
     spec: ["UI40", "§8.1", "§10"],
@@ -3295,6 +3913,22 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "invoicesModule",
     spec: ["§8.4", "§10", "A2"],
+  },
+  "erp/access-button": {
+    title: "Кнопка дії з правом",
+    description:
+      "AccessButton: кнопка, що відкриває форму в діалозі, з правом <ресурс>:<дія> («Створити задачу», «Змінити»); без права чи з позначкою сервера на записі (словами модуля через moduleText) — неактивна з причиною (SPEC §8.4); поки запис редагує інша людина — та сама кнопка неактивна з причиною, тож фокус не губиться; поки права невідомі — нічого (ADR-0014, ADR-0037, ADR-0051).",
+    status: "beta",
+    demo: "tasksModule",
+    spec: ["§8.4", "§10", "A2"],
+  },
+  "erp/lazy-form-dialog": {
+    title: "Форма модуля окремим чанком",
+    description:
+      "LazyFormDialog: рамка діалогу з назвою форми, поки лінивий чанк форми вантажиться (спінер) чи не завантажився (стан помилки з «Оновити сторінку» й «Спробувати ще»); Esc і «Закрити» її закривають, фокус не стрибає на кнопку під діалогом, коли форму замінює справжній діалог. usePreloadForm: чанк форми вантажиться, коли браузер вільний і людина має право <ресурс>:<дія>. Форми модулів B1, B2 і I1 (ADR-0026, ADR-0116).",
+    status: "beta",
+    demo: "dealsModule",
+    spec: ["§7", "§8.1", "§10"],
   },
   "erp/document-delete-action": {
     title: "«Видалити чернетку»",
@@ -3627,7 +4261,7 @@ export const CODE_ITEMS = {
   "erp/form-select": {
     title: "Вибір у формі",
     description:
-      "FormSelect: одне значення з короткого списку для FormField чи без форми (тип, статус, варіант поля розширення); значення — рядок чи число (id з бази); «покинуто» — коли список закрили, ref — на кнопку поля. Окремо від erp/form, щоб список не їхав у кожну сторінку з формою (ADR-0026); не тягне ні react-hook-form, ні ra-core (ADR-0099).",
+      "FormSelect: одне значення з короткого списку для FormField чи без форми (тип, статус, варіант поля розширення); значення — рядок чи число (id з бази); «покинуто» — коли список закрили, ref — на кнопку поля; вибране значення, що зникло зі списку, лишається з поміткою «немає в списку» (missingLabel — його назва із запису, ADR-0124). Окремо від erp/form, щоб список не їхав у кожну сторінку з формою (ADR-0026); не тягне ні react-hook-form, ні ra-core (ADR-0099).",
     status: "beta",
     demo: "contacts",
     spec: ["§8.2", "§8.3"],
@@ -3807,6 +4441,14 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "appearance",
   },
+  "ui/context-menu": {
+    title: "Контекстне меню",
+    description:
+      "Base UI ContextMenu: меню правим кліком, на дотику — довгим натиском; пункти, перемикачі, прапорці, підменю, як у ui/dropdown-menu. Лише повторює дії видимої кнопки «⋯»: скрінрідер про нього не скаже (ADR-0118).",
+    status: "beta",
+    demo: "selection",
+    spec: ["§10"],
+  },
   "ui/empty": {
     title: "Порожній блок",
     description: "Основа станів сторінки: іконка, заголовок, опис, дії.",
@@ -3886,7 +4528,8 @@ export const CODE_ITEMS = {
   },
   "ui/select": {
     title: "Список вибору",
-    description: "Select на Base UI; висота з токена щільності.",
+    description:
+      "Select на Base UI; висота з токена щільності; значення міняє лише людина: зниклий зі списку пункт його не змінює (ADR-0124).",
     status: "beta",
     demo: "primitives",
   },
@@ -4012,6 +4655,8 @@ const CLAUDE_FILES = [
   },
   { path: "docs/SPEC.md", target: "~/docs/erp-ui/SPEC.md" },
   { path: "docs/CATALOG.md", target: "~/docs/erp-ui/CATALOG.md" },
+  // У `registry/`, а не в `docs/`: команда кіта старших версій бере з локальної копії лише свій перелік шляхів.
+  { path: "registry/docs/API.md", target: "~/docs/erp-ui/API.md" },
 ]
 
 /** Команда кіта в проекті (ADR-0029): оновлення однією командою й перевірка файлів кіта. */
@@ -4149,6 +4794,34 @@ export const MODULE_ITEMS = {
       "1) createUsersModule({ basePath, extension, homePath }) з @/modules/A2-users: routes — у роутер, nav — у навігацію (пункт з access — лише тому, хто має це право).",
       "2) Моки: createUsersMocks({ extension }) з @/modules/A2-users/mocks — handlers у setupWorker після createPlatformHandlers; колеги для демо — createUsersFixtures({ company, roles }) з @/modules/A2-users/fixtures у users і accountSeeds createPlatformHandlers.",
       "3) Права ролей: users (read, create, update, impersonate), roles (read, update). Докладно — src/modules/A2-users/README.md.",
+    ].join("\n"),
+  },
+  "modules/I1-tasks": {
+    title: "Проекти й задачі (I1)",
+    description:
+      "Модуль: проекти й задачі. Список задач на List Report з поданнями «Дошка» (етапи колонками, перенесення, швидке створення, «Скасовано» згорнута), «Таблиця» і «Календар» (задача на дні строку, перенесення змінює строк), вкладки «Відкриті», «Мої», «Особисті», «Усі», фільтри «Проект», «Відповідальний» і «Віха»; картки задачі й проекту на Object Page зі стрічкою зі слота aside; віхи й задачі проекту в його картці; форми в діалозі з полями розширення, повтором і конфліктом 409; кошик задач і проектів. Особиста задача — без проекту: її бачить і змінює лише відповідальний, і сервер нікому іншому її не віддає; прострочення — за днем компанії. Повтор задачі: наступну задачу створює сервер, коли поточну закрили, лише раз. Контракт, моки зі сценаріями, фікстури uk/en, рядки uk, en, ru, de; фабрика createTasksModule, тип розширення TasksExtension (ADR-0020, ADR-0039, ADR-0095, ADR-0114, ADR-0115).",
+    status: "beta",
+    demo: "tasksModule",
+    spec: ["§7", "§14", "§17", "I1", "N6", "UI07", "UI08", "UI41"],
+    docs: [
+      "Модуль I1 встановлено в src/modules/I1-tasks. Файли модуля не правте: зміни під клієнта — у src/extensions/I1-tasks.ts (тип TasksExtension).",
+      "1) createTasksModule({ basePath, extension }) з @/modules/I1-tasks: routes — у роутер, nav — у навігацію.",
+      "2) Моки: createTasksMocks({ extension, trash }) з @/modules/I1-tasks/mocks — handlers у setupWorker; trash: { bin } — кошик застосунку (createTrashMocks з @/lib/mock-trash).",
+      "3) Права ролей: tasks, projects (read, create, update, delete; :own — лише свої). Особисту задачу (без проекту) сервер віддає лише відповідальному. Наступну задачу повтору створює сервер, коли задачу закрили (nextTaskId). Докладно — src/modules/I1-tasks/README.md.",
+    ].join("\n"),
+  },
+  "modules/B2-deals": {
+    title: "Ліди й угоди (B2)",
+    description:
+      "Модуль: ліди й угоди. Список угод на List Report з поданнями «Дошка» (воронка: стадії «Нова», «Переговори», «Пропозиція», «Виграно», «Програно» колонками, закриті згорнуті, сума колонки у валюті компанії від сервера, перенесення зі зміною стадії й версією, 409 — порівняння з «Перемістити в «…»» і «Залишити як є», швидке створення, у «Програно» — лише з причиною з довідника A6), «Таблиця» і «Прогноз» (відкриті угоди за місяцем закриття: кількість, сума й зважена сума за ймовірністю стадії), вкладки «Відкриті», «Мої», «Виграні», «Програні», «Усі», фільтри «Клієнт» і «Відповідальний»; список лідів (вкладки «Відкриті», «Мої», «Кваліфіковані», «Відхилені», «Усі», фільтри «Джерело» й «Відповідальний», пошук за іменем чи компанією); картки угоди й ліда на Object Page зі стрічкою зі слота aside; конвертація ліда в контакт, компанію й угоду одним запитом без дубліката при повторі; пропозиція з угоди; форми окремими чанками в діалозі з полями розширення й конфліктом 409; кошик угод і лідів. Одна воронка, сума угоди в мінорних одиницях базової валюти компанії; клієнт угоди — ресурс клієнтів проекту (organizations модуля B1 за замовчуванням); прострочене закриття — за днем компанії. Контракт, моки зі сценаріями, фікстури uk/en, рядки uk, en, ru, de; фабрика createDealsModule, тип розширення DealsExtension (ADR-0020, ADR-0039, ADR-0095, ADR-0116, ADR-0117).",
+    status: "beta",
+    demo: "dealsModule",
+    spec: ["§7", "§14", "§17", "B2", "UI07"],
+    docs: [
+      "Модуль B2 встановлено в src/modules/B2-deals. Файли модуля не правте: зміни під клієнта — у src/extensions/B2-deals.ts (тип DealsExtension).",
+      "1) createDealsModule({ basePath, extension, clients, contacts, quotes }) з @/modules/B2-deals: routes — у роутер, nav — у навігацію; clients — ресурс клієнтів угоди й адреса їхньої картки (за замовчуванням organizations без посилання); contacts — ресурс контактів для конвертації ліда (за замовчуванням contacts); quotes: { href } — адреса картки пропозиції, без неї кнопки «Створити пропозицію» немає; lostReasonKind — вид причин програшу A6 (за замовчуванням reject).",
+      "2) Моки: createDealsMocks({ extension, trash, reasons, conversion, quotes }) з @/modules/B2-deals/mocks — handlers у setupWorker; trash: { bin } — кошик застосунку (createTrashMocks з @/lib/mock-trash); reasons — довідник причин A6, conversion — цілі конвертації (leadConversionTarget для контактів і клієнтів), quotes — mockCreatedDocument зі сховищем пропозицій.",
+      "3) Права ролей: deals (read, create, update, delete, quote), leads (read, create, update, delete, convert); :own — лише свої. Конвертація — POST /leads/conversions з requestId, пропозиція — POST /deals/:id/quote, прогноз — GET /deals/forecast. Сума угоди — мінорні одиниці базової валюти компанії; стадію змінює PATCH з version. Докладно — src/modules/B2-deals/README.md.",
     ].join("\n"),
   },
   "modules/B1-contacts": {
@@ -4404,24 +5077,36 @@ export const CONTRACT_LAYER = {
     "account",
     "amount-in-words",
     "api",
+    "api-endpoints",
+    "api-errors",
     "appearance-core",
     "audit",
+    "auth-core",
     "auth-factors",
     "company",
     "company-scope",
     "currency-conversion",
+    "data-colors",
     "dates",
     "document-lifecycle",
     "document-lines",
+    "document-links",
     "document-parties",
     "document-sums",
     "document-totals",
+    "edit-lock",
+    "endpoints",
     "extension-fields-core",
     "extensions",
     "format-core",
     "i18n-core",
+    "imports",
+    "invitations",
+    "invite-check",
     "jobs",
     "key-value",
+    "list-params",
+    "list-settings",
     "localized-text",
     "module-core",
     "notification-settings",
@@ -4430,19 +5115,27 @@ export const CONTRACT_LAYER = {
     "passkey",
     "payment-qr",
     "period-lock",
+    "pins",
+    "preferences-core",
+    "realtime",
     "record-access",
     "recurrence",
     "recurrence-draft",
+    "resource-endpoints",
     "rich-text",
     "roles",
+    "saved-views",
+    "security-policy",
     "session",
     "shortcuts",
+    "sse",
     "statuses-core",
     "time-zone",
     "timeline",
     "trash",
     "ua-ids",
     "web-push",
+    "webhooks",
   ],
   modules: {
     "K2-invoices": [
@@ -4452,6 +5145,8 @@ export const CONTRACT_LAYER = {
       "invoice-debt",
     ],
     "K4-payments": ["allocation"],
+    "I1-tasks": ["next-task-rules"],
+    "B2-deals": ["forecast-rules"],
   },
 }
 
@@ -4465,28 +5160,48 @@ export const LIGHT_SET = [
   "base",
   "erp/app-shell",
   "erp/auth-card",
+  "erp/challenge-form",
   "erp/confirm-dialog",
   "erp/copy-button",
+  "erp/data-color",
+  "erp/data-color-picker",
   "erp/data-table",
   "erp/date-input",
+  "erp/denied-action",
   "erp/error-boundary",
+  "erp/event-calendar",
   "erp/file-drop",
   "erp/form-field",
   "erp/form-select",
   "erp/kanban",
   "erp/kanban-card",
   "erp/kanban-quick-create",
+  "erp/list-filters",
   "erp/login-form",
   "erp/multi-select",
   "erp/number-input",
   "erp/page-header",
   "erp/page-state",
+  "erp/palette-picker",
   "erp/password-field",
   "erp/photo-crop",
   "erp/photo-gallery",
   "erp/photo-input",
   "erp/photo-strip",
+  "erp/pin-button",
   "erp/product-grid",
+  "erp/project-palette",
+  "erp/reauth-prompt",
+  "erp/record-lookup",
+  "erp/segmented-control",
+  "erp/selection-action",
+  "erp/session-list",
+  "erp/session-timeout",
   "erp/status-badge",
+  "erp/status-tabs",
+  "erp/totp-setup",
   "erp/user-menu",
+  "hooks/use-list-state",
+  "hooks/use-project-palette",
+  "hooks/use-row-selection",
 ]

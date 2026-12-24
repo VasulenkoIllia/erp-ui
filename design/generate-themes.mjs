@@ -27,6 +27,11 @@ const HEADER = `/*
  * Contrast: all key pairs checked to WCAG 2.2 AA (text 4.5:1, input border/focus 3:1) in both modes.
  * Chart colors: validated for colour-vision deficiency (adjacent pairs) on card surfaces.
  * Status colors (success/warning/destructive/info) are identical in every palette.
+ * Data colors (--data-<name>, -soft, -foreground; ADR-0118) are identical in every palette: a dot ≥ 3:1 and
+ * text ≥ 4.5:1 on its soft fill and on the page, card, muted and accent surfaces (dot also on popover and sidebar),
+ * both modes (check-contrast.mjs, dataColorPairs).
+ * Palette swatches (--palette-<id>; ADR-0121): the primary colour of every palette, whatever palette is on — a dot in
+ * the palette picker, ≥ 3:1 on the page, card, popover and accent surfaces (check-contrast.mjs, swatchPairs).
  */
 
 :root {
@@ -55,8 +60,20 @@ const HEADER = `/*
 }
 `
 
-const FOOTER = `
-/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, …).
+/** Кольори даних (ADR-0118): суфікс CSS-змінної ← роль у `dataColors`. */
+const DATA_ROLES = [
+  ["", "solid"],
+  ["-soft", "soft"],
+  ["-foreground", "foreground"],
+]
+
+const dataVars = (data) =>
+  data.order.flatMap((name) =>
+    DATA_ROLES.map(([suffix]) => `--data-${name}${suffix}`),
+  )
+
+const footer = (data) => `
+/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, bg-palette-teal, …).
  * The standard shadcn tokens are mapped in registry/tokens/base.css. */
 @theme inline {
   --color-success: var(--success);
@@ -76,6 +93,9 @@ const FOOTER = `
   /* Hover основної кнопки: зсув до --foreground, тобто завжди «від» тексту кнопки —
    * контраст з primary-foreground лише зростає (перевіряє check-contrast, пара primaryHover). */
   --color-primary-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+${[...ORDER.map((id) => `--palette-${id}`), ...dataVars(data)]
+  .map((v) => `  --color-${v.slice(2)}: var(${v});`)
+  .join("\n")}
 }
 `
 
@@ -173,6 +193,63 @@ function themeBlock(name, palette, mode, isDefault, isDark) {
     : `/* ${title} */\n${block(selectors, lines)}`
 }
 
+function dataColorLines(data, mode) {
+  return data.order.flatMap((name) =>
+    DATA_ROLES.map(([suffix, role]) => {
+      const token = data[mode]?.[name]?.[role]
+      if (!token?.css)
+        throw new Error(`dataColors: немає токена ${mode}.${name}.${role}`)
+      return `--data-${name}${suffix}: ${token.css};`
+    }),
+  )
+}
+
+/** Назви кольорів даних стають іменами CSS-змінних і утиліт: латиниця, без повторів, ті самі в обох темах. */
+function checkDataColors(data) {
+  if (!data) throw new Error("Немає кольорів даних (dataColors)")
+  const { order } = data
+  if (!Array.isArray(order) || order.length === 0)
+    throw new Error("dataColors.order: потрібен непорожній масив назв")
+  const bad = order.filter((name) => !/^[a-z]+$/.test(name))
+  if (bad.length)
+    throw new Error(
+      `dataColors.order: назва не з малих латинських літер — ${bad.join(", ")}`,
+    )
+  if (new Set(order).size !== order.length)
+    throw new Error("dataColors.order: назви повторюються")
+  for (const mode of ["light", "dark"]) {
+    const keys = Object.keys(data[mode] ?? {})
+      .sort()
+      .join(",")
+    if (keys !== [...order].sort().join(","))
+      throw new Error(`dataColors.${mode}: кольори не збігаються з order`)
+  }
+}
+
+/** Кольори даних однакові в усіх палітрах; темні — лише для екрана, аркуш друку світлий (ADR-0062). */
+function dataColorsBlock(data) {
+  return (
+    "\n/* Data colors — light */\n" +
+    block([":root", `[data-theme="light"]`], dataColorLines(data, "light")) +
+    "/* Data colors — dark */\n" +
+    `@media not print {\n${indent(block([":root.dark"], dataColorLines(data, "dark")))}}\n`
+  )
+}
+
+/** Зразки палітр (ADR-0121): основний колір кожної видно в будь-якій палітрі; темні — лише для екрана. */
+function swatchesBlock(palettes) {
+  const lines = (mode) =>
+    ORDER.map(
+      (id) => `--palette-${id}: ${value(palettes[id][mode], "primary", id)};`,
+    )
+  return (
+    "\n/* Palette swatches — light */\n" +
+    block([":root", `[data-theme="light"]`], lines("light")) +
+    "/* Palette swatches — dark */\n" +
+    `@media not print {\n${indent(block([":root.dark"], lines("dark")))}}\n`
+  )
+}
+
 function sidebarDarkBlock(name, palette, isDefault) {
   const light = palette.light
   const lines = SIDEBAR_DARK_VARS.map(
@@ -185,13 +262,14 @@ function sidebarDarkBlock(name, palette, isDefault) {
   return `/* ${palette.name} — dark sidebar in light mode */\n${block(selectors, lines)}`
 }
 
-export function generateThemes(tokens) {
-  const missing = Object.keys(tokens).filter((k) => !ORDER.includes(k))
+export function generateThemes({ dataColors, ...palettes }) {
+  const missing = Object.keys(palettes).filter((k) => !ORDER.includes(k))
   if (missing.length)
     throw new Error(`Палітри без місця в ORDER: ${missing.join(", ")}`)
+  checkDataColors(dataColors)
   const parts = [HEADER]
   ORDER.forEach((name, i) => {
-    const palette = tokens[name]
+    const palette = palettes[name]
     const isDefault = i === 0
     parts.push(
       "\n" + themeBlock(name, palette, palette.light, isDefault, false),
@@ -199,7 +277,11 @@ export function generateThemes(tokens) {
       sidebarDarkBlock(name, palette, isDefault),
     )
   })
-  parts.push(FOOTER)
+  parts.push(
+    swatchesBlock(palettes),
+    dataColorsBlock(dataColors),
+    footer(dataColors),
+  )
   return parts.join("")
 }
 

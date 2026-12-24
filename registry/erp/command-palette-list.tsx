@@ -111,7 +111,7 @@ export function CommandPaletteList({
                       onClick={() => {
                         onRun(command)
                       }}
-                      className="flex min-h-control cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none aria-disabled:text-muted-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                      className="flex min-h-control items-center gap-2 rounded-md px-2 text-sm outline-none select-none aria-disabled:text-muted-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground"
                     >
                       {Icon ? (
                         <Icon aria-hidden className="size-4 shrink-0" />

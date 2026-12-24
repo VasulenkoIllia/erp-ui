@@ -1,10 +1,10 @@
-import { hashKey } from "@tanstack/react-query"
 import { useCallback, useMemo, useState } from "react"
 
 import {
   EMPTY_SELECTION,
   isRowSelected,
   selectAllRows,
+  selectionScopeKey,
   setRows,
   toggleRow,
   type RowSelection,
@@ -24,7 +24,7 @@ export type { RowSelection }
  * (інакше «усі» стали б іншими записами); сортування, сторінка й вигляд — ні.
  */
 export function useRowSelection(scope: readonly unknown[]): RowSelection {
-  const scopeKey = hashKey(scope)
+  const scopeKey = selectionScopeKey(scope)
   const [selection, setSelection] = useState({
     scopeKey,
     state: EMPTY_SELECTION,

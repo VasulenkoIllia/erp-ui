@@ -117,5 +117,16 @@ export const contactsExtension: ContactsExtension = {
         lead: "People the studio works with: client representatives and private persons. The pin keeps a contact at the top of the list for you only.",
       },
     },
+    // Перевизначення діє лише своєю мовою: без ru і de там був би текст модуля (ADR-0110).
+    ru: {
+      contacts: {
+        lead: "Люди, с которыми работает студия: представители клиентов и частные лица. Булавка закрепляет контакт вверху списка только для вас.",
+      },
+    },
+    de: {
+      contacts: {
+        lead: "Personen, mit denen das Studio arbeitet: Vertreter von Kunden und Privatpersonen. Die Stecknadel heftet einen Kontakt nur für Sie oben in der Liste an.",
+      },
+    },
   },
 }

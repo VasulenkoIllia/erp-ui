@@ -2,6 +2,7 @@ import type { MessageKey } from "@/lib/i18n"
 import {
   createModuleSheetT,
   createModuleT,
+  type ModuleLoaders,
   type ModuleSheetT,
 } from "@/lib/i18n-namespaces"
 
@@ -13,16 +14,30 @@ import { useInvoicesModule } from "./module-context"
 export type InvoicesKey = MessageKey<InvoicesMessages>
 
 /**
- * Переклад рядків модуля для сторінок (простір імен `K2-invoices`): перевизначення — з `strings`
- * розширення проекту. В англійській немає форм `_few` і `_many` — тип рядків з української.
+ * Рядки модуля іншими мовами, кожна мова своїм чанком (ADR-0009, ADR-0110).
+ * В англійській і німецькій немає форм `_few` і `_many`, тож тип рядків з української; у російській
+ * форми ті самі, і пропущений ключ ловить `tsc`. Зайвий ключ і рядки en, de перевіряє тест паритету.
  */
-const loadEn = () =>
-  import("./i18n/en.json").then((m) => m.default as unknown as InvoicesMessages)
+const loaders: ModuleLoaders<InvoicesMessages> = {
+  en: () =>
+    import("./i18n/en.json").then(
+      (m) => m.default as unknown as InvoicesMessages,
+    ),
+  ru: () => import("./i18n/ru.json").then((m) => m.default),
+  de: () =>
+    import("./i18n/de.json").then(
+      (m) => m.default as unknown as InvoicesMessages,
+    ),
+}
 
+/**
+ * Переклад рядків модуля для сторінок (простір імен `K2-invoices`): перевизначення — з `strings`
+ * розширення проекту.
+ */
 export const useInvoicesT = createModuleT<InvoicesMessages>(
   "K2-invoices",
   uk,
-  loadEn,
+  loaders,
   useInvoicesModule,
 )
 
@@ -33,6 +48,6 @@ export type InvoicesSheetT = ModuleSheetT<InvoicesMessages>["t"]
 export const useInvoicesSheetT = createModuleSheetT<InvoicesMessages>(
   "K2-invoices",
   uk,
-  loadEn,
+  loaders,
   useInvoicesModule,
 )

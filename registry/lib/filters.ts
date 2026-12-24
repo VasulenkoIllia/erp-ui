@@ -9,6 +9,8 @@
  *   сервері, кілька — «одне з», з адреси — не більше `MAX_RECORD_VALUES`); підпис чипа — з сервера
  *   (`RecordLabel`, `lib/record-label`). Панель вибирає один запис; кілька з адреси чи виду чип
  *   показує всі, а новий вибір у панелі їх заміняє.
+ * - `lookup` — те саме для проекту зі своїм сервером (ADR-0120): записи шукає й читає довідник проекту
+ *   (`RecordSource`, lib/record-source), а не ресурс шару даних кіта.
  * - Значення з адреси, які не розібрати (`amount_gte=abc`, сума поза безпечним цілим), ігноруються:
  *   фільтр неактивний, і в запит до API вони не йдуть (`normalizeFilter`).
  */
@@ -19,6 +21,7 @@ import {
   type CalendarDate,
 } from "@/registry/lib/dates"
 import type { ListFilter } from "@/registry/lib/list-state"
+import type { RecordSource } from "@/registry/lib/record-source"
 
 export interface FilterOption {
   value: string
@@ -52,11 +55,20 @@ export type FilterDefinition =
       /** Постійні умови довідника: лише активні. */
       filter?: ListFilter
     })
+  | (FilterBase & {
+      kind: "lookup"
+      /** Довідник проекту: пошук, записи за `id` і назва. */
+      source: RecordSource
+    })
+
+/** Фільтр за записом ресурсу шару даних кіта. */
+export type RecordFilter = Extract<FilterDefinition, { kind: "record" }>
 
 /** Значення фільтра у формі панелі. */
 export type FilterDraft =
   | { kind: "options"; values: string[] }
   | { kind: "record"; values: string[] }
+  | { kind: "lookup"; values: string[] }
   | { kind: "date-range"; from: CalendarDate | null; to: CalendarDate | null }
   | { kind: "money-range"; from: number | null; to: number | null }
 
@@ -67,11 +79,16 @@ const SEARCH = "q"
 /** Скільки записів довідника фільтр бере з адреси. */
 export const MAX_RECORD_VALUES = 50
 
+/** Фільтр зі списком значень («одне з»), а не діапазон. */
+type ValuesDraft = Extract<FilterDraft, { values: string[] }>
+const hasValues = (draft: FilterDraft): draft is ValuesDraft =>
+  "values" in draft
+
 /** Ключі параметрів, які займає фільтр. */
 export function filterKeys(definition: FilterDefinition): string[] {
-  return definition.kind === "options" || definition.kind === "record"
-    ? [definition.field]
-    : [definition.field + GTE, definition.field + LTE]
+  return definition.kind === "date-range" || definition.kind === "money-range"
+    ? [definition.field + GTE, definition.field + LTE]
+    : [definition.field]
 }
 
 function first(value: FilterValue): string | null {
@@ -102,7 +119,8 @@ export function readFilter(
   const { field } = definition
   switch (definition.kind) {
     case "options":
-    case "record": {
+    case "record":
+    case "lookup": {
       const raw = filter[field]
       const values = [
         ...new Set(
@@ -114,9 +132,9 @@ export function readFilter(
         ),
       ]
       // Записи — підписи з сервера одним запитом: довга адреса не робить запиту на сотні `id`.
-      return definition.kind === "record"
-        ? { kind: "record", values: values.slice(0, MAX_RECORD_VALUES) }
-        : { kind: "options", values }
+      return definition.kind === "options"
+        ? { kind: "options", values }
+        : { kind: definition.kind, values: values.slice(0, MAX_RECORD_VALUES) }
     }
     case "date-range":
       return {
@@ -146,7 +164,7 @@ export function writeFilter(
   const next: ListFilter = { ...filter }
   for (const key of filterKeys(definition)) delete next[key]
   const { field } = definition
-  if (draft.kind === "options" || draft.kind === "record") {
+  if (hasValues(draft)) {
     if (draft.values.length) next[field] = [...draft.values]
     return next
   }
@@ -156,20 +174,14 @@ export function writeFilter(
 }
 
 export function isFilterEmpty(draft: FilterDraft): boolean {
-  return draft.kind === "options" || draft.kind === "record"
+  return hasValues(draft)
     ? draft.values.length === 0
     : draft.from === null && draft.to === null
 }
 
 /** Помилка значення: початок діапазону більший за кінець. */
 export function filterIssue(draft: FilterDraft): "range" | null {
-  if (
-    draft.kind === "options" ||
-    draft.kind === "record" ||
-    draft.from === null ||
-    draft.to === null
-  )
-    return null
+  if (hasValues(draft) || draft.from === null || draft.to === null) return null
   const reversed =
     draft.kind === "date-range"
       ? compareCalendarDates(draft.from, draft.to) > 0
@@ -220,7 +232,7 @@ export function clearFilters(
 
 /** Значення без вибору того самого виду: «Прибрати» в чипі. */
 export function emptyFilter(draft: FilterDraft): FilterDraft {
-  return draft.kind === "options" || draft.kind === "record"
+  return hasValues(draft)
     ? { kind: draft.kind, values: [] }
     : { ...draft, from: null, to: null }
 }
@@ -237,14 +249,15 @@ export interface FilterTextFormat {
 
 /**
  * Значення фільтра для чипа: «ТОВ «Агросвіт», ФОП Коваленко», «від 1 січ. до 31 бер. 2026». Запис із
- * довідника — `id` через кому: підпис чип бере з сервера (`RecordLabel`).
+ * довідника — `id` через кому: підпис чип бере з сервера (`RecordLabel`, `RecordSourceLabels`).
  */
 export function filterValueText(
   definition: FilterDefinition,
   draft: FilterDraft,
   format: FilterTextFormat,
 ): string {
-  if (draft.kind === "record") return draft.values.join(", ")
+  if (draft.kind === "record" || draft.kind === "lookup")
+    return draft.values.join(", ")
   if (draft.kind === "options") {
     const labels = new Map(
       definition.kind === "options"

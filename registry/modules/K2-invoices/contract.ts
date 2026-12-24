@@ -74,10 +74,15 @@
  */
 import { z } from "zod"
 
-import { moneyAmountSchema, recordBaseSchema } from "@/lib/api"
+import {
+  listResultSchema,
+  moneyAmountSchema,
+  recordBaseSchema,
+} from "@/lib/api"
 import { documentExchangeSchema } from "@/lib/currency-conversion"
 import { isCalendarDate } from "@/lib/dates"
 import { documentLifecycleSchema } from "@/lib/document-lifecycle"
+import type { EndpointMap } from "@/lib/endpoints"
 import {
   discountShape,
   documentTotalsSchema,
@@ -305,6 +310,19 @@ export const agingRowSchema = z.object({
 })
 export type AgingRow = z.infer<typeof agingRowSchema>
 
+/**
+ * Адреси модуля зі своїм списком (ADR-0109); решта — загальні адреси ресурсу (`lib/resource-endpoints`).
+ * Звіт старіння стоїть на місці запису (`/sales-invoices/:id`), тож сервер має розпізнати його першим.
+ */
+export const INVOICE_ENDPOINTS = {
+  aging: {
+    method: "GET",
+    path: `/${INVOICE_AGING}`,
+    response: listResultSchema(agingRowSchema),
+    norm: "ADR-0084",
+  },
+} as const satisfies EndpointMap
+
 /** Документ модуля для спільних частин сторінок: шапка рахунку чи кредит-ноти без своїх полів. */
 export type K2Document = z.output<typeof documentShape> & {
   status: string
@@ -362,6 +380,16 @@ export const creditNoteDetailSchema = z.object({
   basis: z.record(z.string(), creditNoteBasisSchema).optional(),
 })
 export type CreditNoteDetail = z.infer<typeof creditNoteDetailSchema>
+
+/**
+ * Рядок чернетки кредит-ноти в тілі `PATCH /sales-credit-notes/:id` (`lines`): `id` рядка рахунку й
+ * кількість повернення. Ціну, ставку, суми й знижку сервер бере з рахунку й рахує сам.
+ */
+export const creditNoteRequestLineSchema = z.object({
+  id: z.string().min(1),
+  quantity: quantitySchema,
+})
+export type CreditNoteRequestLine = z.infer<typeof creditNoteRequestLineSchema>
 
 const creditNoteObject = (
   extension?: InvoiceSchemaExtension<CreditNoteStatus>,

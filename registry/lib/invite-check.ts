@@ -12,6 +12,7 @@
 import { z } from "zod"
 
 import { isApiError, type ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 /**
  * Хто відкрив запрошення (ADR-0040): `new` — адреса без облікового запису, ім'я й пароль; `existing`
@@ -30,6 +31,26 @@ export const inviteSchema = z.object({
 })
 export type Invite = z.infer<typeof inviteSchema>
 
+const INVITE_CHECK_NORM = "ADR-0032"
+
+/** Адреси перевірки запрошення (перелік — ADR-0109). */
+export const INVITE_CHECK_ENDPOINTS = {
+  check: {
+    method: "POST",
+    path: "/auth/invite/check",
+    request: z.object({ token: z.string() }),
+    response: inviteSchema,
+    norm: INVITE_CHECK_NORM,
+  },
+  /** Застарілий шлях із токеном в адресі: лише для сервера без `check`; прибрати в 2.0. */
+  legacy: {
+    method: "GET",
+    path: "/auth/invite",
+    response: inviteSchema,
+    norm: INVITE_CHECK_NORM,
+  },
+} as const satisfies EndpointMap
+
 /** Маршруту немає: бекенд ще не знає `POST /auth/invite/check`. */
 function isMissingRoute(error: unknown): boolean {
   return isApiError(error) && (error.status === 404 || error.status === 405)
@@ -46,17 +67,16 @@ export function inviteChecker<T>(
 ): (token: string) => Promise<T> {
   let method: "post" | "legacy" | null = null
   let warned = false
+  // Схему відповіді дає викликач (свої поля запрошення): записи переліку — з нею замість типової.
+  const check = { ...INVITE_CHECK_ENDPOINTS.check, response: schema }
+  const legacy = { ...INVITE_CHECK_ENDPOINTS.legacy, response: schema }
   const legacyCheck = (token: string) =>
-    client.get("/auth/invite", { query: { token }, schema })
+    callEndpoint(client, legacy, { query: { token } })
 
   return async (token) => {
     if (method === "legacy") return legacyCheck(token)
     try {
-      const invite = await client.post(
-        "/auth/invite/check",
-        { token },
-        { schema },
-      )
+      const invite = await callEndpoint(client, check, { body: { token } })
       method = "post"
       return invite
     } catch (error) {

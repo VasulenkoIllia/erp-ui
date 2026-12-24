@@ -13,11 +13,24 @@ export type ContactsResource = ModuleResourceWithActions
 const CRUD = ["read", "create", "update", "delete"] as const
 
 export const CONTACTS_RESOURCES: readonly ContactsResource[] = [
-  { name: CONTACTS, label: { uk: "Контакти", en: "Contacts" }, actions: CRUD },
   {
-    name: ORGANIZATIONS,
-    label: { uk: "Організації", en: "Organizations" },
+    name: CONTACTS,
+    label: { uk: "Контакти", en: "Contacts", ru: "Контакты", de: "Kontakte" },
     actions: CRUD,
   },
-  { name: SEGMENTS, label: { uk: "Сегменти", en: "Segments" }, actions: CRUD },
+  {
+    name: ORGANIZATIONS,
+    label: {
+      uk: "Організації",
+      en: "Organizations",
+      ru: "Организации",
+      de: "Organisationen",
+    },
+    actions: CRUD,
+  },
+  {
+    name: SEGMENTS,
+    label: { uk: "Сегменти", en: "Segments", ru: "Сегменты", de: "Segmente" },
+    actions: CRUD,
+  },
 ]

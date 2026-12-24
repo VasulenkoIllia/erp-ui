@@ -77,6 +77,13 @@ import {
   responsibleOf,
 } from "@/data/organizations"
 import {
+  makeMeetings,
+  MEETING_DONE_DENIAL,
+  MEETINGS,
+  meetingSchema,
+  type Meeting,
+} from "@/data/meetings"
+import {
   makePipelineDeals,
   PIPELINE,
   PIPELINE_CLOSED_DENIAL,
@@ -115,11 +122,16 @@ import {
   PERMISSION_RESOURCES,
   ROLES,
 } from "./team"
+import { createDemoDeals } from "./deals"
+import { createDemoTasks } from "./tasks"
 import { createDemoTrash } from "./trash"
 import { MOCK_INVITES, MOCK_USERS } from "./users"
 
-/** Кошик (PF16, ADR-0095): видалене в модулях B1, B3, K2 і товари сторінки «Кошик». */
+/** Кошик (PF16, ADR-0095): видалене в модулях B1, B2, B3, K2, I1 і товари сторінки «Кошик». */
 const trash = createDemoTrash()
+
+/** Модуль I1 «Проекти й задачі» (ADR-0114): проекти, задачі й особисті задачі команди демо. */
+const tasks = createDemoTasks(trash.bin)
 
 // Рахунки з полями розширення проекту (ADR-0020): схема їх пропускає, фікстури їх мають.
 export const invoices = createResourceHandlers({
@@ -182,6 +194,23 @@ const pipeline = createResourceHandlers<PipelineDeal>({
   },
   deniedActions: (_actor, deal) =>
     deal.stage === "won" ? { update: PIPELINE_CLOSED_DENIAL } : undefined,
+})
+
+// Календар демо (UI08, ADR-0105): наради команди; проведену нараду не переносять.
+const meetings = createResourceHandlers<Meeting>({
+  resource: MEETINGS,
+  schema: meetingSchema,
+  data: makeMeetings,
+  searchFields: ["title"],
+  label: { uk: "Наради", en: "Meetings" },
+  fieldLabels: {
+    title: { uk: "Назва", en: "Title" },
+    startsAt: { uk: "Початок", en: "Starts" },
+    endsAt: { uk: "Кінець", en: "Ends" },
+    owner: { uk: "Організатор", en: "Organiser" },
+  },
+  deniedActions: (_actor, meeting) =>
+    meeting.isDone ? { update: MEETING_DONE_DENIAL } : undefined,
 })
 
 const invoiceBulk = createBulkHandlers<Invoice>({
@@ -537,6 +566,18 @@ const sales = createSalesMocks({
 })
 
 /**
+ * Модуль B2 «Ліди й угоди» (ADR-0116, ADR-0117): воронка угод і ліди команди демо; конвертація ліда — в організації
+ * й контакти B1, пропозиція з угоди — чернетка B3, причина програшу — з довідника A6.
+ */
+const deals = createDemoDeals({
+  bin: trash.bin,
+  organizations: contacts.db.organizations,
+  contacts: contacts.db.contacts,
+  reasons: dictionaries.db.reasons,
+  quotes: sales.db.quotes,
+})
+
+/**
  * Потік документів (UI13, ADR-0061) — один на застосунок: «Документ» демо з виправленими копіями й
  * сторно, пропозиції й замовлення B3 зі зв'язком «на підставі» (ADR-0067), рахунки K2 із замовлень і
  * оплати K4 на підставі рахунків.
@@ -560,7 +601,7 @@ const documentFlow = createDocumentFlowHandlers({
   ],
 })
 
-/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1 і пропозиції B3, «Мої справи» бухгалтера демо. */
+/** Модуль N1 «Стрічка запису» (ADR-0054): рахунки, обидві картки B1, пропозиції B3, задачі й проекти I1, угоди й ліди B2, «Мої справи» бухгалтера демо. */
 const timeline = createTimelineMocks({
   targets: [
     timelineTargetMock({
@@ -583,6 +624,26 @@ const timeline = createTimelineMocks({
       db: sales.db.quotes,
       title: (quote) => quote.number ?? quote.clientName,
     }),
+    timelineTargetMock({
+      resource: "tasks",
+      db: tasks.db.tasks,
+      title: (task) => task.title,
+    }),
+    timelineTargetMock({
+      resource: "projects",
+      db: tasks.db.projects,
+      title: (project) => project.name,
+    }),
+    timelineTargetMock({
+      resource: "deals",
+      db: deals.db.deals,
+      title: (deal) => deal.title,
+    }),
+    timelineTargetMock({
+      resource: "leads",
+      db: deals.db.leads,
+      title: (lead) => lead.name,
+    }),
   ],
   seeds: { ...MY_ACTIVITY_SEEDS, ...TIMELINE_SEEDS },
 })
@@ -603,9 +664,14 @@ export const handlers = [
     apiResources: {
       invoices: { uk: "Рахунки", en: "Invoices" },
       [PIPELINE]: { uk: "Воронка продажів", en: "Sales pipeline" },
+      [MEETINGS]: { uk: "Наради", en: "Meetings" },
       organizations: { uk: "Організації", en: "Organizations" },
       contacts: { uk: "Контакти", en: "Contacts" },
       segments: { uk: "Сегменти", en: "Segments" },
+      tasks: { uk: "Задачі", en: "Tasks" },
+      projects: { uk: "Проекти", en: "Projects" },
+      deals: { uk: "Угоди", en: "Deals" },
+      leads: { uk: "Ліди", en: "Leads" },
       users: { uk: "Користувачі", en: "Users" },
       currencies: { uk: "Валюти", en: "Currencies" },
       "exchange-rates": { uk: "Курси валют", en: "Exchange rates" },
@@ -645,6 +711,7 @@ export const handlers = [
   ...timeline.handlers,
   ...products.handlers,
   ...pipeline.handlers,
+  ...meetings.handlers,
   ...invoices.handlers,
   ...documentTransitions,
   ...documentFlow,
@@ -655,6 +722,8 @@ export const handlers = [
   ...numbering.handlers,
   ...periodLock.handlers,
   ...contacts.handlers,
+  ...tasks.handlers,
+  ...deals.handlers,
   ...users.handlers,
   ...company.handlers,
   ...dictionaries.handlers,

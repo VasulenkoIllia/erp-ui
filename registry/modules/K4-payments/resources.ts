@@ -25,12 +25,17 @@ export type PaymentsResource = ModuleResourceWithActions
 export const PAYMENTS_RESOURCES: readonly PaymentsResource[] = [
   {
     name: PAYMENTS,
-    label: { uk: "Оплати", en: "Payments" },
+    label: { uk: "Оплати", en: "Payments", ru: "Оплаты", de: "Zahlungen" },
     actions: ["read", "create", "cancel", "reverse"],
   },
   {
     name: REFUNDS,
-    label: { uk: "Повернення клієнтам", en: "Customer refunds" },
+    label: {
+      uk: "Повернення клієнтам",
+      en: "Customer refunds",
+      ru: "Возвраты клиентам",
+      de: "Rückerstattungen an Kunden",
+    },
     actions: ["read", "create", "cancel", "reverse"],
   },
 ]

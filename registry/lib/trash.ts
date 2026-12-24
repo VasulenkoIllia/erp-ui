@@ -30,6 +30,7 @@ import {
   recordBaseSchema,
   type ApiClient,
 } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 export const TRASH_PATH = "/trash"
 
@@ -69,6 +70,28 @@ export type TrashPage = z.infer<typeof trashPageSchema>
 const restoredSchema = recordBaseSchema.loose()
 export type RestoredRecord = z.infer<typeof restoredSchema>
 
+/** Адреси кошика (перелік — ADR-0109). */
+export const TRASH_ENDPOINTS = {
+  settings: {
+    method: "GET",
+    path: `${TRASH_PATH}/settings`,
+    response: trashSettingsSchema,
+    norm: "ADR-0095",
+  },
+  list: {
+    method: "GET",
+    path: TRASH_PATH,
+    response: trashPageSchema,
+    norm: "ADR-0095",
+  },
+  restore: {
+    method: "POST",
+    path: `${TRASH_PATH}/:resource/:id/restore`,
+    response: restoredSchema,
+    norm: "ADR-0095",
+  },
+} as const satisfies EndpointMap
+
 export const TRASH_QUERY_KEYS = {
   settings: ["erp-ui", "trash", "settings"],
   entries: ["erp-ui", "trash", "entries"],
@@ -107,23 +130,19 @@ export interface TrashApi {
 export function createTrashApi(client: ApiClient): TrashApi {
   return {
     getSettings: () =>
-      client
-        .get(`${TRASH_PATH}/settings`, {
-          schema: trashSettingsSchema,
-          timeoutMs: TRASH_SETTINGS_TIMEOUT_MS,
-        })
-        .catch((error: unknown) => {
-          if (isTrashUnsupported(error)) return null
-          throw error
-        }),
+      callEndpoint(client, TRASH_ENDPOINTS.settings, {
+        timeoutMs: TRASH_SETTINGS_TIMEOUT_MS,
+      }).catch((error: unknown) => {
+        if (isTrashUnsupported(error)) return null
+        throw error
+      }),
     list: (resource, page, perPage) =>
-      client.get(TRASH_PATH, {
+      callEndpoint(client, TRASH_ENDPOINTS.list, {
         query: { resource, page: String(page), perPage: String(perPage) },
-        schema: trashPageSchema,
       }),
     restore: (resource, id) =>
-      client.post(`${trashRecordPath(resource, id)}/restore`, undefined, {
-        schema: restoredSchema,
+      callEndpoint(client, TRASH_ENDPOINTS.restore, {
+        params: { resource, id },
       }),
   }
 }

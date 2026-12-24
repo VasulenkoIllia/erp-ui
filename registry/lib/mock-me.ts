@@ -3,21 +3,29 @@
  * підтвердження, зміна email і пароля, експорт і видалення даних (GDPR), вихід, вподобання PF11.
  * Обробники бере `createPlatformHandlers` (`lib/mock-auth`); профіль, фото й безпека акаунта —
  * `lib/mock-account`. Ролі й права в профілі — у компанії запиту (`X-Company-Id`, без нього —
- * активна компанія сесії, ADR-0034).
+ * активна компанія сесії, ADR-0034). Вподобання мок віддає зі списком обраного `chosen` (ADR-0123).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
-import { meSchema, type AuthFactor, type Me } from "@/registry/lib/auth"
+import {
+  AUTH_ENDPOINTS,
+  meSchema,
+  type AuthFactor,
+  type Me,
+} from "@/registry/lib/auth"
+import { DEFAULT_APPEARANCE, type Palette } from "@/registry/lib/appearance"
 import {
   mockFactorTypes,
   mockProfile,
   passwordChanged,
 } from "@/registry/lib/mock-account"
 import { RESEND_SECONDS } from "@/registry/lib/mock-account-state"
+import { mockCompanyPalette } from "@/registry/lib/mock-company"
 import {
   mockRequestPermissions,
   mockUserRolesIn,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   currentMockUser,
   getMockSession,
@@ -35,7 +43,12 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import type { SignInFlow } from "@/registry/lib/mock-sign-in-flow"
-import type { Preferences } from "@/registry/lib/preferences"
+import type { EndpointResult } from "@/registry/lib/endpoints"
+import {
+  PREFERENCES_ENDPOINTS,
+  preferencesSchema,
+  type Preferences,
+} from "@/registry/lib/preferences"
 
 export interface MeMockOptions {
   baseUrl: string
@@ -46,9 +59,46 @@ export interface MeMockOptions {
   /** Код, який мок «надсилає» в листах і приймає в повторному підтвердженні. */
   sentCode: string
   defaultPreferences?: Partial<Preferences>
+  /** Палітра бренду (`GET /auth/methods` → `branding`): діє, коли в компанії своєї немає. */
+  brandPalette?: () => Palette | undefined
 }
 
 const PREFS_KEY = (userId: string) => `erp-ui:mock-preferences:${userId}`
+
+type StoredPreferences = EndpointResult<typeof PREFERENCES_ENDPOINTS.get>
+
+const KEYS = preferencesSchema.keyof().options
+
+/**
+ * Запис без `chosen` (зроблений до ADR-0123 чи надісланий вкладкою зі старим кодом): обраним вважаємо все, крім
+ * палітри, що збігається з типовою в якійсь із компаній людини. Так само сервер проекту раз обробляє наявні записи.
+ */
+function withChosen(
+  preferences: StoredPreferences,
+  typicalPalettes: readonly Palette[],
+): StoredPreferences {
+  if (preferences.chosen) return preferences
+  const { palette } = preferences
+  const isTypical = palette !== undefined && typicalPalettes.includes(palette)
+  return {
+    ...preferences,
+    chosen: KEYS.filter(
+      (key) =>
+        preferences[key] !== undefined && !(key === "palette" && isTypical),
+    ),
+  }
+}
+
+/** Відповідь `GET`: лише обрані значення й список. Необраного стара вкладка не застосує як вибір. */
+const onlyChosen = (preferences: StoredPreferences): StoredPreferences => ({
+  ...Object.fromEntries(
+    KEYS.filter((key) => preferences.chosen?.includes(key)).map((key) => [
+      key,
+      preferences[key],
+    ]),
+  ),
+  chosen: preferences.chosen,
+})
 
 /**
  * Профіль людини з її ролями й правами в компанії запиту (ADR-0034); під «Увійти як…» — лише
@@ -90,10 +140,31 @@ export function createMeHandlers({
   flow,
   sentCode,
   defaultPreferences,
+  brandPalette,
 }: MeMockOptions): HttpHandler[] {
   const { findUser, reauthRequired, weakPassword, reused, validation } = flow
+
+  /** Палітри, які людина бачить без власного вибору: кожної її компанії, інакше бренду, інакше типова. */
+  const typicalPalettes = (user: MockUser): Palette[] => {
+    const shared = brandPalette?.() ?? DEFAULT_APPEARANCE.palette
+    return user.companies.length
+      ? user.companies.map(({ id }) => mockCompanyPalette(id) ?? shared)
+      : [shared]
+  }
+
+  const storePreferences = (user: MockUser, preferences: StoredPreferences) => {
+    try {
+      globalThis.localStorage?.setItem(
+        PREFS_KEY(user.id),
+        JSON.stringify(preferences),
+      )
+    } catch {
+      // Не збереглося — мок однаково відповідає успіхом.
+    }
+  }
+
   return [
-    http.post(`${baseUrl}/auth/session/extend`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.sessionExtend, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       return json({
@@ -103,7 +174,7 @@ export function createMeHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/auth/reauth`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.reauth, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       // Адміністратор не знає пароля користувача — і не повинен підтверджувати дії за нього.
@@ -133,7 +204,7 @@ export function createMeHandlers({
       return json({ grantedUntil: new Date(grantedUntil).toISOString() })
     }),
 
-    http.post(`${baseUrl}/me/email`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.changeEmail, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden() ?? reauthRequired()
@@ -159,7 +230,7 @@ export function createMeHandlers({
       })
     }),
 
-    http.post(`${baseUrl}/me/email/verify`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.confirmEmail, async ({ request }) => {
       const user = currentMockUser()
       const session = getMockSession()
       if (!user || !session?.pendingEmail) return unauthenticated()
@@ -171,7 +242,7 @@ export function createMeHandlers({
       return noContent()
     }),
 
-    http.post(`${baseUrl}/me/export`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.exportData, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden()
@@ -185,7 +256,7 @@ export function createMeHandlers({
       return json({ status: "queued" }, { status: 202 })
     }),
 
-    http.delete(`${baseUrl}/me`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.deleteAccount, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       const denied = impersonationForbidden() ?? reauthRequired()
@@ -195,12 +266,12 @@ export function createMeHandlers({
       return noContent()
     }),
 
-    http.post(`${baseUrl}/auth/logout`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.logout, () => {
       writeMockSession(null)
       return noContent()
     }),
 
-    http.get(`${baseUrl}/me`, ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.me, ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
       // Як сервер (ADR-0002 §5): з компанією, до якої доступу немає, — відмова навіть у профілі;
@@ -211,50 +282,56 @@ export function createMeHandlers({
       return json(toMe(user, access))
     }),
 
-    http.post(`${baseUrl}/me/password`, async ({ request }) => {
-      const user = currentMockUser()
-      if (!user) return unauthenticated()
-      const denied = impersonationForbidden()
-      if (denied) return denied
-      const body = (await request.json()) as {
-        currentPassword?: string
-        newPassword?: string
-      }
-      if (body.currentPassword !== user.password)
-        return validation({ currentPassword: "invalid" })
-      if (weakPassword(body.newPassword))
-        return validation({ newPassword: "weak" })
-      if (reused(user, body.newPassword))
-        return validation({ newPassword: "reused" })
-      passwordChanged(user, body.newPassword as string)
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.changePassword,
+      async ({ request }) => {
+        const user = currentMockUser()
+        if (!user) return unauthenticated()
+        const denied = impersonationForbidden()
+        if (denied) return denied
+        const body = (await request.json()) as {
+          currentPassword?: string
+          newPassword?: string
+        }
+        if (body.currentPassword !== user.password)
+          return validation({ currentPassword: "invalid" })
+        if (weakPassword(body.newPassword))
+          return validation({ newPassword: "weak" })
+        if (reused(user, body.newPassword))
+          return validation({ newPassword: "reused" })
+        passwordChanged(user, body.newPassword as string)
+        return noContent()
+      },
+    ),
 
-    http.get(`${baseUrl}/me/preferences`, () => {
+    mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.get, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
+      let stored: StoredPreferences | null = null
       try {
         const raw = globalThis.localStorage?.getItem(PREFS_KEY(user.id))
-        return json(
-          raw ? (JSON.parse(raw) as Preferences) : (defaultPreferences ?? {}),
-        )
+        if (raw) stored = JSON.parse(raw) as StoredPreferences
       } catch {
-        return json(defaultPreferences ?? {})
+        // Пошкоджений стан — як у людини без вподобань.
       }
+      const preferences = withChosen(
+        stored ?? defaultPreferences ?? {},
+        typicalPalettes(user),
+      )
+      // Старий запис обробляємо раз: далі палітра компанії може змінитись, і порівняння дало б інше.
+      if (stored && !stored.chosen) storePreferences(user, preferences)
+      return json(onlyChosen(preferences))
     }),
 
-    http.put(`${baseUrl}/me/preferences`, async ({ request }) => {
+    mockEndpoint(baseUrl, PREFERENCES_ENDPOINTS.save, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
-      const prefs = (await request.json()) as Preferences
-      try {
-        globalThis.localStorage?.setItem(
-          PREFS_KEY(user.id),
-          JSON.stringify(prefs),
-        )
-      } catch {
-        // Не збереглося — мок однаково відповідає успіхом.
-      }
+      const prefs = withChosen(
+        (await request.json()) as StoredPreferences,
+        typicalPalettes(user),
+      )
+      storePreferences(user, prefs)
       return json(prefs)
     }),
   ]

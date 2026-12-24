@@ -232,7 +232,7 @@ describe("профіль (ADR-0012)", () => {
         name: "required",
         phone: "invalid",
         timezone: "invalid",
-        position: "tooLong",
+        position: "too_long",
       },
     })
   })
@@ -348,7 +348,9 @@ describe("політика безпеки (ADR-0012)", () => {
         ...policy,
         ipAllowlist: ["198.51.100.0/24"],
       }),
-    ).rejects.toMatchObject({ fieldErrors: { ipAllowlist: "excludesCurrent" } })
+    ).rejects.toMatchObject({
+      fieldErrors: { ipAllowlist: "excludes_current" },
+    })
     const saved = await auth.admin.updateSecurityPolicy({
       ...policy,
       passwordless: ["email"],

@@ -71,4 +71,14 @@ export const CONTRACT_TEXT: Record<
     preamble: (customer, contractor) =>
       `${customer}, on the one hand, and ${contractor}, on the other hand, have concluded this agreement as follows.`,
   },
+  ru: {
+    title: "Договор об оказании услуг",
+    preamble: (customer, contractor) =>
+      `${customer}, с одной стороны, и ${contractor}, с другой стороны, заключили настоящий договор о нижеследующем.`,
+  },
+  de: {
+    title: "Dienstleistungsvertrag",
+    preamble: (customer, contractor) =>
+      `${customer} einerseits und ${contractor} andererseits schließen folgenden Vertrag.`,
+  },
 }

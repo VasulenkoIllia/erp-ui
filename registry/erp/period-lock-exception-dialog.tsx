@@ -13,6 +13,7 @@ import {
   type RecordFormItemProps,
 } from "@/registry/erp/record-form"
 import { RecordPicker } from "@/registry/erp/record-picker"
+import { useCompanyToday } from "@/registry/hooks/use-company-today"
 import { useRecordForm } from "@/registry/hooks/use-record-form"
 import {
   addDays,
@@ -32,7 +33,6 @@ import {
   periodLockExceptionSchema,
   type PeriodLockException,
 } from "@/registry/lib/period-lock"
-import { useUserTimeZone } from "@/registry/lib/user-timezone"
 import { Textarea } from "@/registry/ui/textarea"
 
 /**
@@ -63,8 +63,8 @@ const EMPTY: ExceptionValues = {
 const HOUR_MS = 3_600_000
 
 /**
- * Кінець винятку (ISO) у мить відправки. Кінець дня — у поясі людини, тому що в ньому ж «сьогодні» й
- * межі календаря: інакше «до кінця дня» в іншому поясі браузера сервер вважав би минулим чи задалеким.
+ * Кінець винятку (ISO) у мить відправки. Кінець дня — у поясі компанії (ADR-0112): у ньому ж «сьогодні»
+ * й межі календаря, і сервер рахує строк так само.
  */
 function untilOf(
   values: ExceptionValues,
@@ -138,8 +138,7 @@ export function PeriodLockExceptionDialog({
 }: PeriodLockExceptionDialogProps) {
   const t = useErpUiT(ukPeriodLock, ukRecords)
   const format = useFormat()
-  const timeZone = useUserTimeZone()
-  const today = todayIn(timeZone)
+  const { today, timeZone, hint } = useCompanyToday()
   const last = addDays(today, PERIOD_LOCK_EXCEPTION_MAX_DAYS - 1)
   const schema = useExceptionSchema(today, last)
   const queryClient = useQueryClient()
@@ -191,7 +190,7 @@ export function PeriodLockExceptionDialog({
   React.useEffect(() => {
     durationRef.current = duration
   }, [duration])
-  const items = useExceptionItems(state.form, duration, today, last)
+  const items = useExceptionItems(state.form, duration, { today, last, hint })
   return (
     <RecordFormDialog
       onClose={onClose}
@@ -209,32 +208,39 @@ export function PeriodLockExceptionDialog({
 function useExceptionItems(
   form: UseFormReturn<ExceptionValues>,
   duration: Duration,
-  today: CalendarDate,
-  last: CalendarDate,
+  {
+    today,
+    last,
+    hint,
+  }: { today: CalendarDate; last: CalendarDate; hint: string | null },
 ): RecordFormItem[] {
   const t = useErpUiT(ukPeriodLock, ukRecords)
   const format = useFormat()
   const [userName, setUserName] = React.useState("")
   const { control } = form
+  const descriptions: Partial<Record<keyof ExceptionValues, string>> = {
+    reason: t("periodLock.exceptions.reasonHint"),
+    // У людини зараз інший день, ніж у компанії: «до кінця дня» й дата рахуються за поясом компанії
+    // (ADR-0112), тож підказка стоїть біля вибору строку й видна для кожного його варіанта.
+    ...(hint ? { duration: hint } : {}),
+    untilDate: t("periodLock.exceptions.untilDateHint", {
+      date: format.date(last, "date"),
+    }),
+  }
   const field = (
     id: keyof ExceptionValues,
     render: RecordFormItem["render"],
     wide = false,
-  ): RecordFormItem => ({
-    id,
-    label: t(LABELS[id]),
-    ...(id === "reason"
-      ? { description: t("periodLock.exceptions.reasonHint") }
-      : id === "untilDate"
-        ? {
-            description: t("periodLock.exceptions.untilDateHint", {
-              date: format.date(last, "date"),
-            }),
-          }
-        : {}),
-    wide,
-    render,
-  })
+  ): RecordFormItem => {
+    const description = descriptions[id]
+    return {
+      id,
+      label: t(LABELS[id]),
+      ...(description ? { description } : {}),
+      wide,
+      render,
+    }
+  }
   return [
     field("userId", (props: RecordFormItemProps) => (
       <FormField

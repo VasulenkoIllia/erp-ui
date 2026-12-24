@@ -1,0 +1,224 @@
+{
+  "common": {
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "actions": "Aktionen"
+    },
+    "status": {
+      "active": "Aktiv",
+      "disabled": "Deaktiviert"
+    },
+    "filters": {
+      "active": "Status"
+    },
+    "disable": "Deaktivieren",
+    "enable": "Aktivieren",
+    "disableFor": "Deaktivieren: {{name}}",
+    "enableFor": "Aktivieren: {{name}}",
+    "disabled": "Deaktiviert: {{name}}",
+    "enabled": "Aktiviert: {{name}}",
+    "undoFailed": "{{name}} konnte nicht aktiviert werden: {{reason}}",
+    "defaultBadge": "Standard",
+    "disableDefault": {
+      "title": "Standardwert deaktivieren?",
+      "description": "{{name}} wird nicht mehr in neue Dokumente übernommen, bis jemand einen anderen Standardwert wählt. „Rückgängig“ aktiviert den Wert wieder, als Standardwert müssen Sie ihn aber erneut festlegen.",
+      "confirm": "Deaktivieren und als Standard entfernen"
+    },
+    "conflict": "Jemand anderes hat diesen Wert gerade geändert. Prüfen Sie ihn und versuchen Sie es erneut.",
+    "edit": "Bearbeiten: {{name}}",
+    "editShort": "Bearbeiten",
+    "yes": "Ja",
+    "no": "Nein",
+    "form": {
+      "name": "Name",
+      "tooLong": "Höchstens {{max}} Zeichen",
+      "externalCodes": "Externe Codes",
+      "externalCodesHint": "Code dieses Werts in anderen Systemen, zum Beispiel in der Buchhaltung.",
+      "externalSystem": "System",
+      "externalCode": "Code",
+      "externalAdd": "Code hinzufügen",
+      "externalEmpty": "Noch keine Codes"
+    }
+  },
+  "taxes": {
+    "title": "Steuern",
+    "lead": "Steuersätze zur Auswahl in Rechnungen und Dokumenten.",
+    "create": "Steuer hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Steuern",
+    "search": "Suche nach Name",
+    "tableLabel": "Steuern",
+    "count_one": "{{value}} Steuer",
+    "count_other": "{{value}} Steuern",
+    "empty": {
+      "title": "Noch keine Steuern",
+      "description": "Fügen Sie einen Steuersatz hinzu, um ihn in Dokumenten auszuwählen."
+    },
+    "columns": {
+      "rate": "Steuersatz",
+      "included": "Im Preis enthalten"
+    },
+    "form": {
+      "createTitle": "Neue Steuer",
+      "editTitle": "Steuer bearbeiten",
+      "created": "Steuer hinzugefügt: {{name}}",
+      "saved": "Steuer gespeichert: {{name}}",
+      "rate": "Steuersatz",
+      "rateRange": "Der Steuersatz muss zwischen 0 und 100 liegen",
+      "included": "Steuer ist im Preis enthalten"
+    }
+  },
+  "units": {
+    "title": "Maßeinheiten",
+    "lead": "Mengeneinheiten für Waren und Dienstleistungen.",
+    "create": "Einheit hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Einheiten",
+    "search": "Suche nach Name oder Kürzel",
+    "tableLabel": "Maßeinheiten",
+    "count_one": "{{value}} Einheit",
+    "count_other": "{{value}} Einheiten",
+    "empty": {
+      "title": "Noch keine Einheiten",
+      "description": "Fügen Sie eine Einheit hinzu, um Mengen in Dokumenten anzugeben."
+    },
+    "columns": {
+      "shortName": "Kürzel",
+      "decimals": "Nachkommastellen"
+    },
+    "form": {
+      "createTitle": "Neue Einheit",
+      "editTitle": "Einheit bearbeiten",
+      "created": "Einheit hinzugefügt: {{name}}",
+      "saved": "Einheit gespeichert: {{name}}",
+      "shortName": "Kürzel",
+      "shortNameHint": "So erscheint die Einheit in Dokumenten: kg, Stk.",
+      "decimals": "Nachkommastellen",
+      "decimalsHint": "Wie viele Nachkommastellen eine Menge haben darf: 0 für Stück, 3 für Kilogramm.",
+      "decimalsRange": "Von 0 bis {{max}}"
+    }
+  },
+  "paymentTerms": {
+    "title": "Zahlungsbedingungen",
+    "lead": "Wann und wie viel der Kunde zahlt: auf einmal oder in Teilzahlungen.",
+    "create": "Bedingungen hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Zahlungsbedingungen",
+    "search": "Suche nach Name",
+    "tableLabel": "Zahlungsbedingungen",
+    "count_one": "{{value}} Datensatz",
+    "count_other": "{{value}} Datensätze",
+    "empty": {
+      "title": "Noch keine Zahlungsbedingungen",
+      "description": "Fügen Sie Bedingungen hinzu, um sie in Rechnungen auszuwählen."
+    },
+    "columns": {
+      "parts": "Zahlungsplan"
+    },
+    "bases": {
+      "invoice": "Rechnungsstellung",
+      "delivery": "Lieferung"
+    },
+    "part_one": "{{percent}} {{count}} Tag nach {{base}}",
+    "part_other": "{{percent}} {{count}} Tage nach {{base}}",
+    "partNow": "{{percent}} am Tag der {{base}}",
+    "form": {
+      "createTitle": "Neue Zahlungsbedingungen",
+      "editTitle": "Zahlungsbedingungen bearbeiten",
+      "created": "Zahlungsbedingungen hinzugefügt: {{name}}",
+      "saved": "Zahlungsbedingungen gespeichert: {{name}}",
+      "parts": "Zahlungsplan",
+      "partsHint": "Alle Teilzahlungen müssen zusammen 100 % ergeben.",
+      "part": "Teilzahlung {{index}}",
+      "addPart": "Teilzahlung hinzufügen",
+      "percent": "Prozent",
+      "days": "Tage",
+      "base": "Bezugsdatum",
+      "bases": {
+        "invoice": "Rechnungsdatum",
+        "delivery": "Lieferdatum"
+      },
+      "percentRange": "Von 0,01 bis 100",
+      "daysRange": "Von 0 bis {{max}}",
+      "partsRequired": "Fügen Sie mindestens eine Teilzahlung hinzu",
+      "total": "Gesamt: {{total}}",
+      "totalInvalid": "Die Teilzahlungen müssen zusammen 100 % ergeben, aktuell {{total}}"
+    }
+  },
+  "tags": {
+    "title": "Labels",
+    "lead": "Markierungen zum Kennzeichnen von Datensätzen.",
+    "create": "Label hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Labels",
+    "search": "Suche nach Name",
+    "tableLabel": "Labels",
+    "count_one": "{{value}} Label",
+    "count_other": "{{value}} Labels",
+    "empty": {
+      "title": "Noch keine Labels",
+      "description": "Fügen Sie ein Label hinzu, um Datensätze damit zu kennzeichnen."
+    },
+    "columns": {
+      "preview": "Darstellung"
+    },
+    "tones": {
+      "neutral": "Grau",
+      "info": "Blau",
+      "success": "Grün",
+      "warning": "Gelb",
+      "destructive": "Rot"
+    },
+    "form": {
+      "createTitle": "Neues Label",
+      "editTitle": "Label bearbeiten",
+      "created": "Label hinzugefügt: {{name}}",
+      "saved": "Label gespeichert: {{name}}",
+      "tone": "Farbe"
+    }
+  },
+  "reasons": {
+    "title": "Gründe",
+    "lead": "Warum ein Dokument storniert, abgelehnt oder zurückgegeben wurde.",
+    "create": "Grund hinzufügen",
+    "createDenied": "Keine Berechtigung zum Hinzufügen von Gründen",
+    "search": "Suche nach Name",
+    "tableLabel": "Gründe",
+    "count_one": "{{value}} Grund",
+    "count_other": "{{value}} Gründe",
+    "empty": {
+      "title": "Noch keine Gründe",
+      "description": "Fügen Sie einen Grund hinzu, damit er aus einer Liste gewählt werden kann."
+    },
+    "columns": {
+      "kind": "Verwendet für",
+      "commentRequired": "Kommentar erforderlich"
+    },
+    "filters": {
+      "kind": "Verwendet für"
+    },
+    "kinds": {
+      "cancel": "Stornierung",
+      "reject": "Ablehnung",
+      "return": "Rückgabe",
+      "other": "Sonstiges"
+    },
+    "form": {
+      "createTitle": "Neuer Grund",
+      "editTitle": "Grund bearbeiten",
+      "created": "Grund hinzugefügt: {{name}}",
+      "saved": "Grund gespeichert: {{name}}",
+      "kind": "Verwendet für",
+      "commentRequired": "Kommentar verlangen",
+      "commentRequiredHint": "Dieser Grund kann nur zusammen mit einem Kommentar gewählt werden."
+    }
+  },
+  "defaults": {
+    "title": "Standardwerte",
+    "lead": "Diese Werte werden in neue Dokumente übernommen. Im Dokument selbst lassen sie sich ändern.",
+    "tax": "Standardsteuer",
+    "unit": "Standardmaßeinheit",
+    "paymentTerm": "Standard-Zahlungsbedingungen",
+    "hint": "Nur aktive Werte. Ein deaktivierter Wert ist kein Standardwert mehr.",
+    "saved": "Standardwerte gespeichert",
+    "readOnly": "Standardwerte ändern kann, wer die Berechtigung dazu hat.",
+    "notSet": "Nicht festgelegt"
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "payments": {
+    "title": "Zahlungen",
+    "lead": "Geld von Kunden für Rechnungen: Eine Zahlung deckt eine oder mehrere Rechnungen desselben Kunden. Eine Rechnung erhält den Status „Bezahlt“, sobald Zahlungen und Gutschriften sie zusammen decken.",
+    "create": "Zahlung erfassen",
+    "createDenied": "Keine Berechtigung zum Erfassen von Zahlungen",
+    "search": "Nummer, Kunde oder Verwendungszweck",
+    "tabsLabel": "Zahlungsstatus",
+    "tableLabel": "Zahlungen",
+    "count_one": "{{value}} Zahlung",
+    "count_other": "{{value}} Zahlungen",
+    "tabs": {
+      "all": "Alle"
+    },
+    "columns": {
+      "number": "Nummer",
+      "date": "Datum",
+      "client": "Kunde",
+      "invoices": "Rechnungen",
+      "method": "Zahlungsart",
+      "amount": "Betrag",
+      "status": "Status"
+    },
+    "filters": {
+      "clientId": "Kunde",
+      "date": "Datum",
+      "method": "Zahlungsart"
+    },
+    "empty": {
+      "title": "Noch keine Zahlungen",
+      "description": "Erfassen Sie eine Zahlung hier oder auf der Seite einer ausgestellten Rechnung: „Zahlung erfassen“."
+    }
+  },
+  "payment": {
+    "title": "Zahlung",
+    "flow": "Zahlung",
+    "titleNumber": "Zahlung {{number}}",
+    "back": "Zurück zu den Zahlungen",
+    "statuses": {
+      "received": "Eingegangen",
+      "cancelled": "Storniert",
+      "reversed": "Gegengebucht",
+      "reversal": "Gegenbuchung"
+    },
+    "methods": {
+      "bank": "Überweisung",
+      "card": "Karte",
+      "cash": "Bar",
+      "other": "Sonstiges"
+    },
+    "fields": {
+      "client": "Kunde",
+      "date": "Datum",
+      "method": "Zahlungsart",
+      "amount": "Betrag",
+      "baseAmount": "In Basiswährung",
+      "reference": "Verwendungszweck",
+      "status": "Status"
+    },
+    "exchange": {
+      "inBase": "in Basiswährung:",
+      "noRateShort": "kein Kurs",
+      "noRate": "Kein Kurs für {{currency}} zum {{date}} oder früher in der Wechselkurstabelle",
+      "rate": "Kurs {{rate}} zum {{date}}"
+    },
+    "periodLockHint": "Einen Fehler in einer Zahlung aus einem gesperrten Zeitraum korrigiert eine Gegenbuchung: Sie wird auf heute datiert.",
+    "sections": {
+      "allocations": "Rechnungen",
+      "flow": "Dokumentenfluss"
+    },
+    "allocations": {
+      "label": "Rechnungen der Zahlung",
+      "invoice": "Rechnung",
+      "date": "Rechnungsdatum",
+      "amount": "Betrag aus der Zahlung",
+      "total": "Gesamt"
+    },
+    "sources": {
+      "invoice": "Rechnung"
+    },
+    "history": "Verlauf"
+  },
+  "paymentForm": {
+    "title": "Neue Zahlung",
+    "back": "Zurück zu den Zahlungen",
+    "backInvoice": "Zurück zur Rechnung",
+    "fields": {
+      "clientId": "Kunde",
+      "currency": "Währung",
+      "date": "Zahlungsdatum",
+      "method": "Zahlungsart",
+      "amount": "Zahlungsbetrag",
+      "reference": "Verwendungszweck oder Nr. des Zahlungsauftrags"
+    },
+    "amountHint": "Der Betrag aus dem Kontoauszug: Er muss vollständig den Rechnungen zugeordnet werden.",
+    "clientSearch": "Name oder Code des Kunden",
+    "clientMissing": "Kunde nicht verfügbar",
+    "invoices": {
+      "label": "Rechnungen des Kunden",
+      "pickClient": "Wählen Sie einen Kunden: Hier erscheinen seine unbezahlten Rechnungen.",
+      "empty": "Der Kunde hat keine unbezahlten Rechnungen.",
+      "failed": "Die Rechnungen des Kunden konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "truncated": "Angezeigt werden die ersten {{count}} Rechnungen nach „Zahlbar bis“: Ordnen Sie den Rest mit der nächsten Zahlung zu.",
+      "number": "Rechnung",
+      "dueDate": "Zahlbar bis",
+      "debt": "Offen",
+      "overdue": "Überfällig",
+      "amount": "Betrag aus der Zahlung",
+      "amountOf": "Betrag aus der Zahlung für {{number}}",
+      "auto": "Älteste zuerst zuordnen",
+      "allocated": "{{allocated}} von {{amount}} zugeordnet",
+      "left": "Noch zuzuordnen: {{left}}",
+      "over": "{{over}} mehr zugeordnet als der Zahlungsbetrag",
+      "exceeds": "Höchstens der offene Betrag von {{debt}}",
+      "required": "Ordnen Sie die Zahlung mindestens einer Rechnung zu",
+      "notAllocated": "Ordnen Sie den gesamten Zahlungsbetrag Rechnungen zu: Überzahlungen und Anzahlungen sind nicht vorgesehen",
+      "exceedsDebt": "Mehr als der offene Betrag der Rechnung: Sie wurde inzwischen bezahlt",
+      "unavailable": "Die Rechnung ist nicht mehr offen: Laden Sie die Seite neu",
+      "fromUnavailable": "Die Rechnung, von der Sie gekommen sind, ist nicht mehr offen: Sie wurde bezahlt oder storniert. Wählen Sie andere Rechnungen des Kunden."
+    },
+    "amountPositive": "Der Betrag muss größer als null sein",
+    "saved": "Zahlung erfasst"
+  },
+  "refunds": {
+    "title": "Rückerstattungen",
+    "lead": "An Kunden zurückgezahltes Geld für überzahlte Rechnungen: Der Kunde hat eine Rechnung bezahlt, danach wurde ein Teil der Ware per Gutschrift zurückgenommen. Eine Rückerstattung ist höchstens so hoch wie die Überzahlung.",
+    "create": "Überzahlung erstatten",
+    "createDenied": "Keine Berechtigung für Rückerstattungen an Kunden",
+    "search": "Nummer, Kunde oder Verwendungszweck",
+    "tabsLabel": "Rückerstattungsstatus",
+    "tableLabel": "Rückerstattungen",
+    "count_one": "{{value}} Rückerstattung",
+    "count_other": "{{value}} Rückerstattungen",
+    "empty": {
+      "title": "Noch keine Rückerstattungen",
+      "description": "Erstatten Sie eine Überzahlung hier oder auf der Seite einer überzahlten Rechnung: „Überzahlung erstatten“."
+    }
+  },
+  "refund": {
+    "title": "Rückerstattung",
+    "flow": "Rückerstattung",
+    "titleNumber": "Rückerstattung {{number}}",
+    "back": "Zurück zu den Rückerstattungen",
+    "statuses": {
+      "refunded": "Erstattet",
+      "cancelled": "Storniert",
+      "reversed": "Gegengebucht",
+      "reversal": "Gegenbuchung"
+    },
+    "periodLockHint": "Einen Fehler in einer Rückerstattung aus einem gesperrten Zeitraum korrigiert eine Gegenbuchung: Sie wird auf heute datiert.",
+    "allocations": {
+      "label": "Rechnungen der Rückerstattung",
+      "amount": "Erstattet"
+    }
+  },
+  "refundForm": {
+    "title": "Neue Rückerstattung",
+    "back": "Zurück zu den Rückerstattungen",
+    "backInvoice": "Zurück zur Rechnung",
+    "submit": "Erstatten",
+    "fields": {
+      "date": "Erstattungsdatum",
+      "amount": "Erstattungsbetrag"
+    },
+    "amountHint": "Wie viel dem Kunden zurückgezahlt wurde: Ordnen Sie den gesamten Betrag überzahlten Rechnungen zu.",
+    "invoices": {
+      "label": "Überzahlte Rechnungen des Kunden",
+      "pickClient": "Wählen Sie einen Kunden: Hier erscheinen seine überzahlten Rechnungen.",
+      "empty": "Der Kunde hat keine überzahlten Rechnungen.",
+      "failed": "Die Rechnungen des Kunden konnten nicht geladen werden.",
+      "truncated": "Angezeigt werden die ersten {{count}} Rechnungen nach „Zahlbar bis“: Erstatten Sie den Rest mit der nächsten Rückerstattung.",
+      "limit": "Überzahlung",
+      "amount": "Erstattungsbetrag",
+      "amountOf": "Erstattungsbetrag für {{number}}",
+      "over": "{{over}} mehr zugeordnet als der Erstattungsbetrag",
+      "exceeds": "Höchstens die Überzahlung von {{limit}}",
+      "notAllocated": "Ordnen Sie den gesamten Erstattungsbetrag Rechnungen zu",
+      "exceedsDebt": "Mehr als die Überzahlung der Rechnung: Sie wurde inzwischen verringert",
+      "unavailable": "Die Rechnung ist nicht mehr überzahlt: Laden Sie die Seite neu",
+      "fromUnavailable": "Die Rechnung, von der Sie gekommen sind, ist nicht mehr überzahlt: Die Überzahlung wurde erstattet oder die Gutschrift storniert. Wählen Sie andere Rechnungen des Kunden."
+    },
+    "saved": "Rückerstattung erfasst"
+  }
+}

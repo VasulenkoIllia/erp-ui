@@ -6,9 +6,12 @@
  * Адреса з обліковим записом приймає запрошення входом, а не новим паролем (ADR-0040): `account` у
  * перевірці каже екрану, що показати, а прийняття — лише в сесії цього облікового запису.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
+import { AUTH_ENDPOINTS } from "@/registry/lib/auth"
+import { INVITE_CHECK_ENDPOINTS } from "@/registry/lib/invite-check"
 import { passwordChanged, recordSignIn } from "@/registry/lib/mock-account"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   addMockUser,
   authenticate,
@@ -135,27 +138,31 @@ export function createSignUpHandlers({
   }
 
   return [
-    http.post(`${baseUrl}/auth/password/forgot`, async ({ request }) => {
-      const { email } = (await request.json()) as { email?: string }
-      const user = email ? findUser(email) : undefined
-      if (user) {
-        const value = token()
-        tokens.set(value, {
-          userId: user.id,
-          kind: "reset",
-          expires: Date.now() + 60 * 60_000,
-        })
-        sendMockMessage({
-          channel: "email",
-          to: user.email,
-          kind: "reset",
-          link: linkUrl("reset", value),
-        })
-      }
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      AUTH_ENDPOINTS.passwordForgot,
+      async ({ request }) => {
+        const { email } = (await request.json()) as { email?: string }
+        const user = email ? findUser(email) : undefined
+        if (user) {
+          const value = token()
+          tokens.set(value, {
+            userId: user.id,
+            kind: "reset",
+            expires: Date.now() + 60 * 60_000,
+          })
+          sendMockMessage({
+            channel: "email",
+            to: user.email,
+            kind: "reset",
+            link: linkUrl("reset", value),
+          })
+        }
+        return noContent()
+      },
+    ),
 
-    http.post(`${baseUrl}/auth/password/reset`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.passwordReset, async ({ request }) => {
       const body = (await request.json()) as {
         token?: string
         password?: string
@@ -176,18 +183,18 @@ export function createSignUpHandlers({
     }),
 
     // Перевірка запрошення: токен у тілі, а не в адресі (ADR-0032).
-    http.post(`${baseUrl}/auth/invite/check`, async ({ request }) => {
+    mockEndpoint(baseUrl, INVITE_CHECK_ENDPOINTS.check, async ({ request }) => {
       const { token: value } = (await request.json()) as { token?: unknown }
       return inviteCheck(typeof value === "string" ? value : null)
     }),
 
     // Застарілий шлях до A2b2 (токен в адресі): кіт іде сюди лише на сервер без `POST`; прибрати
     // у 2.0. Мок лишає його для тестів запасного шляху.
-    http.get(`${baseUrl}/auth/invite`, ({ request }) =>
+    mockEndpoint(baseUrl, INVITE_CHECK_ENDPOINTS.legacy, ({ request }) =>
       inviteCheck(new URL(request.url).searchParams.get("token")),
     ),
 
-    http.post(`${baseUrl}/auth/invite/accept`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.inviteAccept, async ({ request }) => {
       const body = (await request.json()) as {
         token?: string
         name?: string
@@ -218,7 +225,7 @@ export function createSignUpHandlers({
       return json({ status: "authenticated" })
     }),
 
-    http.post(`${baseUrl}/auth/signup`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.signUp, async ({ request }) => {
       if (!signUp)
         return errorResponse(403, {
           code: "forbidden",

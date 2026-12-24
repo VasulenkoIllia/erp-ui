@@ -11,7 +11,13 @@ export const ROUTES = {
   fields: "/fields",
   forms: "/forms",
   pickers: "/pickers",
+  selection: "/selection",
+  lightAccess: "/light-access",
+  lightLists: "/light-lists",
+  lightAppearance: "/light-appearance",
+  lightBoards: "/light-boards",
   icons: "/icons",
+  cursors: "/cursors",
   shortcuts: "/shortcuts",
   wizard: "/wizard",
   importExport: "/import-export",
@@ -31,6 +37,7 @@ export const ROUTES = {
   data: "/data",
   organizations: "/organizations",
   board: "/board",
+  calendar: "/calendar",
   photos: "/photos",
   recurrence: "/recurrence",
   inbox: "/notifications",
@@ -80,12 +87,14 @@ export const MODULE_ROUTES = {
   dictionariesModule: "/m/A6",
   importExportModule: "/m/A4",
   timelineModule: "/m/N1",
+  tasksModule: "/m/I1",
+  dealsModule: "/m/B2",
 } as const
 export type KitModuleKey = keyof typeof MODULE_ROUTES
 
 /**
  * Сторінка демо, екран входу, картка рахунку (/data/inv-00001), картка організації
- * (/organizations/org-001), сторінка модуля кіта (/m/B1/contacts, /m/A2/users, /m/A1/currencies, /m/A5/audit, /m/N5/inbox, /m/A6/taxes, /m/A4/import-export, /m/N1/my-activities, /m/B3/quotes, /m/K2/invoices, /m/K4/payments — маршрути модуля) або
+ * (/organizations/org-001), сторінка модуля кіта (/m/B1/contacts, /m/A2/users, /m/A1/currencies, /m/A5/audit, /m/N5/inbox, /m/A6/taxes, /m/A4/import-export, /m/N1/my-activities, /m/I1/tasks, /m/B2/deals, /m/B3/quotes, /m/K2/invoices, /m/K4/payments — маршрути модуля) або
  * заглушка модуля ERP (/m/K3).
  */
 export type Location =

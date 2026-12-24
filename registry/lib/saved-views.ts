@@ -16,7 +16,8 @@
  */
 import { z } from "zod"
 
-import { recordBaseSchema } from "@/registry/lib/api"
+import { listResultSchema, recordBaseSchema } from "@/registry/lib/api"
+import type { EndpointMap } from "@/registry/lib/endpoints"
 
 /** Ресурс ra-core (і шлях API) особистих видів. */
 export const SAVED_VIEWS_RESOURCE = "me/views"
@@ -35,10 +36,50 @@ export const savedViewSchema = recordBaseSchema.extend({
 })
 export type SavedView = z.infer<typeof savedViewSchema>
 
-export type SavedViewInput = Pick<
-  SavedView,
-  "resource" | "name" | "params" | "isDefault"
->
+/** Тіло `POST /me/views`. */
+export const savedViewInputSchema = savedViewSchema.pick({
+  resource: true,
+  name: true,
+  params: true,
+  isDefault: true,
+})
+export type SavedViewInput = z.infer<typeof savedViewInputSchema>
+
+/** Тіло `PATCH /me/views/:id`: змінені поля й версія, яку бачила людина. */
+export const savedViewChangesSchema = savedViewInputSchema
+  .omit({ resource: true })
+  .partial()
+  .extend({ version: recordBaseSchema.shape.version })
+
+const VIEWS = `/${SAVED_VIEWS_RESOURCE}`
+
+/**
+ * Адреси особистих видів (перелік — ADR-0109). Клієнт ходить сюди загальними адресами ресурсу
+ * (`createDataProvider`, ресурс `me/views`); записи називають схеми тіла й відповіді цього ресурсу.
+ */
+export const SAVED_VIEW_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: VIEWS,
+    response: listResultSchema(savedViewSchema),
+    norm: "ADR-0017",
+  },
+  create: {
+    method: "POST",
+    path: VIEWS,
+    request: savedViewInputSchema,
+    response: savedViewSchema,
+    norm: "ADR-0017",
+  },
+  update: {
+    method: "PATCH",
+    path: `${VIEWS}/:id`,
+    request: savedViewChangesSchema,
+    response: savedViewSchema,
+    norm: "ADR-0017",
+  },
+  remove: { method: "DELETE", path: `${VIEWS}/:id`, norm: "ADR-0017" },
+} as const satisfies EndpointMap
 
 /** Однакові назви без урахування регістру й пробілів по краях. */
 export function sameViewName(a: string, b: string): boolean {

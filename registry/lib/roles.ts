@@ -31,6 +31,7 @@
 import { z } from "zod"
 
 import type { ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 export const roleSchema = z.object({
   id: z.string(),
@@ -68,11 +69,46 @@ const rolesSchema = z.object({
 })
 export type Roles = z.infer<typeof rolesSchema>
 
-export interface RoleInput {
-  name: string
-  description?: string
-  permissions: string[]
-}
+/** Тіло `POST /roles`; `PATCH /roles/:id` бере будь-яку частину цих полів. */
+export const roleInputSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  permissions: z.array(z.string()),
+})
+export type RoleInput = z.infer<typeof roleInputSchema>
+
+const ROLES_NORM = "ADR-0014"
+
+/** Адреси ролей і призначення ролей людині (перелік — ADR-0109). */
+export const ROLE_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: "/roles",
+    response: rolesSchema,
+    norm: ROLES_NORM,
+  },
+  create: {
+    method: "POST",
+    path: "/roles",
+    request: roleInputSchema,
+    response: roleSchema,
+    norm: ROLES_NORM,
+  },
+  update: {
+    method: "PATCH",
+    path: "/roles/:id",
+    request: roleInputSchema.partial(),
+    response: roleSchema,
+    norm: ROLES_NORM,
+  },
+  remove: { method: "DELETE", path: "/roles/:id", norm: ROLES_NORM },
+  setUserRoles: {
+    method: "PUT",
+    path: "/users/:id/roles",
+    request: z.object({ roles: z.array(z.string()) }),
+    norm: ROLES_NORM,
+  },
+} as const satisfies EndpointMap
 
 export interface RolesApi {
   list: () => Promise<Roles>
@@ -83,19 +119,24 @@ export interface RolesApi {
   setUserRoles: (userId: string, roles: string[]) => Promise<void>
 }
 
-const encoded = (id: string) => encodeURIComponent(id)
-
 export function createRolesApi(client: ApiClient): RolesApi {
   return {
-    list: () => client.get("/roles", { schema: rolesSchema }),
-    create: (input) => client.post("/roles", input, { schema: roleSchema }),
+    list: () => callEndpoint(client, ROLE_ENDPOINTS.list),
+    create: (input) =>
+      callEndpoint(client, ROLE_ENDPOINTS.create, { body: input }),
     update: (id, input) =>
-      client.patch(`/roles/${encoded(id)}`, input, { schema: roleSchema }),
+      callEndpoint(client, ROLE_ENDPOINTS.update, {
+        params: { id },
+        body: input,
+      }),
     async remove(id) {
-      await client.delete(`/roles/${encoded(id)}`)
+      await callEndpoint(client, ROLE_ENDPOINTS.remove, { params: { id } })
     },
     async setUserRoles(userId, roles) {
-      await client.put(`/users/${encoded(userId)}/roles`, { roles })
+      await callEndpoint(client, ROLE_ENDPOINTS.setUserRoles, {
+        params: { id: userId },
+        body: { roles },
+      })
     },
   }
 }

@@ -216,14 +216,24 @@ export function createInvoicesModule<TItem extends RaRecord = RaRecord>({
   const nav: InvoicesNavItem[] = [
     {
       id: "K2-invoices",
-      label: { uk: "Рахунки клієнтам", en: "Customer invoices" },
+      label: {
+        uk: "Рахунки клієнтам",
+        en: "Customer invoices",
+        ru: "Счета клиентам",
+        de: "Kundenrechnungen",
+      },
       href: paths.invoices,
       icon: MODULE_ICONS.K2,
       access: { resource: INVOICES, action: "read" },
     },
     {
       id: "K2-credit-notes",
-      label: { uk: "Кредит-ноти", en: "Credit notes" },
+      label: {
+        uk: "Кредит-ноти",
+        en: "Credit notes",
+        ru: "Кредит-ноты",
+        de: "Gutschriften",
+      },
       href: paths.creditNotes,
       icon: MODULE_ICONS.K2,
       access: { resource: CREDIT_NOTES, action: "read" },
@@ -232,7 +242,12 @@ export function createInvoicesModule<TItem extends RaRecord = RaRecord>({
   if (hasDebts)
     nav.push({
       id: "K2-debts",
-      label: { uk: "Борги клієнтів", en: "Client debts" },
+      label: {
+        uk: "Борги клієнтів",
+        en: "Client debts",
+        ru: "Долги клиентов",
+        de: "Kundenforderungen",
+      },
       href: paths.debts,
       icon: MODULE_ICONS.K2,
       access: { resource: INVOICES, action: "read" },

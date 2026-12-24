@@ -12,6 +12,7 @@ import {
   randomToken,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { createRequestPrints } from "@/registry/lib/mock-idempotency"
 import {
   TIMELINE_SCENARIO_RESOURCE,
   timelineEventType,
@@ -95,6 +96,8 @@ export function setMockTimelineSeeds(value: MockTimelineSeeds): void {
 
 /** Загублена відповідь: той самий `requestId` повертає той самий запис. */
 export const handledTimelineRequests = new Map<string, unknown>()
+/** Тіла, з якими ці ключі приходили: той самий ключ з іншим тілом — 409 (ADR-0111). */
+export const timelineRequestPrints = createRequestPrints()
 /** Записи, для яких сценарій `conflict` уже імітував чуже збереження. */
 export const bumpedTimelineRecords = new Set<string>()
 
@@ -150,6 +153,7 @@ export function notifyMockTimeline(
 export function resetMockTimeline(): void {
   globalThis.localStorage?.removeItem(STORAGE_KEY)
   handledTimelineRequests.clear()
+  timelineRequestPrints.clear()
   bumpedTimelineRecords.clear()
 }
 

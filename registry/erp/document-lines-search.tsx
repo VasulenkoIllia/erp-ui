@@ -185,7 +185,7 @@ export function DocumentLinesSearch({
               onClick={() => {
                 onFind(match)
               }}
-              className="flex min-h-control cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+              className="flex min-h-control items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             >
               <span className="shrink-0 font-medium tabular-nums">
                 {t("documentLines.row", { index: match.index + 1 })}

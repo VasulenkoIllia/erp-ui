@@ -50,10 +50,10 @@ export const salesModule = createSalesModule({
 ```
 
 - Маршрути — `salesModule.routes` під `Suspense` і межею помилок застосунку; сторінки — лінивими чанками. `basePath: "/sales"` дає `/sales/quotes`, `/sales/quotes/new`, `/sales/quotes/:id`, `/sales/quotes/:id/edit`, `/sales/quotes/:id/print` і так само `/sales/orders…`, а `/sales` веде на список пропозицій.
-- Навігація — `salesModule.nav`: «Пропозиції» з правом `quotes:read` і «Замовлення» (`B3-orders`) з правом `orders:read` (`id`, підпис `{ uk, en }`, адреса, іконка, `access`).
+- Навігація — `salesModule.nav`: «Пропозиції» з правом `quotes:read` і «Замовлення» (`B3-orders`) з правом `orders:read` (`id`, підпис `{ uk, en, ru, de }`, адреса, іконка, `access`).
 - Права й ресурси — `salesModule.resources`: `quotes` з діями `read`, `create`, `update`, `delete` (видалення чернетки) і діями графа `submit`, `accept`, `decline`, `order` («Створити замовлення», сервер вимагає ще й `orders:create`), `cancel`, `amend` (`quotes:<дія>`, ADR-0014); `orders` з діями `read`, `create`, `update`, `delete` і `submit`, `complete`, `invoice` («Виставити рахунок», сервер вимагає ще й `sales-invoices:create`), `cancel`, `amend`; дії розширення — так само за своїм ключем. Масова дія — те саме право. Дія без права — неактивна з причиною.
 - Модуль не імпортує інших модулів: клієнтів і довідники бере за назвами ресурсів. Без B1 — свій ресурс клієнтів у `clients`; без A6 — рядки без довідників.
-- Рядки модуля — свій простір імен `B3-sales`: українські приходять зі сторінками модуля, англійські — окремим чанком.
+- Рядки модуля — свій простір імен `B3-sales`: українські приходять зі сторінками модуля, англійські, російські й німецькі — окремим чанком на мову.
 
 ## Розширення під клієнта
 
@@ -67,7 +67,7 @@ export const salesModule = createSalesModule({
 - `quotes.print` — аркуш: `fields` — поля розширення рядками «Підпис: значення» мовою документа, `blocks` — свій блок (компонент проекту) чи сховати й переставити блок модуля (`company`, `title`, `parties`, `fields`, `lines`, `totals`, `signatures`); назва аркуша й «Пропозиція дійсна до …» — рядки модуля `quote.sheet.*` (змінює `strings`);
 - `quotes.lineFields` — поля рядка товару (УКТЗЕД, код за класифікатором): у рядку редактора під назвою, на картці й на аркуші; значення — у рядку (`lines[].<ключ>`);
 - `orders` — те саме для замовлень (тип `OrdersExtension`, рядки аркуша `order.sheet.*`);
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 Ключі модуля для `hide`, `move`, `change` і `place` — типи `QuoteColumnId`, `QuoteFilterId`, `QuoteFieldId`, `QuoteFormFieldId`, `QuoteSectionId`, `QuoteActionId`, `QuoteTransitionId`, `QuoteBulkActionId`, `QuoteSheetBlockId` і так само `Order…Id` (`extension.ts`). Номер у списку (посилання на картку) розширення не ховає. Типи — з індексу модуля (`import type { Quote, QuotesExtension } from "@/modules/B3-sales"`). Повний приклад — `apps/demo/src/extensions/B3-sales.ts` і `B3-sales-fields.ts` у репозиторії erp-ui.
 

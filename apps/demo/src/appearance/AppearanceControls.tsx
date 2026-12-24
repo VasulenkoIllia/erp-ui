@@ -1,4 +1,11 @@
-import tokens from "@design/palette-tokens.json"
+// Лише палітри: решта файлу (кольори даних) у чанк сторінки не йде.
+import {
+  graphite,
+  indigo,
+  sapphire,
+  teal,
+  terracotta,
+} from "@design/palette-tokens.json"
 import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react"
 import { useId, type ReactNode } from "react"
 
@@ -49,7 +56,7 @@ function OptionGroup<T extends string>({
           return (
             <label
               key={option.value}
-              className="relative inline-flex min-h-touch cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+              className="relative inline-flex min-h-touch items-center gap-2 rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
             >
               <input
                 type="radio"
@@ -59,7 +66,7 @@ function OptionGroup<T extends string>({
                 onChange={() => {
                   onChange(option.value)
                 }}
-                className="absolute inset-0 cursor-pointer opacity-0"
+                className="absolute inset-0 opacity-0"
               />
               {option.adornment}
               <span>{option.label}</span>
@@ -79,9 +86,11 @@ function OptionGroup<T extends string>({
   )
 }
 
+const PALETTE_TOKENS = { sapphire, graphite, indigo, teal, terracotta }
+
 /** Кружечок палітри: ліва половина — основний колір світлої теми, права — темної. */
 function PaletteSwatch({ palette }: { palette: Palette }) {
-  const { light, dark } = tokens[palette]
+  const { light, dark } = PALETTE_TOKENS[palette]
   return (
     <span
       aria-hidden

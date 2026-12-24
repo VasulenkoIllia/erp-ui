@@ -54,6 +54,7 @@ import {
   DoorOpen,
   Download,
   Ellipsis,
+  ExternalLink,
   Factory,
   FileCheck,
   FileDown,
@@ -88,6 +89,7 @@ import {
   LifeBuoy,
   Link,
   ListChecks,
+  ListTodo,
   ListFilter,
   ListTree,
   Lock,
@@ -446,6 +448,10 @@ export const ACTION_ICONS = {
   reverse: Undo2,
   refund: BanknoteArrowDown,
   paymentLink: QrCode,
+  /** Конвертувати лід у контакт і угоду (ADR-0117). */
+  convert: ArrowRightLeft,
+  /** Створити документ на підставі запису: пропозицію з угоди (ADR-0117). */
+  createDocument: FilePlus2,
   print: Printer,
   download: Download,
   import: FileUp,
@@ -467,6 +473,8 @@ export const ACTION_ICONS = {
   search: Search,
   refresh: RefreshCw,
   link: Link,
+  /** Сторінка на іншому сайті (постачальника, банку), що відкривається в новій вкладці. */
+  external: ExternalLink,
   more: Ellipsis,
   settings: Settings,
 } satisfies Record<string, LucideIcon>
@@ -482,6 +490,10 @@ export const SHELL_ICONS = {
   company: Building2,
   /** Сегменти й теги: довідник груп для організацій і контактів. */
   segments: Tags,
+  /** Задачі: список задач модуля проектів і задач (I1); проекти — іконка модуля. */
+  tasks: ListTodo,
+  /** Ліди: заявки модуля лідів і угод (B2); угоди — іконка модуля. */
+  leads: UserSearch,
   signIn: LogIn,
   signOut: LogOut,
   palette: Palette,
@@ -495,11 +507,15 @@ export const SHELL_ICONS = {
 } satisfies Record<string, LucideIcon>
 
 /**
- * Подання списку (ADR-0091): та сама вибірка таблицею, картками чи дошкою (templates/board, ADR-0100).
- * Нове подання (календар) додає свою іконку сюди разом із собою: словник — у вхідному чанку застосунку.
+ * Подання списку (ADR-0091): та сама вибірка таблицею, картками, дошкою (templates/board, ADR-0100) чи календарем
+ * (templates/list-calendar, ADR-0105). Нове подання додає свою іконку сюди разом із собою: словник — у вхідному чанку
+ * застосунку.
  */
 export const LAYOUT_ICONS = {
   table: Table2,
   cards: LayoutGrid,
   board: Kanban,
+  calendar: Calendar,
+  /** Прогноз за періодами (ADR-0117). */
+  forecast: TrendingUp,
 } satisfies Record<string, LucideIcon>

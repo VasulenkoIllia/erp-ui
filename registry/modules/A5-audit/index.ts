@@ -70,7 +70,12 @@ export function createAuditModule({
     nav: [
       {
         id: "A5-audit",
-        label: { uk: "Журнал аудиту", en: "Audit log" },
+        label: {
+          uk: "Журнал аудиту",
+          en: "Audit log",
+          ru: "Журнал аудита",
+          de: "Prüfprotokoll",
+        },
         href: paths.journal,
         icon: MODULE_ICONS.A5,
         access: { resource: AUDIT, action: "read" },

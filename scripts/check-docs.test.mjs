@@ -5,9 +5,11 @@ import path from "node:path"
 import { test } from "node:test"
 
 import {
+  PROJECT_BLOCK_MAX_BYTES,
   SKILL_CORE_MAX_BYTES,
   SKILL_DIR,
   SKILL_REFERENCE_MAX_BYTES,
+  projectBlockProblems,
   shippedProblems,
   skillProblems,
   unknownNames,
@@ -49,6 +51,22 @@ test("скіл: межі розміру, таблиця ядра називає 
     assert.equal(problems.length, 6, problems.join("\n"))
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("блок проекту: до межі розміру проходить, понад неї — рядок із розміром і межею", () => {
+  const block = "registry/claude/CLAUDE.project.md"
+  // «я» — два байти UTF-8: межа рахується в байтах, а не в знаках.
+  const fits = project({ [block]: "я".repeat(PROJECT_BLOCK_MAX_BYTES / 2) })
+  const over = project({ [block]: "я".repeat(PROJECT_BLOCK_MAX_BYTES / 2 + 1) })
+  try {
+    assert.deepEqual(projectBlockProblems(fits), [])
+    assert.deepEqual(projectBlockProblems(over), [
+      `${block}: ${String(PROJECT_BLOCK_MAX_BYTES + 2)} Б, межа блока ${String(PROJECT_BLOCK_MAX_BYTES)} Б — подробиці йдуть у довідку скіла, у блоці лишається посилання`,
+    ])
+  } finally {
+    rmSync(fits, { recursive: true, force: true })
+    rmSync(over, { recursive: true, force: true })
   }
 })
 

@@ -8,6 +8,10 @@ import { announce } from "@/registry/lib/announce"
 import { isApiError } from "@/registry/lib/api"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukBoard } from "@/registry/lib/i18n-uk-board"
+import {
+  conflictCurrent,
+  type BoardConflictState,
+} from "@/registry/templates/board-conflict"
 import type { PendingMove } from "@/registry/templates/board-data"
 
 /**
@@ -19,10 +23,14 @@ import type { PendingMove } from "@/registry/templates/board-data"
  *   кожну картку окремо. Після відповіді дошка й лічильники вкладок оновлюються (ключі ресурсу), скрінрідер
  *   чує «… тепер у колонці …», а фокус іде на меню картки на новому місці; картки там не видно (колонка
  *   згорнута, інша на телефоні, поза завантаженими) — на назву колонки (WCAG 2.4.3).
- * - Відкат: 409 (картку змінив інший) — картка повертається, повідомлення й оновлена дошка; 404 (картку
- *   видалили) — так само з причиною; інша помилка — картка повертається на місце з причиною.
+ * - Відкат: 409 (картку змінив інший) — картка повертається, повідомлення й оновлена дошка; з `onConflict` і
+ *   записом `current` цієї картки у відповіді одне перенесення замість повідомлення віддає конфлікт дошці —
+ *   порівняння (ADR-0116), а поки воно відкрите, наступний конфлікт — повідомленням; 404 (картку видалили) — так само з причиною; інша помилка — картка повертається на місце з причиною.
  * - Кілька карток (панель вибраного, перетягування вибраної): кожна зі своєю версією; підсумок «Перенесено
  *   N з M» і перша причина, неперенесені повертаються. Фокус лишається, де був.
+ * - `prepareMove` модуля (ADR-0117) питає до перенесення — одне питання на всі картки, що переїдуть: значення
+ *   йдуть у запит разом із колонкою, `null` — картки лишаються на місці без повідомлення. Порівняння на 409 повторює
+ *   перенесення з тими самими значеннями (`values`), не питаючи вдруге.
  * - Кілька перенесень одночасно: кожна картка зайнята до своєї відповіді. Фокус веде останнє перенесення;
  *   якщо оновлення колонки не вдалось чи затяглось (`FOCUS_WAIT_MS`), фокус іде на назву колонки, а не
  *   чекає й не перехоплює його пізніше.
@@ -54,10 +62,48 @@ export interface BoardActionsOptions<T extends RaRecord> {
   columns: readonly { id: string; label: string }[]
   cardLabel: (record: T) => string
   quickCreate?: { field: string; values?: (column: string) => Partial<T> }
-  move?: (record: T, column: string) => Promise<unknown>
+  move?: BoardMove<T>
+  prepareMove?: BoardPrepareMove<T>
   container: React.RefObject<HTMLElement | null>
   /** Колонка на дошці; `undefined` — її не видно (вкладка ховає), чекати на неї не треба. */
   columnOf: (column: string) => ColumnTimes | undefined
+  /**
+   * 409 одного перенесення із записом `current`: порівняння замість повідомлення (ADR-0116). `false` — порівняння
+   * не показано (діалог зайнятий іншим конфліктом), тоді повідомлення.
+   */
+  onConflict?: (conflict: BoardConflictState<T>) => boolean
+}
+
+/**
+ * Питання модуля до перенесення (`prepareMove`, ADR-0117): поки воно відкрите, ті самі картки вдруге не переносяться;
+ * збій питання — повідомлення й перенесення скасоване (`null`), а не тихий відкинутий проміс.
+ */
+function usePrepareMove<T extends RaRecord>(
+  prepareMove: BoardPrepareMove<T> | undefined,
+) {
+  const errorMessage = useApiErrorMessage()
+  const asking = React.useRef(new Set<string>())
+  const ask = async (
+    records: readonly T[],
+    to: string,
+  ): Promise<Partial<T> | null | undefined> => {
+    if (!prepareMove) return undefined
+    const ids = records.map((record) => String(record.id))
+    for (const id of ids) asking.current.add(id)
+    try {
+      return await prepareMove(records, to)
+    } catch (error) {
+      toast.error(errorMessage(error))
+      return null
+    } finally {
+      for (const id of ids) asking.current.delete(id)
+    }
+  }
+  // Без питання — без `await`: перенесення почнеться в тому ж такті (фокус після діалогу порівняння).
+  return {
+    isAsking: (id: string) => asking.current.has(id),
+    ask: prepareMove ? ask : undefined,
+  }
 }
 
 export function useBoardActions<T extends RaRecord>({
@@ -67,14 +113,17 @@ export function useBoardActions<T extends RaRecord>({
   cardLabel,
   quickCreate,
   move,
+  prepareMove,
   container,
   columnOf,
+  onConflict,
 }: BoardActionsOptions<T>) {
   const t = useErpUiT(ukBoard)
   const dataProvider = useDataProvider()
   const queryClient = useQueryClient()
   const errorMessage = useApiErrorMessage()
   const [movingIds, setMovingIds] = React.useState<ReadonlySet<string>>(NONE)
+  const question = usePrepareMove(prepareMove)
   const [pending, setPending] =
     React.useState<ReadonlyMap<string, PendingMove<T>>>(NO_MOVES)
   // Куди повести фокус після перенесення: у першому рендері, де колонка вже має свіжі дані чи помилку.
@@ -84,7 +133,8 @@ export function useBoardActions<T extends RaRecord>({
     if (!target || !isSettled(columnOf(target.column), target.after)) return
     focusTarget.current = null
     // Людина вже пішла деінде (поле, інша картка) — фокус не перехоплюємо.
-    if (isFocusFree(target.id)) focusCard(container.current, target)
+    if (isFocusFree(target.id))
+      cardFocusTarget(container.current, target)?.focus()
   })
 
   const labelOf = (column: string) =>
@@ -97,12 +147,12 @@ export function useBoardActions<T extends RaRecord>({
     return at
   }
 
-  const send = (record: T, to: string) =>
+  const send = (record: T, to: string, values: Partial<T> | undefined) =>
     move
-      ? move(record, to)
+      ? move(record, to, values)
       : dataProvider.update<T>(resource, {
           id: record.id,
-          data: { [field]: to } as Partial<T>,
+          data: { ...values, [field]: to } as Partial<T>,
           previousData: record,
         })
 
@@ -137,11 +187,13 @@ export function useBoardActions<T extends RaRecord>({
   const moveCards = async (
     records: readonly T[],
     to: string,
-    { reasonOf, moveFocus = true }: MoveOptions<T> = {},
+    { reasonOf, moveFocus = true, values: prepared }: MoveOptions<T> = {},
   ) => {
     const candidates = records.filter(
       (record) =>
-        String(record[field]) !== to && !movingIds.has(String(record.id)),
+        String(record[field]) !== to &&
+        !movingIds.has(String(record.id)) &&
+        !question.isAsking(String(record.id)),
     )
     const blocked = candidates.flatMap((record): MoveFailure<T>[] => {
       const reason = reasonOf?.(record)
@@ -155,6 +207,10 @@ export function useBoardActions<T extends RaRecord>({
       if (blocked.length) reportMany(blocked, [], candidates.length, to)
       return
     }
+    // Питання модуля — до того, як картки зрушать: «Скасувати» лишає їх на місці без повідомлення.
+    const values =
+      prepared ?? (question.ask ? await question.ask(moving, to) : undefined)
+    if (values === null) return
     const isSingle = candidates.length === 1
     const from = String(single[field])
     const id = String(single.id)
@@ -166,7 +222,9 @@ export function useBoardActions<T extends RaRecord>({
     if (isSingle) follow({ id, column: to, fallback: from, after: 0 })
     // Через `then`: `move` модуля, що кидає одразу, теж повертає картку, а не лишає її зайнятою.
     const results = await Promise.allSettled(
-      moving.map((record) => Promise.resolve().then(() => send(record, to))),
+      moving.map((record) =>
+        Promise.resolve().then(() => send(record, to, values)),
+      ),
     )
     const outcome = outcomeOf(moving, results)
     const after =
@@ -182,7 +240,12 @@ export function useBoardActions<T extends RaRecord>({
       return
     }
     const failure = outcome.failures[0]
-    if (!failure) {
+    const current =
+      failure && onConflict
+        ? conflictCurrent<T>(failure.error, single, field)
+        : undefined
+    // Колега вже переніс картку туди ж: людина хотіла саме цього, порівнювати нічого.
+    if (!failure || (current && String(current[field]) === to)) {
       announce(
         t("board.card.moved", {
           label: cardLabel(single),
@@ -192,7 +255,16 @@ export function useBoardActions<T extends RaRecord>({
       follow({ id, column: to, fallback: from, after })
       return
     }
-    toast.error(failureText(failure, true))
+    // Діалог уже показує інший конфлікт — цей лише повідомленням, а не мовчки.
+    const isCompared =
+      current !== undefined &&
+      onConflict?.({
+        wanted: { ...single, ...values, [field]: to },
+        current,
+        to,
+        values,
+      }) === true
+    if (!isCompared) toast.error(failureText(failure, true))
     // Картка повернулась: фокус на неї в старій колонці (після оновлення, якщо воно було).
     follow({
       id,
@@ -272,6 +344,22 @@ export function useBoardActions<T extends RaRecord>({
   return { movingIds, pending, moveCard, moveCards, create }
 }
 
+/** Своє перенесення модуля (перехід статусу): `values` — відповідь `prepareMove`. */
+export type BoardMove<T extends RaRecord> = (
+  record: T,
+  column: string,
+  values?: Partial<T>,
+) => Promise<unknown>
+
+/**
+ * Питання перед перенесенням карток у колонку (ADR-0117): значення, які дошка запише разом із колонкою (`{}` — нічого
+ * не питати), чи `null` — людина скасувала.
+ */
+export type BoardPrepareMove<T extends RaRecord> = (
+  records: readonly T[],
+  column: string,
+) => Promise<Partial<T> | null> | Partial<T> | null
+
 /** Що дає дошці `useBoardActions`. */
 export type BoardActions<T extends RaRecord> = ReturnType<
   typeof useBoardActions<T>
@@ -282,6 +370,8 @@ export interface MoveOptions<T> {
   reasonOf?: (record: T) => string | undefined
   /** `false` — фокус не йде за карткою (кидок мишею). */
   moveFocus?: boolean
+  /** Значення з уже відповіденого питання `prepareMove` (повтор із порівняння): питати вдруге не треба. */
+  values?: Partial<T>
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -350,8 +440,11 @@ const isSettled = (column: ColumnTimes | undefined, after: number) =>
  * Меню картки в колонці `column`, інакше назва `column` (згорнута — її кнопка «розгорнути»), далі так само
  * в колонці `fallback`.
  */
-function focusCard(root: HTMLElement | null, target: FocusTarget) {
-  if (!root) return
+export function cardFocusTarget(
+  root: HTMLElement | null,
+  target: Omit<FocusTarget, "after">,
+): HTMLElement | null {
+  if (!root) return null
   const id = CSS.escape(target.id)
   const inColumn = (column: string) =>
     `[data-kanban-cards="${CSS.escape(column)}"] [data-kanban-card="${id}"] [data-kanban-card-menu]`
@@ -368,9 +461,7 @@ function focusCard(root: HTMLElement | null, target: FocusTarget) {
     toggle(target.fallback),
   ]) {
     const element = root.querySelector<HTMLElement>(selector)
-    if (element) {
-      element.focus()
-      return
-    }
+    if (element) return element
   }
+  return null
 }

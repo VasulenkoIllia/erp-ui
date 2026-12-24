@@ -213,7 +213,7 @@ describe("LoginForm", () => {
     expect(logged).toHaveBeenCalledTimes(2)
     expect(logged).toHaveBeenCalledWith(
       "erp-ui: sign-in request failed",
-      expect.any(TypeError),
+      expect.stringContaining("TypeError: Failed to fetch"),
     )
     logged.mockRestore()
   })

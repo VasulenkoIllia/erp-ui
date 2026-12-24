@@ -24,6 +24,7 @@
 import { z } from "zod"
 
 import { ApiError, isApiError, type ApiClient } from "@/registry/lib/api"
+import { endpointPath, type EndpointMap } from "@/registry/lib/endpoints"
 import { createSseParser, readSseBody } from "@/registry/lib/sse"
 
 export const REALTIME_PATH = "/events"
@@ -83,9 +84,15 @@ export interface RealtimeApi {
   readonly open: RealtimeOpen
 }
 
+/** Адреса потоку подій `text/event-stream` (перелік — ADR-0109). */
+export const REALTIME_ENDPOINTS = {
+  events: { method: "GET", path: REALTIME_PATH, norm: "ADR-0051" },
+} as const satisfies EndpointMap
+
 export function createRealtimeApi(client: ApiClient): RealtimeApi {
   return {
-    open: (options) => client.stream(REALTIME_PATH, options),
+    open: (options) =>
+      client.stream(endpointPath(REALTIME_ENDPOINTS.events), options),
   }
 }
 

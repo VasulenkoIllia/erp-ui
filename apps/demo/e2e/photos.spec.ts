@@ -389,7 +389,134 @@ test.describe("перегляд фото й сітка", () => {
       page.getByRole("heading", { name: "Нічого не знайдено" }),
     ).toBeVisible()
   })
+
+  test("варіанти в бічній панелі: картки ряду однакові, зміна адреси «Назад» закриває панель (ADR-0106)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openWith(page, {}, PAGE)
+    await showVariantsInSheet(page)
+    const cards = page
+      .getByRole("list", { name: "Результати пошуку" })
+      .getByRole("article")
+    const card = cards.first()
+    // Панель запису в історію не додає: «Назад» іде на попередню адресу й закриває панель разом із нею. Тут попередній
+    // запис — та сама сторінка (на іншій сторінці панель зникла б разом із сіткою), тож закриває саме слухач панелі.
+    await page.evaluate(() => {
+      history.pushState(null, "", location.href)
+    })
+    const button = card.getByRole("button", { name: "4 варіанти" })
+    const before = await card.boundingBox()
+    await button.click()
+    const sheet = page.getByRole("dialog", { name: "Чашка керамічна 310 мл" })
+    await expect(sheet).toContainText("Постачальник А · MG-310 · 4 варіанти")
+    const region = sheet.getByRole("region", {
+      name: "Варіанти: Чашка керамічна 310 мл",
+    })
+    await expect(region).toBeFocused()
+    await expect(region.getByRole("columnheader")).toHaveText([
+      "Артикул",
+      "Колір",
+      "Залишок",
+      "Ціна",
+    ])
+    // Сторінка під модальною панеллю схована від скрінрідера (`aria-hidden`): картки під нею — з `includeHidden`.
+    const under = page
+      .getByRole("list", { name: "Результати пошуку", includeHidden: true })
+      .getByRole("article", { includeHidden: true })
+    await expect(
+      under.first().getByRole("table", { includeHidden: true }),
+    ).toHaveCount(0)
+    const [first, second] = await Promise.all([
+      under.nth(0).boundingBox(),
+      under.nth(1).boundingBox(),
+    ])
+    if (!before || !first || !second) throw new Error("no cards")
+    expect(first.width).toBe(before.width)
+    expect(first.width).toBe(second.width)
+    // Посеред появи панель ще зсунута на дробові пікселі: міряємо, коли вона з'явилась.
+    await expect(sheet).toHaveCSS("opacity", "1")
+    expect(Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(672)
+
+    await page.goBack()
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/#\/photos$/)
+    await expect(button).toBeFocused()
+  })
+
+  test("біла плитка в темній темі; край мініатюри над зоною дотику посилання — мініатюра (ADR-0106)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openWith(page, { theme: "dark" }, PAGE)
+    await page.getByRole("checkbox", { name: "Біла плитка 4:3" }).click()
+    const card = page
+      .getByRole("list", { name: "Результати пошуку" })
+      .getByRole("article")
+      .first()
+    const frame = card.locator('[data-slot="photo-gallery-frame"]')
+    await expect(frame).toHaveAttribute("data-theme", "light")
+    expect(await rgbOf(frame)).toEqual([255, 255, 255])
+    const box = await frame.boundingBox()
+    expect(Math.round(((box?.width ?? 0) / (box?.height ?? 1)) * 100)).toBe(133)
+    const thumb = card.getByRole("button", { name: "Фото 1 з 2" })
+    expect((await thumb.boundingBox())?.width).toBe(56)
+    await card.getByRole("button", { name: "Фото 2 з 2" }).click()
+    await expect(thumb).toHaveAttribute("aria-pressed", "false")
+
+    // Короткий підпис постачальника ставить посилання під мініатюри: його зона дотику 44 px заходить на них.
+    const link = card.getByRole("link", {
+      name: "Сторінка товару «Чашка керамічна 310 мл» на сайті постачальника, у новій вкладці",
+    })
+    await link.evaluate((element) => {
+      const [supplier, code] = element.parentElement?.children ?? []
+      if (supplier) supplier.textContent = "Б"
+      if (code) code.textContent = " · 1"
+    })
+    const target = await link.evaluate((element) => {
+      const zone = getComputedStyle(element, "::before")
+      const rect = element.getBoundingClientRect()
+      return {
+        left: rect.left + rect.width / 2 - parseFloat(zone.width) / 2,
+        right: rect.left + rect.width / 2 + parseFloat(zone.width) / 2,
+        top: rect.top + rect.height / 2 - parseFloat(zone.height) / 2,
+      }
+    })
+    const thumbBox = await thumb.boundingBox()
+    if (!thumbBox) throw new Error("no thumb")
+    const point = {
+      x: Math.max(thumbBox.x, target.left) + 2,
+      y: thumbBox.y + thumbBox.height - 2,
+    }
+    // Точка справді і в мініатюрі, і в зоні посилання: інакше тест нічого не доводить.
+    expect(point.x).toBeLessThan(
+      Math.min(thumbBox.x + thumbBox.width, target.right),
+    )
+    expect(point.y).toBeGreaterThan(target.top)
+    await page.mouse.click(point.x, point.y)
+    await expect(thumb).toHaveAttribute("aria-pressed", "true")
+    expect(page.context().pages()).toHaveLength(1)
+  })
 })
+
+/** Колір тла елемента в RGB: Chromium повертає токени теми як oklch. */
+async function rgbOf(locator: Locator): Promise<number[]> {
+  return locator.evaluate((element) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 1
+    canvas.height = 1
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("no canvas")
+    context.fillStyle = getComputedStyle(element).backgroundColor
+    context.fillRect(0, 0, 1, 1)
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+  })
+}
+
+async function showVariantsInSheet(page: Page): Promise<void> {
+  await page.getByRole("combobox", { name: "Варіанти" }).click()
+  await page.getByRole("option", { name: "У бічній панелі" }).click()
+}
 
 for (const theme of ["light", "dark"] as const) {
   test(`телефон 360 ${theme}: фото й картки без прокрутки вбік, axe`, async ({
@@ -415,6 +542,34 @@ for (const theme of ["light", "dark"] as const) {
       .getByRole("article")
       .first()
     await card.getByText("4 варіанти").click()
+    await expectNoHorizontalScroll(page)
+    await expectNoA11yViolations(page)
+  })
+
+  test(`телефон 360 ${theme}: біла плитка й панель варіантів на всю ширину без прокрутки вбік, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openWith(page, { theme }, PAGE)
+    await page.getByRole("checkbox", { name: "Біла плитка 4:3" }).click()
+    await showVariantsInSheet(page)
+    await page
+      .getByRole("list", { name: "Результати пошуку" })
+      .getByRole("article")
+      .first()
+      .getByRole("button", { name: "4 варіанти" })
+      .click()
+    const sheet = page.getByRole("dialog", { name: "Чашка керамічна 310 мл" })
+    await expect(sheet.getByRole("table")).toBeVisible()
+    // Поява панелі починається кадром пізніше: axe посеред неї бачить напівпрозорий підпис.
+    await expect(sheet).toHaveCSS("opacity", "1")
+    // Уся ширина вікна (без смуги прокрутки, якщо вона є), а не 3/4, як у шторки типово.
+    const viewportWidth = await page.evaluate(
+      () => document.documentElement.clientWidth,
+    )
+    expect(Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(
+      viewportWidth,
+    )
     await expectNoHorizontalScroll(page)
     await expectNoA11yViolations(page)
   })

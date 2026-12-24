@@ -19,7 +19,7 @@ import type { K4DocumentKind } from "../document-kind"
 import type { PaymentFormFieldId } from "../extension"
 import { usePaymentsModule, type PaymentClients } from "../module-context"
 import { usePaymentsT } from "../use-payments-t"
-import { usePaymentMethods, type PaymentMethodItem } from "./payment-statuses"
+import { usePaymentMethods } from "./payment-statuses"
 
 /** Значення форми оплати чи повернення: шапка, суми рахунків за `id` і поля розширення. */
 export type PaymentFormValues = {
@@ -62,11 +62,11 @@ export function usePaymentFormItems(
       clientItem(form, clients, t),
       ...(currencies.length > 1 ? [currencyItem(form, currencies, t)] : []),
       dateItem(kind, form, { min, hint }, t),
-      methodItem(form, methods.items, t),
+      methodItem(form, methods, t),
       amountItem(kind, form, currency, t),
       referenceItem(form, t),
     ],
-    [kind, form, clients, currencies, currency, min, hint, methods.items, t],
+    [kind, form, clients, currencies, currency, min, hint, methods, t],
   )
 }
 
@@ -146,19 +146,17 @@ function dateItem(
 
 function methodItem(
   form: UseFormReturn<PaymentFormValues>,
-  methods: readonly PaymentMethodItem[],
+  methods: ReturnType<typeof usePaymentMethods>,
   t: T,
 ): PaymentFormItem {
-  const items = methods.map((method) => ({
+  const items = methods.items.map((method) => ({
     value: method.id,
     label: method.label,
   }))
   return {
     id: "method",
     label: t("paymentForm.fields.method"),
-    text: (id) =>
-      items.find((item) => item.value === id)?.label ??
-      (typeof id === "string" ? id : null),
+    text: (id) => (typeof id === "string" ? methods.labelOf(id) : null),
     render: (props) => (
       <FormField
         {...props}
@@ -170,6 +168,7 @@ function methodItem(
             ref={field.ref}
             items={items}
             value={field.value}
+            missingLabel={methods.labelOf(field.value)}
             onValueChange={field.onChange}
             onBlur={field.onBlur}
           />

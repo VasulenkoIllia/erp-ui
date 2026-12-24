@@ -94,6 +94,26 @@ export function statusSchema<K extends string>(
   return z.enum(statusIds(module, changes))
 }
 
+/**
+ * Нові статуси розширення з `mockEvery` у засіві моків (модулі без графа переходів): кожен N-й запис
+ * фікстур (рахуючи від 1) отримує цей статус. Документ зі статусами графа — `withTransitionSamples`.
+ */
+export function withStatusSamples<T extends { readonly status: string }>(
+  records: T[],
+  changes?: ExtensionStatusChanges,
+): T[] {
+  const samples = (changes?.add ?? []).filter(
+    (status) => status.mockEvery !== undefined && status.mockEvery > 0,
+  )
+  if (!samples.length) return records
+  return records.map((record, index) => {
+    const sample = samples.find(
+      (status) => (index + 1) % (status.mockEvery ?? 0) === 0,
+    )
+    return sample ? { ...record, status: sample.id } : record
+  })
+}
+
 /* --------------------------------- Переходи --------------------------------- */
 
 /** Чи питати причину дії: `required` — без неї сервер відповість 422, `optional` — поле без вимоги. */

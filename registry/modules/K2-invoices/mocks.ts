@@ -39,6 +39,7 @@ import type { LocalizedText } from "@/lib/localized-text"
 import { addDays, todayIn, type CalendarDate } from "@/lib/dates"
 import type { PartyDetails } from "@/lib/document-parties"
 import { extensionShape, withMockValues } from "@/lib/extension-fields"
+import { mockCompanyToday } from "@/lib/mock-company"
 import {
   documentLinesText,
   LIFECYCLE_LINK_FIELDS,
@@ -271,7 +272,7 @@ export function createInvoicesMocks({
   })
   /** Дата нового документа сервера: сьогодні, а в закритому періоді — перший відкритий день. */
   const openDay = (companyId: string | null | undefined): CalendarDate => {
-    const today = fixtureOptions.today ?? todayIn()
+    const today = fixtureOptions.today ?? mockCompanyToday(companyId)
     const lockedThrough = periodLock?.lockedThrough(companyId ?? null)
     const firstOpen = lockedThrough ? addDays(lockedThrough, 1) : null
     return firstOpen && firstOpen > today ? firstOpen : today

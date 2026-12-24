@@ -1,0 +1,69 @@
+{
+  "targets": {
+    "title": "Import und Export",
+    "lead": "Laden Sie Datensätze aus einer Tabelle hoch oder speichern Sie sie in einer Datei.",
+    "listLabel": "Was Sie importieren und exportieren können",
+    "import": "Importieren",
+    "importLabel": "Importieren: {{target}}",
+    "importDenied": "Keine Berechtigung zum Hinzufügen dieser Datensätze",
+    "export": "Exportieren",
+    "exportLabel": "Exportieren: {{target}}",
+    "exportDenied": "Keine Berechtigung zum Anzeigen dieser Datensätze",
+    "history": "Importverlauf",
+    "empty": {
+      "title": "Hier gibt es keinen Import oder Export",
+      "description": "In dieser Anwendung ist kein Datensatztyp für Dateien aktiviert."
+    }
+  },
+  "run": {
+    "title": "Import: {{target}}",
+    "back": "Zurück zu Import und Export"
+  },
+  "history": {
+    "title": "Importverlauf",
+    "lead": "Was wann von wem hochgeladen wurde.",
+    "search": "Suche nach Dateiname",
+    "tableLabel": "Importläufe",
+    "count_one": "{{value}} Importlauf",
+    "count_other": "{{value}} Importläufe",
+    "noFile": "Ohne Namen",
+    "open": "Details zum Importlauf: {{name}}",
+    "columns": {
+      "fileName": "Datei",
+      "target": "Importziel",
+      "status": "Status",
+      "startedAt": "Gestartet",
+      "startedBy": "Gestartet von",
+      "created": "Erstellt",
+      "updated": "Aktualisiert",
+      "skipped": "Übersprungen",
+      "failed": "Fehler"
+    },
+    "status": {
+      "running": "Läuft",
+      "done": "Fertig",
+      "partial": "Teilweise importiert",
+      "failed": "Fehlgeschlagen"
+    },
+    "empty": {
+      "title": "Noch keine Importe",
+      "description": "Hier erscheinen hochgeladene Dateien."
+    },
+    "details": {
+      "subtitle": "{{target}}, {{name}}, {{date}}",
+      "failed": "Der Import wurde nicht ausgeführt. Die Datensätze sind möglicherweise unverändert: Prüfen Sie die Liste und starten Sie den Import erneut.",
+      "failures": "Warum Zeilen nicht übernommen wurden",
+      "failureCount_one": "{{value}} Zeile",
+      "failureCount_other": "{{value}} Zeilen",
+      "rows": "Zeilen in der Datei: {{rows}}",
+      "rowsMore": "Zeilen in der Datei: {{rows}} und {{value}} weitere",
+      "counts": {
+        "total": "Zu importierende Zeilen",
+        "created": "Erstellt",
+        "updated": "Aktualisiert",
+        "skipped": "Übersprungen",
+        "failed": "Mit Fehlern"
+      }
+    }
+  }
+}

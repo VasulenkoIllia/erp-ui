@@ -3,13 +3,15 @@
  * списку, з боргом > 0 на сьогодні, рядком на клієнта й валюту. Частина `mocks.ts`: є лише з оплатами
  * модуля K4, бо без них рахунок не має боргу (ADR-0073).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { fromSearchParams, type FilterValue, type SortField } from "@/lib/api"
 import { DEFAULT_BASE_CURRENCY } from "@/lib/company"
 import type { CalendarDate } from "@/lib/dates"
 import { validation } from "@/lib/mock-account-state"
 import { mockRequestPermissions } from "@/lib/mock-company-roles"
+import { mockEndpoint } from "@/lib/mock-endpoint"
+import { invalidListParams } from "@/lib/mock-records"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import { mockGrantsRecords } from "@/lib/mock-scope"
 import {
@@ -23,7 +25,7 @@ import type { MockResourceDb } from "@/lib/mocks"
 
 import { DEFAULT_AGING_BUCKETS, parseAgingBuckets } from "./aging-buckets"
 import {
-  INVOICE_AGING,
+  INVOICE_ENDPOINTS,
   INVOICES,
   type AgingRow,
   type InvoiceCard,
@@ -88,7 +90,7 @@ export function createAgingHandler({
   readonly rates: InvoiceMockRates | undefined
   readonly today: () => CalendarDate
 }): HttpHandler {
-  return http.get(`${baseUrl}/${INVOICE_AGING}`, async ({ request }) => {
+  return mockEndpoint(baseUrl, INVOICE_ENDPOINTS.aging, async ({ request }) => {
     const scenario = scenarioFor(INVOICES)
     const early = await applyScenario(scenario)
     if (early) return early
@@ -102,9 +104,11 @@ export function createAgingHandler({
         code: "forbidden",
         message: `Missing permission ${INVOICES}:read`,
       })
-    const { page, perPage, sort, filter } = fromSearchParams(
-      new URL(request.url).searchParams,
-    )
+    const query = new URL(request.url).searchParams
+    // Рядки боргів рахує сервер, схеми запису немає: перевіряється лише розмір сторінки (ADR-0111).
+    const invalid = invalidListParams(query, null)
+    if (invalid) return invalid
+    const { page, perPage, sort, filter } = fromSearchParams(query)
     const { buckets, ...rowFilter } = filter
     const bounds = boundsOf(buckets)
     if (!bounds) return validation({ buckets: "invalid" })

@@ -9,11 +9,12 @@
  *   кожен запит; `conflict` — по черзі: збереження дає 409, наступне проходить, потім знову 409.
  *   `empty` не стосується: профіль є в кожної компанії.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
-import { PALETTES } from "@/registry/lib/appearance"
+import { PALETTES, toPalette, type Palette } from "@/registry/lib/appearance"
 import {
+  COMPANY_ENDPOINTS,
   COMPANY_IMAGE_MAX_BYTES,
   COMPANY_IMAGE_TYPES,
   COMPANY_KINDS,
@@ -21,7 +22,9 @@ import {
   type CompanyImage,
   type CompanyProfile,
 } from "@/registry/lib/company"
+import { isLanguage } from "@/registry/lib/i18n-core"
 import { auditChanges, recordAudit } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { isTimeZone } from "@/registry/lib/user-timezone"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
@@ -38,9 +41,52 @@ import {
   type MockUser,
 } from "@/registry/lib/mock-server"
 import { mockGrantsService } from "@/registry/lib/mock-scope"
+import { periodLockToday } from "@/registry/lib/period-lock"
 import { validateUaId, type UaIdKind } from "@/registry/lib/ua-ids"
 
 const KEY = (companyId: string) => `erp-ui:mock-company:${companyId}`
+
+/** Початкові профілі останніх створених обробників: з них інші моки читають пояс і палітру компанії. */
+let seededProfiles: Record<string, MockCompanyProfile> = {}
+
+/** Поле профілю компанії: збережене в налаштуваннях, інакше початкове. */
+function profileValue(
+  companyId: string | null | undefined,
+  key: keyof MockCompanyProfile,
+): unknown {
+  if (!companyId) return undefined
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY(companyId))
+    const saved: unknown = raw ? JSON.parse(raw) : null
+    if (typeof saved === "object" && saved !== null && key in saved)
+      return (saved as MockCompanyProfile)[key]
+  } catch {
+    // Пошкоджений стан (не JSON) — початковий профіль, як у `load` обробників.
+  }
+  return seededProfiles[companyId]?.[key]
+}
+
+/**
+ * Часовий пояс компанії в моках (`timezone` профілю, ADR-0112): збережений у налаштуваннях компанії,
+ * інакше початковий. `undefined` — пояс не задано чи компанії немає.
+ */
+export function mockCompanyTimeZone(
+  companyId: string | null | undefined,
+): string | undefined {
+  const zone = profileValue(companyId, "timezone")
+  return typeof zone === "string" && zone ? zone : undefined
+}
+
+/** Палітра компанії в моках; `null` — не обрана чи компанії немає. */
+export const mockCompanyPalette = (
+  companyId: string | null | undefined,
+): Palette | null => toPalette(profileValue(companyId, "palette"))
+
+/** «Сьогодні» компанії в моках: день у її поясі (`periodLockToday`), як рахує сервер (ADR-0112). */
+export const mockCompanyToday = (
+  companyId: string | null | undefined,
+  now: Date = new Date(),
+) => periodLockToday(mockCompanyTimeZone(companyId), now)
 
 export type MockCompanyProfile = Partial<Omit<CompanyProfile, "id">>
 
@@ -59,7 +105,6 @@ const validation = (fields: Record<string, string>) =>
 
 const COMPANY = "company"
 const CURRENCY_CODE = /^[A-Z]{3}$/
-const LOCALE_LANGUAGES: readonly string[] = ["uk", "en"]
 
 /** Значення задане, але це не рядок, який приймає `valid`. */
 const invalidText = (value: unknown, valid: (text: string) => boolean) =>
@@ -72,8 +117,7 @@ function localeIssues(next: CompanyProfile): Record<string, string> {
   const fields: Record<string, string> = {}
   if (invalidText(next.baseCurrency, (code) => CURRENCY_CODE.test(code)))
     fields.baseCurrency = "invalid"
-  if (invalidText(next.language, (code) => LOCALE_LANGUAGES.includes(code)))
-    fields.language = "invalid"
+  if (invalidText(next.language, isLanguage)) fields.language = "invalid"
   if (invalidText(next.timezone, isTimeZone)) fields.timezone = "invalid"
   const month = next.fiscalYearStartMonth
   if (
@@ -100,6 +144,7 @@ export function createCompanyHandlers({
   baseUrl = API_PREFIX,
   profiles = {},
 }: CompanyMockOptions = {}): HttpHandler[] {
+  seededProfiles = profiles
   const initial = (id: string): CompanyProfile => {
     const name =
       mockUsersList()
@@ -174,41 +219,51 @@ export function createCompanyHandlers({
     typeof value === "string" && value ? validateUaId(kind, value) : null
 
   const imageHandlers = (kind: CompanyImage) => [
-    http.put(`${baseUrl}/company/${kind}`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const file = (await request.formData()).get("file")
-      if (!file || typeof file === "string")
-        return validation({ file: "required" })
-      if (!(COMPANY_IMAGE_TYPES as readonly string[]).includes(file.type))
-        return validation({ file: "type" })
-      if (file.size > COMPANY_IMAGE_MAX_BYTES)
-        return validation({ file: "tooLarge" })
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      let binary = ""
-      for (const byte of bytes) binary += String.fromCharCode(byte)
-      const url = `data:${file.type};base64,${btoa(binary)}`
-      const profile = load(ctx.id)
-      save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: url })
-      return json({ url })
-    }),
-    http.delete(`${baseUrl}/company/${kind}`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const profile = load(ctx.id)
-      save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: null })
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.uploadImage,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const file = (await request.formData()).get("file")
+        if (!file || typeof file === "string")
+          return validation({ file: "required" })
+        if (!(COMPANY_IMAGE_TYPES as readonly string[]).includes(file.type))
+          return validation({ file: "type" })
+        if (file.size > COMPANY_IMAGE_MAX_BYTES)
+          return validation({ file: "too_large" })
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let binary = ""
+        for (const byte of bytes) binary += String.fromCharCode(byte)
+        const url = `data:${file.type};base64,${btoa(binary)}`
+        const profile = load(ctx.id)
+        save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: url })
+        return json({ url })
+      },
+      { kind },
+    ),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.removeImage,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const profile = load(ctx.id)
+        save({ ...profile, [kind === "logo" ? "logoUrl" : "stampUrl"]: null })
+        return noContent()
+      },
+      { kind },
+    ),
   ]
 
   return [
-    http.get(`${baseUrl}/company`, async ({ request }) => {
+    mockEndpoint(baseUrl, COMPANY_ENDPOINTS.get, async ({ request }) => {
       const ctx = await access(request)
       if (ctx instanceof Response) return ctx
       return json(load(ctx.id))
     }),
 
-    http.patch(`${baseUrl}/company`, async ({ request }) => {
+    mockEndpoint(baseUrl, COMPANY_ENDPOINTS.update, async ({ request }) => {
       const ctx = await access(request, true)
       if (ctx instanceof Response) return ctx
       if (scenarioFor(COMPANY) === "conflict" && !bumped.delete(ctx.id)) {
@@ -299,25 +354,30 @@ export function createCompanyHandlers({
     ...imageHandlers("logo"),
     ...imageHandlers("stamp"),
 
-    http.post(`${baseUrl}/company/branches`, async ({ request }) => {
-      const ctx = await access(request, true)
-      if (ctx instanceof Response) return ctx
-      const body = (await request.json()) as Partial<Branch>
-      if (!body.name?.trim()) return validation({ name: "required" })
-      const branch: Branch = {
-        id: `br-${randomToken().slice(0, 8)}`,
-        name: body.name.trim(),
-        ...(body.code?.trim() ? { code: body.code.trim() } : {}),
-        ...(body.address?.trim() ? { address: body.address.trim() } : {}),
-        ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
-      }
-      const profile = load(ctx.id)
-      save({ ...profile, branches: [...profile.branches, branch] })
-      return json(branch, { status: 201 })
-    }),
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.createBranch,
+      async ({ request }) => {
+        const ctx = await access(request, true)
+        if (ctx instanceof Response) return ctx
+        const body = (await request.json()) as Partial<Branch>
+        if (!body.name?.trim()) return validation({ name: "required" })
+        const branch: Branch = {
+          id: `br-${randomToken().slice(0, 8)}`,
+          name: body.name.trim(),
+          ...(body.code?.trim() ? { code: body.code.trim() } : {}),
+          ...(body.address?.trim() ? { address: body.address.trim() } : {}),
+          ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
+        }
+        const profile = load(ctx.id)
+        save({ ...profile, branches: [...profile.branches, branch] })
+        return json(branch, { status: 201 })
+      },
+    ),
 
-    http.patch(
-      `${baseUrl}/company/branches/:id`,
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.updateBranch,
       async ({ params, request }) => {
         const ctx = await access(request, true)
         if (ctx instanceof Response) return ctx
@@ -343,8 +403,9 @@ export function createCompanyHandlers({
       },
     ),
 
-    http.delete(
-      `${baseUrl}/company/branches/:id`,
+    mockEndpoint(
+      baseUrl,
+      COMPANY_ENDPOINTS.removeBranch,
       async ({ params, request }) => {
         const ctx = await access(request, true)
         if (ctx instanceof Response) return ctx

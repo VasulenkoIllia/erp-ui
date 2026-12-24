@@ -28,7 +28,7 @@
  * - `afterTransition` — після успішної дії: закриті періоди (PF13, ADR-0069) пишуть у журнал дію над
  *   документом закритого періоду під винятком (`createPeriodLockMocks(...).forResource(...)`).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import { BULK_PATH } from "@/registry/lib/jobs"
@@ -43,6 +43,7 @@ import {
 } from "@/registry/lib/document-lifecycle"
 import { recordAudit } from "@/registry/lib/mock-audit"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import type { MockBulkAction } from "@/registry/lib/mock-jobs"
 import { fieldErrors } from "@/registry/lib/mock-records"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
@@ -64,6 +65,7 @@ import {
   RECORD_DENIAL_REASONS,
   type RecordDeniedActions,
 } from "@/registry/lib/record-access"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 import { findTransition, type StatusTransition } from "@/registry/lib/statuses"
 
 /**
@@ -335,7 +337,7 @@ function checkTransition<T extends MockTransitionRecord>(
   current: () => unknown,
 ): Response | { body: TransitionBody; transition: StatusTransition } {
   const parsed = transitionBodySchema.safeParse(raw)
-  if (!parsed.success) return validation(fieldErrors(parsed.error))
+  if (!parsed.success) return validation(fieldErrors(parsed.error, raw ?? {}))
   const body = parsed.data
   if (body.version !== record.version)
     return errorResponse(409, {
@@ -408,8 +410,9 @@ export function createTransitionHandlers<T extends MockTransitionRecord>(
   }
 
   return [
-    http.post(
-      `${options.baseUrl ?? API_PREFIX}/${resource}/:id/:action`,
+    mockEndpoint(
+      options.baseUrl ?? API_PREFIX,
+      RESOURCE_ENDPOINTS.transition,
       async ({ params, request }) => {
         const action = String(params.action)
         if (!actions.has(action) || params.id === BULK_PATH) return undefined
@@ -474,6 +477,7 @@ export function createTransitionHandlers<T extends MockTransitionRecord>(
           status: createsDocument(action) ? 201 : 200,
         })
       },
+      { resource },
     ),
   ]
 }

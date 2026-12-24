@@ -18,7 +18,7 @@
  * - Кожен обробник ресурсу поважає сценарій із lib/mock-scenarios.
  * - Мок сам перевіряє права, як справжній сервер (SPEC: приховування в UI — лише косметика).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler, HttpResponseResolver } from "msw/http"
 import type { z } from "zod"
 
 import {
@@ -27,20 +27,19 @@ import {
   type FilterValue,
   type SortField,
 } from "@/registry/lib/api"
-import type { AuditValue } from "@/registry/lib/audit"
+import type { Endpoint } from "@/registry/lib/endpoints"
 import type { LocalizedText } from "@/registry/lib/localized-text"
 import type { MockAccountSeed } from "@/registry/lib/mock-account"
-import {
-  auditChanges,
-  recordAudit,
-  type MockAuditEvent,
-} from "@/registry/lib/mock-audit"
+import type { MockAuditEvent } from "@/registry/lib/mock-audit"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createPinHandlers, mockPinStore } from "@/registry/lib/mock-lists"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
 import {
   duplicateFields,
   fieldErrors,
   filterMockRecords,
+  invalidListParams,
+  mockListFields,
   mockResourceAccess,
   sortMockRecords,
   uniqueGroup,
@@ -49,6 +48,10 @@ import {
   type MockUniqueKey,
 } from "@/registry/lib/mock-records"
 import { withMockResponsible } from "@/registry/lib/mock-responsible"
+import {
+  mockChangeLog,
+  type MockAuditValues,
+} from "@/registry/lib/mock-resource-audit"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   connectTrash,
@@ -64,7 +67,6 @@ import {
 import {
   applyScenario,
   currentMockUser,
-  emitMockEvent,
   errorResponse,
   json,
   noContent,
@@ -72,7 +74,6 @@ import {
   subscribeMockEvents,
   subscribeMockMessages,
   type MockMessage,
-  type MockScope,
   type MockUser,
 } from "@/registry/lib/mock-server"
 import {
@@ -84,6 +85,7 @@ import {
   type MockRecordAccess,
 } from "@/registry/lib/mock-scope"
 import { pinnedFirst } from "@/registry/lib/pins"
+import { RESOURCE_ENDPOINTS } from "@/registry/lib/resource-endpoints"
 
 // erp-ui: окремі import + export, бо shadcn CLI хибно переписує шляхи в `export … from`.
 export {
@@ -138,12 +140,8 @@ export interface MockResourceOptions<T extends MockRecord> {
    * цілком; перевіряє її `schema`.
    */
   detailFields?: readonly (keyof T & string)[]
-  /**
-   * Значення поля в «було → стало» журналу: вкладена колекція — рядками, а не JSON. Поля, якого в
-   * записі немає (`undefined`, `null`), функція не отримує: у журналі — порожнє.
-   */
-  // `never`: функція бере значення свого поля (`Address[]`), а не `unknown` з індексу записів моків.
-  auditValue?: Partial<Record<keyof T & string, (value: never) => AuditValue>>
+  /** Значення поля в «було → стало» журналу: вкладена колекція — рядками, а не JSON. */
+  auditValue?: MockAuditValues<T>
   /**
    * Закріплення записів (ADR-0024): `PUT`/`DELETE /<ресурс>/:id/pin`, `pinned: true` у списку й
    * картці, закріплені — першим блоком списку.
@@ -163,6 +161,11 @@ export interface MockResourceOptions<T extends MockRecord> {
   responsibleField?: keyof T & string
   /** Свої заборони проекту на записі: зводяться з правилами кіта (`lib/mock-scope`). */
   deniedActions?: MockDeniedRule<T>
+  /**
+   * Особистий запис (ADR-0114: задача без проекту): бачить і змінює лише відповідальний
+   * (`responsibleField`), хоч би які права має роль, решті — 404; журнал і шина — без назви й даних.
+   */
+  personal?: (record: T) => boolean
   /**
    * Після видалення (`DELETE` і `db.remove`): що ще змінює сервер. Видалена виправлена копія звільняє
    * перший документ (`releaseAmendedFrom` з lib/mock-transitions, ADR-0066).
@@ -185,7 +188,8 @@ export interface MockResourceOptions<T extends MockRecord> {
   ) => Record<string, string> | undefined
   /**
    * Після запису з запиту (`POST`, `PATCH`, `DELETE`): що ще пише сервер. `next` — збережений запис,
-   * для видалення — `undefined`. Закриті періоди: зміна за винятком — у журнал.
+   * для видалення — `undefined`. Закриті періоди: зміна за винятком — у журнал. Зміна самого запису тут
+   * (`db.patch` поля з `serverFields`, наступна задача повтору) — у відповіді `POST` і `PATCH` з новою версією.
    */
   afterWrite?: (next: T | undefined, write: MockWrite<T>) => void
   /**
@@ -193,6 +197,11 @@ export interface MockResourceOptions<T extends MockRecord> {
    * їх не беруть, а дії сервера (`db.insert`, `db.patch`) — беруть.
    */
   serverFields?: readonly (keyof T & string)[]
+}
+
+/** `db.insert` мок-ресурсу: `asServer` — запис створює сервер, а не людина з запиту. */
+export interface MockInsertOptions {
+  readonly asServer?: boolean
 }
 
 /** Хто й де пише запис із запиту: для `validateWrite` і `afterWrite`. */
@@ -242,31 +251,6 @@ export function mockRecordTitle(
   return typeof title === "string" && title ? title : undefined
 }
 
-/** «Було → стало» для журналу: що змінилось — за самими значеннями, показ — через `auditValue`. */
-function readableChanges<T extends MockRecord>(
-  previous: T,
-  record: T,
-  labels: Record<string, LocalizedText>,
-  auditValue: MockResourceOptions<T>["auditValue"],
-) {
-  return auditChanges(previous, record, labels).map((change) => {
-    // Лише свої ключі: `constructor` з прототипу — не показ поля.
-    const show =
-      auditValue && Object.hasOwn(auditValue, change.field)
-        ? (auditValue[change.field] as (value: unknown) => AuditValue)
-        : undefined
-    if (!show) return change
-    // Поля може не бути в записі (додали чи прибрали): порожнє значення функція не отримує.
-    const shown = (value: unknown) =>
-      value === undefined || value === null ? null : show(value)
-    return {
-      ...change,
-      from: shown(previous[change.field]),
-      to: shown(record[change.field]),
-    }
-  })
-}
-
 /** Суми полів за всім фільтром (`sumOf`, ADR-0100): нечислові значення не рахуються. */
 function mockSums(
   records: readonly MockRecord[],
@@ -290,13 +274,6 @@ const validationError = (errors: Record<string, string>) =>
     fieldErrors: errors,
   })
 
-const DATA_VERBS = {
-  created: { uk: "створення", en: "created" },
-  updated: { uk: "зміна", en: "updated" },
-  deleted: { uk: "видалення", en: "deleted" },
-  restored: { uk: "відновлення", en: "restored" },
-} as const
-
 export function createResourceHandlers<T extends MockRecord>({
   resource,
   schema,
@@ -314,14 +291,20 @@ export function createResourceHandlers<T extends MockRecord>({
   unique = [],
   responsibleField,
   deniedActions,
+  personal,
   afterDelete,
   trash,
   validateWrite,
   afterWrite,
   serverFields = [],
 }: MockResourceOptions<T>) {
+  // Особистий запис без відповідального не бачив би ніхто: це помилка опису ресурсу, а не запис.
+  if (personal && !responsibleField)
+    throw new Error(`${resource}: \`personal\` потребує \`responsibleField\``)
   // Позначку заборон (ADR-0037) і поля `serverFields` веде сервер: з тіла запиту їх не беремо.
   const serverOnly = new Set<string>(["deniedActions", ...serverFields])
+  // `null` для схеми-перетворення: невідомого поля такий ресурс не відхиляє (`mockListFields`).
+  const listFields = mockListFields(schema)
   const fromClient = async (request: Request) =>
     Object.fromEntries(
       Object.entries((await request.json()) as Record<string, unknown>).filter(
@@ -332,8 +315,15 @@ export function createResourceHandlers<T extends MockRecord>({
     typeof data === "function" ? data() : structuredClone(data)
   let stored: T[] | null = null
   const all = () => (stored ??= withoutTrashSeeds(resource, seed(), trash))
+  /** Запис, яким його лишив `afterWrite`: сервер міг змінити його після запису з запиту. */
+  const saved = (record: T) =>
+    all().find(({ id }) => id === record.id) ?? record
   registerMockRecords(resource, {
-    find: (id) => all().find((record) => record.id === id),
+    // Назву особистого запису журнал інших ресурсів не показує: лише `id` (ADR-0114).
+    find: (id) => {
+      const record = all().find((item) => item.id === id)
+      return record && personal?.(record) ? undefined : record
+    },
     titleField,
   })
   const replace = (next: T[]) => {
@@ -360,13 +350,18 @@ export function createResourceHandlers<T extends MockRecord>({
   }
   /** Записи, для яких сценарій conflict уже імітував чуже збереження. */
   const bumped = new Set<string>()
-  const url = `${baseUrl}/${resource}`
   /** Запис, яким його бачить картка. */
   // Поля самого запису (id, version) — головніші: деталі лише додають вкладене.
   const full = (record: T) =>
     detail ? { ...detail(record), ...record } : record
   const { accessOf, deniedBy, responsibleOf, responsibleErrors } =
-    mockResourceAccess({ resource, responsibleField, deniedActions, full })
+    mockResourceAccess({
+      resource,
+      responsibleField,
+      deniedActions,
+      personal,
+      full,
+    })
 
   /**
    * Сценарій, сесія, компанія запиту й право в ній (A2c1): компанія (`null` — застосунок без
@@ -450,51 +445,14 @@ export function createResourceHandlers<T extends MockRecord>({
   }
 
   /** Зміна запису → журнал аудиту й шина подій (вебхуки, далі реальний час). */
-  const changed = (verb: keyof typeof DATA_VERBS, record: T, previous?: T) => {
-    const title = titleField ? record[titleField] : undefined
-    // Запис без компанії — спільний: подія застосунку, її видно в кожній компанії (ADR-0036).
-    const scope: MockScope = record.companyId
-      ? { companyId: record.companyId }
-      : {}
-    recordAudit({
-      action: `${resource}.${verb}`,
-      category: "data",
-      ...scope,
-      ...(label
-        ? {
-            actionLabel: Object.fromEntries(
-              Object.entries(label).map(([language, text]) => [
-                language,
-                `${text}: ${DATA_VERBS[verb][language === "en" ? "en" : "uk"]}`,
-              ]),
-            ),
-          }
-        : {}),
-      target: {
-        type: resource,
-        id: record.id,
-        ...(title !== undefined && title !== null
-          ? { name: String(title) }
-          : {}),
-      },
-      ...(previous
-        ? {
-            changes: readableChanges(
-              previous,
-              record,
-              fieldLabels as Record<string, LocalizedText>,
-              auditValue,
-            ),
-          }
-        : {}),
-    })
-    // Відновлений запис для каналу подій — новий: списки й картки перечитують його, як створений.
-    emitMockEvent(
-      `${resource}.${verb === "restored" ? "created" : verb}`,
-      { ...record },
-      scope,
-    )
-  }
+  const changed = mockChangeLog({
+    resource,
+    label,
+    titleField,
+    fieldLabels,
+    auditValue,
+    personal,
+  })
 
   /** Зміна запису без перевірки версії: схема, нова версія, журнал і подія; null — запису немає. */
   const patch = (
@@ -514,7 +472,7 @@ export function createResourceHandlers<T extends MockRecord>({
     if ("companyId" in latest) next.companyId = latest.companyId
     else delete next.companyId
     const parsed = schema.safeParse(next)
-    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
+    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error, next) }
     const record = withCompany(parsed.data, latest.companyId)
     // Лише змінені поля: повтор, що вже є в даних, не блокує зміну інших полів запису.
     const invalid =
@@ -531,24 +489,30 @@ export function createResourceHandlers<T extends MockRecord>({
     return { record }
   }
 
-  /** Новий запис без збереження: схема, унікальність, відповідальний. */
+  /**
+   * Новий запис без збереження: схема, унікальність, відповідальний. `asServer` — запис створює сам сервер
+   * (наступна задача повтору): відповідальний як у тілі, без автора за замовчуванням і без перевірки передачі.
+   */
   const prepare = (
     body: Record<string, unknown>,
     companyId: string | null,
     user: MockUser,
+    { asServer = false }: MockInsertOptions = {},
   ): { record: T } | { fieldErrors: Record<string, string> } => {
     // Компанію, як `id` і `version`, задає сервер: запис — компанії запиту.
-    const parsed = schema.safeParse({
-      ...withMockResponsible(body, responsibleField, user),
+    const input = {
+      ...(asServer ? body : withMockResponsible(body, responsibleField, user)),
       id: newId(),
       version: 1,
       companyId,
-    })
-    if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) }
+    }
+    const parsed = schema.safeParse(input)
+    if (!parsed.success)
+      return { fieldErrors: fieldErrors(parsed.error, input) }
     const record = withCompany(parsed.data, companyId ?? undefined)
     const invalid =
       duplicateFields(all(), record, unique) ??
-      responsibleErrors(record, user.id)
+      (asServer ? undefined : responsibleErrors(record, user.id))
     return invalid ? { fieldErrors: invalid } : { record }
   }
 
@@ -584,14 +548,19 @@ export function createResourceHandlers<T extends MockRecord>({
       },
     })
 
+  /** Обробник загальної адреси цього ресурсу. */
+  const on = (endpoint: Endpoint, resolver: HttpResponseResolver) =>
+    mockEndpoint(baseUrl, endpoint, resolver, { resource })
+
   const handlers: HttpHandler[] = [
-    http.get(url, async ({ request }) => {
+    on(RESOURCE_ENDPOINTS.list, async ({ request }) => {
       const access = await guard(request, "read")
       if (access instanceof Response) return access
+      const query = new URL(request.url).searchParams
+      const invalid = invalidListParams(query, listFields)
+      if (invalid) return invalid
       if (scenarioFor(resource) === "empty") return json({ data: [], total: 0 })
-      const { page, perPage, sort, filter, sumOf } = fromSearchParams(
-        new URL(request.url).searchParams,
-      )
+      const { page, perPage, sort, filter, sumOf } = fromSearchParams(query)
       const pinned = pinnedIds()
       const filtered = pinnedFirst(
         select(filter, access.companyId, access.rules, sort),
@@ -613,7 +582,7 @@ export function createResourceHandlers<T extends MockRecord>({
       })
     }),
 
-    http.get(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.one, async ({ params, request }) => {
       const access = await guard(request, "read")
       if (access instanceof Response) return access
       const record = findIn(access.companyId, access.rules, params.id)
@@ -627,7 +596,7 @@ export function createResourceHandlers<T extends MockRecord>({
         : notFound()
     }),
 
-    http.post(url, async ({ request }) => {
+    on(RESOURCE_ENDPOINTS.create, async ({ request }) => {
       const access = await guard(request, "create")
       if (access instanceof Response) return access
       const prepared = prepare(
@@ -644,12 +613,12 @@ export function createResourceHandlers<T extends MockRecord>({
       replace([record, ...all()])
       changed("created", record)
       afterWrite?.(record, write)
-      return json(withMockDeniedActions(access.rules, full(record)), {
+      return json(withMockDeniedActions(access.rules, full(saved(record))), {
         status: 201,
       })
     }),
 
-    http.patch(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.update, async ({ params, request }) => {
       const access = await guard(request, "update")
       if (access instanceof Response) return access
       const current = findIn(access.companyId, access.rules, params.id)
@@ -683,10 +652,12 @@ export function createResourceHandlers<T extends MockRecord>({
       if (!result) return notFound()
       if ("fieldErrors" in result) return validationError(result.fieldErrors)
       afterWrite?.(result.record, write)
-      return json(withMockDeniedActions(access.rules, full(result.record)))
+      return json(
+        withMockDeniedActions(access.rules, full(saved(result.record))),
+      )
     }),
 
-    http.delete(`${url}/:id`, async ({ params, request }) => {
+    on(RESOURCE_ENDPOINTS.remove, async ({ params, request }) => {
       const access = await guard(request, "delete")
       if (access instanceof Response) return access
       const removed = findIn(access.companyId, access.rules, params.id)
@@ -703,7 +674,8 @@ export function createResourceHandlers<T extends MockRecord>({
     }),
     ...(pinStore
       ? createPinHandlers({
-          url,
+          baseUrl,
+          resource,
           store: pinStore,
           guard: async (request) => {
             const access = await guard(request, "read")
@@ -756,13 +728,17 @@ export function createResourceHandlers<T extends MockRecord>({
       },
       /** Перевірити новий запис, нічого не зберігаючи: для `import/check`. */
       prepare,
-      /** Новий запис із журналом і подією — як POST (імпорт, lib/mock-imports). */
+      /**
+       * Новий запис із журналом і подією — як POST (імпорт, lib/mock-imports); `asServer` — запис створює сервер
+       * (наступна задача повтору, ADR-0115).
+       */
       insert: (
         body: Record<string, unknown>,
         companyId: string | null,
         user: MockUser,
+        options?: MockInsertOptions,
       ) => {
-        const prepared = prepare(body, companyId, user)
+        const prepared = prepare(body, companyId, user, options)
         if ("record" in prepared) {
           replace([prepared.record, ...all()])
           changed("created", prepared.record)

@@ -202,6 +202,114 @@
     }
   }
 
+  /* Курсори (SPEC §6.7, ADR-0107). Одне правило на весь застосунок: компонентам і коду проекту клас
+   * cursor-pointer не потрібен. Специфічність нульова (:where), шар base: утиліта cursor-* на елементі
+   * й правило проекту перемагають.
+   * Рука — усе, що натискається й доступне. Посилання <a href> має руку від браузера. Поле зі списком
+   * (input role="combobox") лишає текстовий курсор, а кнопка списку вибору бере руку як кнопка. */
+  :where(
+    button,
+    summary,
+    select,
+    input:is(
+      [type="button"],
+      [type="submit"],
+      [type="reset"],
+      [type="image"],
+      [type="checkbox"],
+      [type="radio"],
+      [type="file"],
+      [type="color"],
+      [type="range"]
+    ),
+    [role="button"],
+    [role="link"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"]
+  ):where(
+    :not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled],
+      [aria-readonly="true"],
+      [data-readonly]
+    )
+  ) {
+    cursor: pointer;
+  }
+  /* Підпис прапорця, перемикача чи радіо: клік по ньому перемикає, тож рука й на підписі. Підпис
+   * знаходимо за розміткою: він обгортає контрол, стоїть одразу після нього або лежить у Field
+   * (ui/field), чий прямий дочірній елемент — цей контрол. Якір — input: власний чи прихований input
+   * примітива Base UI, що йде за елементом із роллю одразу або через input type="hidden" (тому «лише
+   * читання» читаємо з сусіда перед ним). Підпис текстового поля лишається зі стрілкою; у Field з
+   * прапорцем руку бере кожен label, тож іншого поля з підписом туди не кладемо. */
+  :where(label):where(
+    :has(
+      input:is([type="checkbox"], [type="radio"]):not(
+          :disabled,
+          :is([aria-readonly="true"], [data-readonly]) + *,
+          :is([aria-readonly="true"], [data-readonly])
+            + input[type="hidden"]
+            + *
+        )
+    ),
+    input:is([type="checkbox"], [type="radio"]):not(
+        :disabled,
+        :is([aria-readonly="true"], [data-readonly]) + *,
+        :is([aria-readonly="true"], [data-readonly]) + input[type="hidden"] + *
+      )
+      + *,
+    [data-slot="field"]:has(
+        > input:is([type="checkbox"], [type="radio"]):not(
+            :disabled,
+            :is([aria-readonly="true"], [data-readonly]) + *,
+            :is([aria-readonly="true"], [data-readonly])
+              + input[type="hidden"]
+              + *
+          )
+      )
+      *
+  ) {
+    cursor: pointer;
+  }
+  /* Перетягування: елемент, який тягнуть (draggable="true"), — «схопити». Стоїть після руки: картка,
+   * яку і відкривають, і тягнуть, показує «схопити», а кнопки й посилання в ній — руку. */
+  :where([draggable="true"]) {
+    cursor: grab;
+  }
+  /* «Заборонено» — недоступне поле, прапорець, перемикач, радіо з підписом і кнопка, недоступна з
+   * поясненням (aria-disabled, SPEC §8.4: фокус і підказка лишаються). Просто вимкнена кнопка, вкладка
+   * чи пункт меню лишаються приглушеними зі стрілкою. */
+  :where(
+    input:not([type="button"], [type="submit"], [type="reset"], [type="image"]),
+    textarea,
+    select,
+    [role="combobox"]
+  ):where(:disabled, [aria-disabled="true"], [data-disabled]),
+  :where([role="checkbox"], [role="radio"], [role="switch"]):where(
+    [aria-disabled="true"],
+    [data-disabled]
+  ),
+  :where(label):where(
+    :has(input:is([type="checkbox"], [type="radio"]):disabled),
+    input:is([type="checkbox"], [type="radio"]):disabled + *,
+    [data-slot="field"]:has(
+        > input:is([type="checkbox"], [type="radio"]):disabled
+      )
+      *
+  ),
+  :where(button, [role="button"]):where([aria-disabled="true"]):where(
+      :not(:disabled)
+    ) {
+    cursor: not-allowed;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,

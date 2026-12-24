@@ -18,7 +18,11 @@
  */
 import { partyClause } from "@/registry/erp/print-requisites"
 import { localizedText } from "@/registry/lib/localized-text"
-import { amountInWords, hasCurrencyWords } from "@/registry/lib/amount-in-words"
+import {
+  amountInWords,
+  hasCurrencyWords,
+  isWordsLanguage,
+} from "@/registry/lib/amount-in-words"
 import {
   emptyPartyDetails,
   PARTY_ROLES,
@@ -139,15 +143,18 @@ function documentGroup(
     formatted(() =>
       formatMoney({ amount, currency: document.currency }, sheet.locale),
     )
-  const words = hasCurrencyWords(document.currency, sheet.language, currencies)
-    ? formatted(() =>
-        amountInWords(
-          { amount: document.total, currency: document.currency },
-          sheet.language,
-          { currencies },
-        ),
-      )
-    : ""
+  const { language } = sheet
+  const words =
+    isWordsLanguage(language) &&
+    hasCurrencyWords(document.currency, language, currencies)
+      ? formatted(() =>
+          amountInWords(
+            { amount: document.total, currency: document.currency },
+            language,
+            { currencies },
+          ),
+        )
+      : ""
   const values: Record<DocumentVariable, string> = {
     number: document.number ?? sheet.t("documentGenerator.document.draft"),
     date: formatted(() => formatDate(document.date, "date", sheet.locale)),

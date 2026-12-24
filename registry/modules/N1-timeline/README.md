@@ -67,7 +67,7 @@ const slots = useRecordSlots({ record, resource: "invoices", aside: timelineModu
 - `myActivities.perPage` — дій на сторінку, типово 20.
 - `myActivities.recordHref` — адреса картки запису. Без неї назва запису в рядку лишається текстом: адреси карток знає проект.
 - `myActivities: false` — бекенд без `GET /me/activities`: сторінки й пункту навігації немає.
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 ## Контракт API
 

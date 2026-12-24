@@ -132,7 +132,7 @@ describe("перевірка", () => {
       {
         row: 5,
         action: "invalid",
-        errors: [{ field: "name", code: "invalid" }],
+        errors: [{ field: "name", code: "required" }],
       },
     ])
     expect(products.db.all()).toHaveLength(3)
@@ -284,6 +284,24 @@ describe("застосування", () => {
     expect(second.jobId).toBe(first.jobId)
     await finished(first.jobId)
     expect(products.db.all()).toHaveLength(4)
+  })
+
+  it("той самий requestId з іншими рядками — 409 request_id_reused", async () => {
+    const body = request({ rows: request().rows.slice(1, 2) })
+    await dataProvider.startImport("products", body)
+    await expect(
+      dataProvider.startImport("products", {
+        ...body,
+        rows: request().rows.slice(0, 1),
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "request_id_reused" })
+    // Інший порядок полів — те саме тіло, а не інше.
+    const { requestId, ...rest } = body
+    const repeated = await dataProvider.startImport("products", {
+      ...rest,
+      requestId,
+    })
+    expect(repeated.jobId).toBeTruthy()
   })
 
   it("тіло не за контрактом — 422", async () => {

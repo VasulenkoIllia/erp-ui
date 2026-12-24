@@ -85,7 +85,12 @@ export function createImportExportModule({
   const nav: ImportExportNavItem[] = [
     {
       id: "A4-targets",
-      label: { uk: "Імпорт і експорт", en: "Import and export" },
+      label: {
+        uk: "Імпорт і експорт",
+        en: "Import and export",
+        ru: "Импорт и экспорт",
+        de: "Import und Export",
+      },
       href: paths.targets,
       icon: MODULE_ICONS.A4,
     },
@@ -93,7 +98,12 @@ export function createImportExportModule({
   if (hasHistory)
     nav.push({
       id: "A4-history",
-      label: { uk: "Історія імпорту", en: "Import history" },
+      label: {
+        uk: "Історія імпорту",
+        en: "Import history",
+        ru: "История импорта",
+        de: "Importverlauf",
+      },
       href: paths.history,
       icon: HistoryIcon,
       access: { resource: IMPORT_RUNS, action: "read" },

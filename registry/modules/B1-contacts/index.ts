@@ -120,19 +120,34 @@ export function createContactsModule({
     nav: [
       {
         id: "B1-contacts",
-        label: { uk: "Контакти", en: "Contacts" },
+        label: {
+          uk: "Контакти",
+          en: "Contacts",
+          ru: "Контакты",
+          de: "Kontakte",
+        },
         href: paths.contacts,
         icon: MODULE_ICONS.B1,
       },
       {
         id: "B1-organizations",
-        label: { uk: "Організації", en: "Organizations" },
+        label: {
+          uk: "Організації",
+          en: "Organizations",
+          ru: "Организации",
+          de: "Organisationen",
+        },
         href: paths.organizations,
         icon: SHELL_ICONS.company,
       },
       {
         id: "B1-segments",
-        label: { uk: "Сегменти", en: "Segments" },
+        label: {
+          uk: "Сегменти",
+          en: "Segments",
+          ru: "Сегменты",
+          de: "Segmente",
+        },
         href: paths.segments,
         icon: SHELL_ICONS.segments,
       },

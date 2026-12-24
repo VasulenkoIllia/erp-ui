@@ -1,16 +1,20 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/registry/lib/api"
 import {
+  boardTest,
   cards,
   fakeServer,
   renderBoard,
   setupBoardTests,
 } from "./board.fixtures"
 
-/** Крок UI07a (ADR-0100): дошка — перенесення, конфлікт, швидке створення, згортання з клавіатури. */
+/**
+ * Крок UI07a (ADR-0100): дошка — перенесення, конфлікт, швидке створення, згортання з клавіатури. Крок B2b (ADR-0117):
+ * питання модуля до перенесення (`prepareMove`) і швидке створення лише в частині колонок.
+ */
 
 setupBoardTests()
 
@@ -152,5 +156,99 @@ describe("Board: дії з клавіатури", () => {
     expect(
       screen.getByRole("button", { name: "Згорнути колонку «Нові»" }),
     ).toHaveFocus()
+  })
+
+  it("`prepareMove`: відповідь іде разом зі стадією, скасоване питання — без запиту", async () => {
+    const user = userEvent.setup()
+    const server = fakeServer()
+    const prepareMove = vi
+      .fn<(records: readonly { id: string }[], column: string) => unknown>()
+      .mockResolvedValueOnce({ owner: "Причина" })
+      .mockResolvedValueOnce(null)
+    boardTest.options = { prepareMove } as typeof boardTest.options
+    renderBoard(server)
+    await user.click(
+      await screen.findByRole("button", { name: "Дії: Угода 26" }),
+    )
+    await user.click(await screen.findByRole("menuitemradio", { name: "Нові" }))
+    await waitFor(() => {
+      expect(cards("new")).toContain("Угода 26")
+    })
+    expect(prepareMove).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ id: "d-26" })],
+      "new",
+    )
+    expect(server.update).toHaveBeenLastCalledWith(
+      "deals",
+      expect.objectContaining({
+        id: "d-26",
+        data: { owner: "Причина", stage: "new" },
+      }),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Дії: Угода 27" }))
+    await user.click(await screen.findByRole("menuitemradio", { name: "Нові" }))
+    await waitFor(() => {
+      expect(prepareMove).toHaveBeenCalledTimes(2)
+    })
+    expect(cards("won")).toContain("Угода 27")
+    expect(server.update).toHaveBeenCalledTimes(1)
+  })
+
+  it("`prepareMove`: одне питання на всі вибрані картки; збій питання — повідомлення, картка на місці", async () => {
+    const user = userEvent.setup()
+    const server = fakeServer()
+    const prepareMove = vi
+      .fn<(records: readonly { id: string }[], column: string) => unknown>()
+      .mockResolvedValueOnce({ owner: "Причина" })
+      .mockRejectedValueOnce(new Error("питання не відкрилось"))
+    boardTest.options = { prepareMove } as typeof boardTest.options
+    renderBoard(server)
+    for (const name of ["Угода 01", "Угода 02"])
+      await user.click(
+        await screen.findByRole("checkbox", { name: `Вибрати ${name}` }),
+      )
+    await user.click(screen.getByRole("button", { name: "Перемістити в…" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Виграно" }))
+    expect(
+      await screen.findByText("Перенесено 2 картки в колонку «Виграно»"),
+    ).toBeInTheDocument()
+    expect(prepareMove).toHaveBeenCalledTimes(1)
+    expect(prepareMove).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ id: "d-1" }),
+        expect.objectContaining({ id: "d-2" }),
+      ],
+      "won",
+    )
+    expect(server.update.mock.calls.map(([, params]) => params.data)).toEqual([
+      { owner: "Причина", stage: "won" },
+      { owner: "Причина", stage: "won" },
+    ])
+
+    await user.click(screen.getByRole("button", { name: "Дії: Угода 27" }))
+    await user.click(await screen.findByRole("menuitemradio", { name: "Нові" }))
+    expect(
+      await screen.findByText("Щось пішло не так. Спробуйте ще раз"),
+    ).toBeInTheDocument()
+    expect(cards("won")).toContain("Угода 27")
+    expect(server.update).toHaveBeenCalledTimes(2)
+  })
+
+  it("`quickCreate.columns`: кнопка додавання — лише в названих колонках", async () => {
+    boardTest.options = {
+      quickCreate: { field: "title", label: "Назва угоди", columns: ["new"] },
+    }
+    renderBoard(fakeServer())
+    expect(
+      await screen.findByRole("button", {
+        name: "Додати картку в колонку «Нові»",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", {
+        name: "Додати картку в колонку «Виграно»",
+      }),
+    ).not.toBeInTheDocument()
   })
 })

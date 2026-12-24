@@ -85,7 +85,31 @@ export const PAGES = {
   pickers: lazyWithPreload(() =>
     import("./PickersPage").then((m) => m.PickersPage),
   ),
+  // Вхід і безпека легкого набору: пароль ще раз, код, застосунок, сесії, автовихід (ADR-0119).
+  lightAccess: lazyWithPreload(() =>
+    import("./LightAccessPage").then((m) => m.LightAccessPage),
+  ),
+  // Списки легкого набору: вкладки з числами, фільтри, масові дії, закріплення, пошук запису (ADR-0120).
+  lightLists: lazyWithPreload(() =>
+    import("./LightListsPage").then((m) => m.LightListsPage),
+  ),
+  // Вигляд легкого набору: палітра проекту й «Як у проекті» (ADR-0121).
+  lightAppearance: lazyWithPreload(() =>
+    import("./LightAppearancePage").then((m) => m.LightAppearancePage),
+  ),
+  // Дошка й календар легкого набору: свої колонки, створення кліком (ADR-0122).
+  lightBoards: lazyWithPreload(() =>
+    import("./LightBoardsPage").then((m) => m.LightBoardsPage),
+  ),
+  // Перемикач, контекстне меню, колір із даних і вибір кольору (ADR-0118).
+  selection: lazyWithPreload(() =>
+    import("./SelectionPage").then((m) => m.SelectionPage),
+  ),
   icons: lazyWithPreload(() => import("./IconsPage").then((m) => m.IconsPage)),
+  // Курсори: рука, «заборонено» й інші види на живих зразках (ADR-0107).
+  cursors: lazyWithPreload(() =>
+    import("./CursorsPage").then((m) => m.CursorsPage),
+  ),
   states: lazyWithPreload(() =>
     import("./StatesPage").then((m) => m.StatesPage),
   ),
@@ -103,6 +127,10 @@ export const PAGES = {
   ),
   // Шаблон Board: дошка — подання списку угод (ADR-0091, ADR-0100).
   board: lazyWithPreload(() => import("./BoardPage").then((m) => m.BoardPage)),
+  // Календар — подання списку нарад (ADR-0091, ADR-0105).
+  calendar: lazyWithPreload(() =>
+    import("./CalendarPage").then((m) => m.CalendarPage),
+  ),
   // Фото: поле кількох фото, перегляд фото товару, сітка карток (UI11, ADR-0101).
   photos: lazyWithPreload(() =>
     import("./PhotosPage").then((m) => m.PhotosPage),

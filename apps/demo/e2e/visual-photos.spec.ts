@@ -11,9 +11,9 @@ const shotsDir = path.resolve(
   process.env.SCREENSHOTS_DIR ?? "apps/demo/test-results/screenshots",
 )
 const HEIGHTS: Record<number, number> = { 390: 844, 768: 1024, 1440: 900 }
-const skipped = () =>
+const skipped = (key = "photosFilled") =>
   Boolean(process.env.SCREENSHOT_PAGES) &&
-  !process.env.SCREENSHOT_PAGES?.split(",").includes("photosFilled")
+  !process.env.SCREENSHOT_PAGES?.split(",").includes(key)
 const cases = [
   { theme: "light", width: 390 },
   { theme: "dark", width: 390 },
@@ -80,6 +80,45 @@ test.describe("скриншоти кроку UI11a @screenshots", () => {
           `photos-filled-sapphire-${theme}-${String(width)}.png`,
         ),
         fullPage: true,
+      })
+    })
+})
+
+// Крок UI11b (ADR-0106): біла плитка 4:3 у сітці й таблиця варіантів у бічній панелі.
+test.describe("скриншоти кроку UI11b @screenshots", () => {
+  for (const { theme, width } of cases)
+    test(`photos-sheet sapphire ${theme} ${width}`, async ({ page }) => {
+      test.skip(skipped("photosSheet"))
+      await page.setViewportSize({ width, height: HEIGHTS[width] ?? 900 })
+      await openWith(page, { palette: "sapphire", theme }, "/#/photos")
+      await page.getByRole("checkbox", { name: "Біла плитка 4:3" }).click()
+      await page.getByRole("combobox", { name: "Варіанти" }).click()
+      await page.getByRole("option", { name: "У бічній панелі" }).click()
+      const grid = page.getByRole("list", { name: "Результати пошуку" })
+      await grid.scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: path.join(
+          shotsDir,
+          `photos-white-sapphire-${theme}-${String(width)}.png`,
+        ),
+      })
+      await grid
+        .getByRole("article")
+        .first()
+        .getByRole("button", { name: "4 варіанти" })
+        .click()
+      // Поява панелі починається кадром пізніше: axe і знімок — коли вона вже непрозора.
+      await expect(
+        page.getByRole("dialog", { name: "Чашка керамічна 310 мл" }),
+      ).toHaveCSS("opacity", "1")
+      await expectNoA11yViolations(page)
+      await page.screenshot({
+        path: path.join(
+          shotsDir,
+          `photos-sheet-sapphire-${theme}-${String(width)}.png`,
+        ),
+        // Панель виїжджає: знімок — уже на місці.
+        animations: "disabled",
       })
     })
 })

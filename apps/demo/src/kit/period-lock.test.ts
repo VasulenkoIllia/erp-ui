@@ -71,13 +71,15 @@ describe("контракт (lib/period-lock)", () => {
     expect(reopensPeriod(null, "2026-10-31")).toBe(false)
   })
 
-  it("кінець винятку: у майбутньому й не далі ніж за 7 днів", () => {
+  it("кінець винятку: у майбутньому й не далі ніж за 7 календарних днів", () => {
     const now = Date.parse("2026-11-09T10:00:00Z")
-    expect(exceptionUntilIssue("2026-11-09T11:00:00Z", now)).toBeNull()
-    expect(exceptionUntilIssue("2026-11-16T10:00:00Z", now)).toBeNull()
-    expect(exceptionUntilIssue("2026-11-16T10:00:01Z", now)).toBe("too_far")
-    expect(exceptionUntilIssue("2026-11-09T10:00:00Z", now)).toBe("past")
-    expect(exceptionUntilIssue("завтра", now)).toBe("invalid")
+    const issue = (until: string) => exceptionUntilIssue(until, now, "UTC")
+    expect(issue("2026-11-09T11:00:00Z")).toBeNull()
+    // Сьомий день цілком, до останньої миті; восьмий — задалеко (ADR-0112).
+    expect(issue("2026-11-16T23:59:59Z")).toBeNull()
+    expect(issue("2026-11-17T00:00:00Z")).toBe("too_far")
+    expect(issue("2026-11-09T10:00:00Z")).toBe("past")
+    expect(issue("завтра")).toBe("invalid")
   })
 
   it("роки компанії з січня: поточний і два попередні зі станом закриття", () => {

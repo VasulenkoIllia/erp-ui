@@ -444,3 +444,26 @@ test.describe("вхід: axe і ширини", () => {
     await expectNoA11yViolations(page)
   })
 })
+
+test.describe("вхід: мова інтерфейсу", () => {
+  test("пункти мов з атрибутом lang своєї мови; вибір перемикає сторінку", async ({
+    page,
+  }) => {
+    await openWith(page, {}, LOGIN, { user: null })
+    await page.getByRole("combobox", { name: "Мова інтерфейсу" }).click()
+    await expect(page.getByRole("option")).toHaveCount(4)
+    for (const [name, lang] of [
+      ["Українська", "uk"],
+      ["English", "en"],
+      ["Русский", "ru"],
+      ["Deutsch", "de"],
+    ] as const)
+      await expect(page.getByRole("option", { name })).toHaveAttribute(
+        "lang",
+        lang,
+      )
+    await page.getByRole("option", { name: "English" }).click()
+    await expect(heading(page)).toHaveText("Sign in")
+    await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  })
+})

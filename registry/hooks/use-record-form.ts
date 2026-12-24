@@ -35,6 +35,7 @@ import type { z } from "zod"
 import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
 import { useCompanyId } from "@/registry/hooks/use-company"
 import { isApiError } from "@/registry/lib/api"
+import { FIELD_ERROR_CODES, fieldErrorCode } from "@/registry/lib/api-errors"
 import { companyScope } from "@/registry/lib/company-scope"
 import { useErpUiT, type ErpUiKey } from "@/registry/lib/i18n"
 import { ukRecords } from "@/registry/lib/i18n-uk-records"
@@ -76,7 +77,8 @@ export interface RecordFormOptions<
   readonly fieldOfServerError?: (field: string) => string
   /**
    * Текст помилки 422 для коду контракту ресурсу (`unknown_token` шаблону нумерації); `undefined` —
-   * текст кіта. `field` — ім'я з відповіді.
+   * текст кіта. `field` — ім'я з відповіді, `code` — код, як його надіслав сервер (старе написання
+   * `tooLong` лишається старим, ADR-0111).
    */
   readonly serverErrorText?: (field: string, code: string) => string | undefined
   /** Запис → значення форми: «Взяти збережене» після конфлікту. */
@@ -114,9 +116,13 @@ const DENIED_STATUSES: ReadonlySet<number> = new Set([403, 404])
 
 /** Коди 422 `fieldErrors` із текстом у кіті; решта — «Сервер не прийняв це значення». */
 const SERVER_ERROR_KEYS: Readonly<Record<string, ErpUiKey>> = {
-  required: "validation.required",
-  duplicate: "recordForm.serverErrors.duplicate",
-  tooLong: "recordForm.serverErrors.tooLong",
+  [FIELD_ERROR_CODES.required]: "validation.required",
+  [FIELD_ERROR_CODES.duplicate]: "recordForm.serverErrors.duplicate",
+  [FIELD_ERROR_CODES.tooLong]: "recordForm.serverErrors.tooLong",
+  [FIELD_ERROR_CODES.tooShort]: "recordForm.serverErrors.tooShort",
+  [FIELD_ERROR_CODES.tooLarge]: "recordForm.serverErrors.tooLarge",
+  [FIELD_ERROR_CODES.tooSmall]: "recordForm.serverErrors.tooSmall",
+  [FIELD_ERROR_CODES.tooMany]: "recordForm.serverErrors.tooMany",
   // Дата документа в закритому періоді (PF13, ADR-0069): помилка біля поля дати.
   period_locked: "recordForm.serverErrors.periodLocked",
 }
@@ -170,14 +176,16 @@ function useServerFieldErrors<TValues extends FieldValues>(
     const entries = Object.entries(failure.fieldErrors)
     // Фокус не ставимо: після невдалої спроби його бере зведення помилок (`FormErrorSummary`), а
     // помилку поля, якого у формі немає, — повідомлення над формою (`erp/record-form`).
-    for (const [name, code] of entries) {
+    for (const [name, sent] of entries) {
+      // Сервер зі старим написанням коду (`tooLong`) дає той самий текст (ADR-0111).
+      const code = fieldErrorCode(sent)
       const key = Object.hasOwn(SERVER_ERROR_KEYS, code)
         ? SERVER_ERROR_KEYS[code]
         : undefined
       form.setError(fieldOf(name) as Path<TValues>, {
         type: "server",
         message:
-          textOf?.(name, code) ?? t(key ?? "recordForm.serverErrors.invalid"),
+          textOf?.(name, sent) ?? t(key ?? "recordForm.serverErrors.invalid"),
       })
     }
     return entries.length > 0

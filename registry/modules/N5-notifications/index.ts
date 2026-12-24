@@ -81,13 +81,23 @@ export function createNotificationsModule({
     nav: [
       {
         id: "N5-inbox",
-        label: { uk: "Сповіщення", en: "Notifications" },
+        label: {
+          uk: "Сповіщення",
+          en: "Notifications",
+          ru: "Уведомления",
+          de: "Benachrichtigungen",
+        },
         href: paths.inbox,
         icon: MODULE_ICONS.N5,
       },
       {
         id: "N5-settings",
-        label: { uk: "Налаштування сповіщень", en: "Notification settings" },
+        label: {
+          uk: "Налаштування сповіщень",
+          en: "Notification settings",
+          ru: "Настройки уведомлений",
+          de: "Benachrichtigungseinstellungen",
+        },
         href: paths.settings,
         icon: MODULE_ICONS.N5,
       },

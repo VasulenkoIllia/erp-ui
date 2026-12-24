@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http } from "msw"
 import { setupServer } from "msw/node"
@@ -24,7 +24,11 @@ import { PeriodLockExceptions } from "@/registry/erp/period-lock-exceptions"
 import { PeriodLockSettings } from "@/registry/erp/period-lock-settings"
 import { createApiClient } from "@/registry/lib/api"
 import type { AuditEvent } from "@/registry/lib/audit"
-import { ME_QUERY_KEY, type Me } from "@/registry/lib/auth"
+import {
+  ME_QUERY_KEY,
+  type ErpAuthProvider,
+  type Me,
+} from "@/registry/lib/auth"
 import { createDataProvider } from "@/registry/lib/data-provider"
 import { addDays, todayIn } from "@/registry/lib/dates"
 import { createPeriodLockMocks } from "@/registry/lib/mock-period-lock"
@@ -35,6 +39,7 @@ import {
   signInMock,
   type MockUser,
 } from "@/registry/lib/mocks"
+import { setUserTimeZone } from "@/registry/lib/user-timezone"
 
 /**
  * Крок PF13 (ADR-0069): смуга закритого періоду, налаштування дати з причиною відкриття, роки компанії
@@ -92,7 +97,7 @@ const server = setupServer(
   ...periodLock.handlers,
 )
 
-const me = (id: string, permissions: string[]): Me => ({
+const me = (id: string, permissions: string[], timezone?: string): Me => ({
   id,
   name: id,
   email: `${id}@test.example`,
@@ -101,15 +106,26 @@ const me = (id: string, permissions: string[]): Me => ({
   companies: [],
   companyId: null,
   factors: [],
+  ...(timezone ? { timezone } : {}),
 })
 
-function renderWith(node: React.ReactNode, id = "admin", permissions = ADMIN) {
+function renderWith(
+  node: React.ReactNode,
+  id = "admin",
+  permissions = ADMIN,
+  authProvider?: ErpAuthProvider,
+  timezone?: string,
+) {
   signInMock(id)
   const queryClient = new QueryClient()
-  queryClient.setQueryData<Me>(ME_QUERY_KEY, me(id, permissions))
+  queryClient.setQueryData<Me>(ME_QUERY_KEY, me(id, permissions, timezone))
   const dataProvider = createDataProvider(createApiClient({ baseUrl: BASE }))
   const tree = (child: React.ReactNode) => (
-    <CoreAdminContext queryClient={queryClient} dataProvider={dataProvider}>
+    <CoreAdminContext
+      queryClient={queryClient}
+      dataProvider={dataProvider}
+      {...(authProvider ? { authProvider } : {})}
+    >
       {child}
     </CoreAdminContext>
   )
@@ -314,6 +330,35 @@ describe("PeriodLockSettings", () => {
     })
     expect(audit()[0]).toMatchObject({ action: "period_lock.updated" })
     expect(audit()[0]?.reason).toBeUndefined()
+  })
+
+  it("у людини інший день, ніж у компанії, — підказка з днем і поясом компанії біля дати (ADR-0112)", async () => {
+    // Пояси на 25 годин один від одного: дні різні в будь-яку мить. Пояс людини — у профілі: `useMe`
+    // бере його звідти, а без нього повертає пояс пристрою.
+    const company = {
+      company: {
+        get: () => Promise.resolve({ timezone: "Pacific/Kiritimati" }),
+      },
+    } as unknown as ErpAuthProvider
+    try {
+      renderWith(
+        <PeriodLockSettings />,
+        "admin",
+        ADMIN,
+        company,
+        "Pacific/Pago_Pago",
+      )
+      const field = await screen.findByLabelText("Закрито по")
+      await waitFor(() => {
+        expect(field).toHaveAccessibleDescription(
+          expect.stringContaining("Pacific/Kiritimati"),
+        )
+      })
+    } finally {
+      act(() => {
+        setUserTimeZone(undefined)
+      })
+    }
   })
 
   it("сьогодні закрити не можна — та сама причина, що в сервера", async () => {

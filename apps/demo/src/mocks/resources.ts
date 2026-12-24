@@ -18,6 +18,10 @@ export const MOCK_RESOURCES = [
   "organizations",
   "contacts",
   "segments",
+  "tasks",
+  "projects",
+  "deals",
+  "leads",
   "views",
   "list-settings",
   "jobs",
@@ -39,6 +43,7 @@ export const MOCK_RESOURCES = [
   "import-runs",
   "products",
   "pipeline",
+  "meetings",
   "realtime",
   "timeline",
 ]

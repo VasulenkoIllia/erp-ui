@@ -7,8 +7,8 @@ import { ConfirmDialog } from "@/registry/erp/confirm-dialog"
 import { useApiErrorMessage } from "@/registry/hooks/use-api-error-message"
 import { useCompanyId } from "@/registry/hooks/use-company"
 import { useCompanyProfile } from "@/registry/hooks/use-company-profile"
+import { useCompanyToday } from "@/registry/hooks/use-company-today"
 import { companyScope } from "@/registry/lib/company-scope"
-import { todayIn } from "@/registry/lib/dates"
 import { useFormat } from "@/registry/lib/format"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukPeriodLock } from "@/registry/lib/i18n-uk-period-lock"
@@ -18,7 +18,6 @@ import {
   type FiscalYear,
   type PeriodLock,
 } from "@/registry/lib/period-lock"
-import { useUserTimeZone } from "@/registry/lib/user-timezone"
 import { cn } from "@/registry/lib/utils"
 import { Button } from "@/registry/ui/button"
 
@@ -49,7 +48,7 @@ export function FiscalYearList({
   const Heading = headingLevel === 2 ? "h2" : "h3"
   const t = useErpUiT(ukPeriodLock)
   const format = useFormat()
-  const today = todayIn(useUserTimeZone())
+  const { today } = useCompanyToday()
   const { data: profile } = useCompanyProfile()
   const years = fiscalYears({
     startMonth: profile?.fiscalYearStartMonth,

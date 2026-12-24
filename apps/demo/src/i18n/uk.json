@@ -6,6 +6,7 @@
       "primitives": "Примітиви",
       "formats": "Мови й формати",
       "icons": "Іконки",
+      "cursors": "Курсори",
       "shortcuts": "Гарячі клавіші",
       "wizard": "Майстер",
       "importExport": "Імпорт і експорт",
@@ -25,6 +26,7 @@
       "data": "Дані й моки",
       "organizations": "Організації",
       "board": "Дошка",
+      "calendar": "Календар",
       "photos": "Фото",
       "recurrence": "Повтори",
       "security": "Безпека акаунта",
@@ -43,7 +45,12 @@
       "forms": "Форми",
       "pickers": "Вибір і реквізити",
       "invoice": "Рахунок",
-      "organization": "Організація"
+      "organization": "Організація",
+      "selection": "Перемикачі, меню й колір",
+      "lightAccess": "Доступ для свого сервера",
+      "lightLists": "Списки для свого сервера",
+      "lightAppearance": "Вигляд для свого сервера",
+      "lightBoards": "Дошка для свого сервера"
     },
     "pagesShort": {
       "appearance": "Вигляд",

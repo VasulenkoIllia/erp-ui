@@ -15,6 +15,8 @@ export const enPeriodLock = {
       "Only someone with the right to set closed periods can change them.",
     unsupported: "This app's server doesn't keep closed periods.",
     lockedThrough: "Closed through",
+    companyDay:
+      "It is {{date}} at the company: days follow its time zone ({{zone}}).",
     lockedThroughHint:
       "The last closed day. Leave empty if no periods are closed. Today stays open.",
     closeMonth: "Close {{month}}",

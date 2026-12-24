@@ -23,16 +23,16 @@ pnpm add -D tailwindcss @tailwindcss/vite
 # "paths": { "@/*": ["./src/*"] } — і в tsconfig.json, і в tsconfig.app.json (шаблон Vite ділить їх)
 npx shadcn@4.23.0 init -b base -p nova
 pnpm remove shadcn && pnpm add -D -E shadcn@4.23.0   # init кладе shadcn у dependencies з ^: CLI — для розробки, та сама версія для встановлення й оновлення (розділ 8)
-pnpm exec shadcn add VasulenkoIllia/erp-ui/base#v1.6.0
+pnpm exec shadcn add VasulenkoIllia/erp-ui/base#v1.10.0
 pnpm remove @fontsource-variable/geist   # шрифт від init: Geist тепер ставить base (@fontsource/geist)
-git add -A && git commit -m "erp-ui: base v1.6.0"   # команда кіта пише лише в чисте дерево
-node scripts/erp-ui-kit.mjs update v1.6.0 --items base,data,mocks,auth,erp/app-gate,erp/auth-routes,erp/app-shell,erp/user-menu,lib/query-client,tools/e2e
-git add -A && git commit -m "erp-ui: кіт v1.6.0"
+git add -A && git commit -m "erp-ui: base v1.10.0"   # команда кіта пише лише в чисте дерево
+node scripts/erp-ui-kit.mjs update v1.10.0 --items base,data,mocks,auth,erp/app-gate,erp/auth-routes,erp/app-shell,erp/user-menu,lib/query-client,tools/e2e
+git add -A && git commit -m "erp-ui: кіт v1.10.0"
 ```
 
 Комітів на старті два, і це навмисно: команда кіта пише лише в чисте дерево (ADR-0029, SPEC §3.3), тож перший коміт — шаблон, `init` і `base` (у ньому сама команда), другий — те, що команда поставила. Так кожна зміна кіта, і перша, і кожне оновлення, лежить окремим diff: її видно й можна відкотити, не зачепивши код проекту.
 
-Рядок `update` ставить решту кіта з тегу (розділи 4–6) і записує `kit-files.json`: список встановлених елементів, версію з SHA коміту, відбитки файлів кіта й контрольну суму. Далі нові елементи — `update v1.6.0 --add <елемент>`, оновлення — розділ 8. У `pnpm lint` проекту додайте `node scripts/erp-ui-kit.mjs check` (файли кіта в проекті не правлені) і `node scripts/erp-ui-check-tokens.mjs` (лише токени тем у коді проекту, ADR-0089).
+Рядок `update` ставить решту кіта з тегу (розділи 4–6) і записує `kit-files.json`: список встановлених елементів, версію з SHA коміту, відбитки файлів кіта й контрольну суму. Далі нові елементи — `update v1.10.0 --add <елемент>`, оновлення — розділ 8. У `pnpm lint` проекту додайте `node scripts/erp-ui-kit.mjs check` (файли кіта в проекті не правлені) і `node scripts/erp-ui-check-tokens.mjs` (лише токени тем у коді проекту, ADR-0089).
 
 Код кіта компілюється й з налаштуваннями шаблону Vite (`verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUnusedLocals`), перевірено тестовим проектом (крок 1.5b). Лінтер і форматер проекту (oxlint чи ESLint шаблону, Prettier) налаштуйте без файлів кіта (`src/components`, `src/hooks`, `src/lib`, `src/modules`, `src/styles/erp-ui`, `scripts/erp-ui-kit*.mjs`, `scripts/erp-ui-check-tokens.mjs`, `e2e/erp-ui.ts`, `docs/erp-ui`): їх перевіряє лінтер кіта, а правити їх у проекті не можна — `check` (розділ 8) не пропустить і переформатування.
 
@@ -41,7 +41,7 @@ git add -A && git commit -m "erp-ui: кіт v1.6.0"
 - `cn` у `src/lib/utils.ts` і `useResolvedTheme` у `src/hooks/`;
 - мови й форматери: `src/lib/i18n.ts` (+ рядки кіта: база `i18n-uk-base.ts`, рядки функцій `i18n-uk-*.ts`, усі разом `i18n-uk.ts`, англійські `i18n-en.ts`) і `src/lib/format.ts`;
 - вподобання вигляду `src/lib/appearance.ts` + `src/hooks/use-appearance.ts` і словник іконок `src/lib/icons.tsx`;
-- скіл для Claude Code у `.claude/skills/erp-ui/` (ядро `SKILL.md` і довідки за темами в `references/`, ADR-0089), SPEC і каталог у `docs/erp-ui/`;
+- скіл для Claude Code у `.claude/skills/erp-ui/` (ядро `SKILL.md` і довідки за темами в `references/`, ADR-0089), SPEC, каталог і довідник API у `docs/erp-ui/`;
 - команду кіта `scripts/erp-ui-kit.mjs` (+ `erp-ui-kit-lib.mjs`, `erp-ui-kit-deps.mjs`, `erp-ui-kit-manifest.mjs`, `erp-ui-kit-changelog.mjs`): оновлення й перевірка файлів кіта (розділ 8, ADR-0029, ADR-0078);
 - перевірку `scripts/erp-ui-check-tokens.mjs [теки…]` (без аргументів — найближча тека `src` над файлом `tailwind.css` з `components.json`, без неї тека самого файла, без `components.json` — `src`; Next.js без `src` називає теки аргументами; стилі поза проектом, як `../../packages/ui/…` у монорепо, — помилка, тоді теки коду — аргументами; ADR-0096): сирі кольори, стандартна палітра Tailwind, довільні розміри в класах і рух поза токенами у файлах `.ts`, `.tsx`, `.js`, `.jsx`, `.css`; згенеровані палітри `…/styles/erp-ui/themes.css` пропускає, виняток для рядка — коментар `erp-ui: allow-raw-value — <причина>`; тека, якої немає, чи тека без таких файлів — помилка (ADR-0089).
 
@@ -80,7 +80,7 @@ repo/
 
 Проект без модулів кіта, шару даних і входу кіта — свій API, своя сесія, свої ролі — бере лише легкий набір: ці елементи й усі `ui/*` не ставлять ra-core і react-router. Перелік — [`CATALOG.md`](CATALOG.md), «Легкий набір»; що в ньому не з'являтиметься ra-core, перевіряє CI кіта (задача «легкий набір»: чистий проект ставить набір, збирає з базою `/new/` і відкриває сторінки в браузері).
 
-- **Старт** — як у розділі 1, без запобіжника `VITE_BACKEND` (моків кіта немає) і з іншим списком: `update v1.6.0 --items base,erp/app-shell,erp/user-menu,erp/page-state,erp/data-table,erp/form-field,erp/form-select,erp/auth-card,erp/login-form`; решта набору — `--add` за потребою. i18next лишається (SPEC §11): `main.tsx` — як у розділі 1, без моків.
+- **Старт** — як у розділі 1, без запобіжника `VITE_BACKEND` (моків кіта немає) і з іншим списком: `update v1.10.0 --items base,erp/app-shell,erp/user-menu,erp/page-state,erp/data-table,erp/form-field,erp/form-select,erp/auth-card,erp/login-form`; решта набору — `--add` за потребою. i18next лишається (SPEC §11): `main.tsx` — як у розділі 1, без моків.
 - **Вхід** — `LoginForm` з `erp/login-form` у картці `AuthCard` з `erp/auth-card`. Запит, сесію й перехід після входу робить проект; форма перевіряє поля, тримає кнопку зайнятою й показує причину відмови своїм текстом мовою інтерфейсу. Перше поле — логін (за замовчуванням) чи `identifier="email"`; посилання «Забули пароль?» — `forgotPassword`.
 
 ```tsx
@@ -168,9 +168,188 @@ export function InvitePage() {
 }
 ```
 
-- **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, мову — зберегти в себе (`onLanguageChange`, ADR-0098).
+- **Причина відмови решти вікон** (ADR-0119) — той самий `AuthFormFailure` (тип живе в `@/lib/auth-failure`): `credentials` чи `codeInvalid` — помилка під полем пароля чи коду, `rateLimited` із секундами — відлік на кнопці, решта — банером або сповіщенням. Елементи — `--add erp/challenge-form,erp/reauth-prompt,erp/totp-setup,erp/session-list,erp/session-timeout,ui/sonner`, `<Toaster />` один раз у корені застосунку: без нього відмови «Вийти» не видно, і людина думатиме, що вийшла; усі стани — у демо, «Доступ для свого сервера».
+- **Код після пароля** — `ChallengeForm` з `erp/challenge-form` у тій самій `AuthCard`, коли сервер на вхід відповів «потрібен код». Застосунок і резервні коди без SMS і листів: `challenge={{ method: "totp", methods: ["totp", "backup_code"], secondFactor: true }}`, без `onSend`. `onVerify(method, code, trustDevice)` — запит проекту, після успіху він сам переходить далі; `trustedDeviceDays` (без нього прапорця немає) — «Запам'ятати цей пристрій»; `rateLimited` без секунд — «Почніть вхід спочатку», тож дайте `onRestart`. Сервер: код приймає один раз, сесію видає лише після коду, а ліміт спроб — на обліковий запис і на адресу, а не на один вхід (інакше хто знає пароль, входить знову й перебирає далі). «Запам'ятати пристрій» — окрема cookie `HttpOnly` з випадковим значенням, прив'язана до людини, зі строком; зміна пароля чи другого кроку її гасить.
+- **Пароль ще раз перед чутливою дією** (показати пароль зі сховища, увімкнути чи вимкнути другий крок, видалити) — `useReauthPrompt` з `erp/reauth-prompt`: сервер відповідає «підтвердьте, що це ви», діалог питає пароль (з `hasTotp` — чи код), дія повторюється один раз.
+
+```tsx
+import { useReauthPrompt } from "@/components/erp/reauth-prompt"
+import { isReauthCancelled } from "@/lib/auth-failure"
+
+// Помилка вашого API-клієнта; функція — поза компонентом.
+const needsReauth = (error: unknown) => error instanceof HttpError && error.code === "reauth_required"
+
+const { guard, dialog } = useReauthPrompt({
+  needsReauth,
+  hasTotp: me.hasTotp,
+  // failureOf — з прикладу входу; на хибний код — { kind: "codeInvalid" }
+  onConfirm: async (proof) => {
+    const res = await postJson("/api/auth/confirm", proof) // { password } або { code }
+    return res.ok ? undefined : failureOf(res)
+  },
+})
+const reveal = async (id: number) => {
+  try {
+    setSecret(await guard(() => fetchSecret(id)))
+  } catch (error) {
+    if (!isReauthCancelled(error)) showError(error) // «Скасувати» — не збій
+  }
+}
+return <>{/* екран */}{dialog}</>
+```
+
+- **Захищає сервер, а не діалог:** маршрут чутливої дії сам перевіряє, що підтвердження в цій сесії було щойно (кілька хвилин). Маршрут підтвердження має той самий ліміт спроб, що вхід, на обліковий запис і на адресу: інакше з чужої відкритої сесії перебирають пароль чи код. Пароль іде на сервер разом із дією — сам діалог `ReauthPrompt` з `lockWhileBusy`, дія — в `onConfirm`: поки сервер відповідає, вікно не закрити.
+- **Застосунок кодів** — `TotpSetupDialog` (QR, ключ вручну, поле коду) і `BackupCodesDialog` (резервні коди один раз) з `erp/totp-setup`; кнопки «Увімкнути» й «Вимкнути» у профілі ставите ви; увімкнення, вимкнення й нові резервні коди — через `guard`: інакше чужий із відкритої сесії прив'яже свій застосунок. `setup` — `{ secret, uri }` зі свого сервера, QR малюється в браузері. Сервер вмикає другий крок лише після правильного коду, резервні коди зберігає хешами.
+- **Де виконано вхід** — `SessionList` з `erp/session-list`: `sessions` (поточна — першою, `current: true`; `undefined` — вантажиться), `onEnd`, `onEndOthers`, `onEnded` — перечитати список. Адміністратору для співробітника — той самий список з `owner="other"`, без права — `deniedReason`. Сервер завершує сесію одразу, а не лише ховає її зі списку; чужу — лише на запит адміністратора. `id` у списку — окремий номер, а не значення cookie сесії: інакше список віддає чужі сесії.
+- **Автовихід** — `SessionTimeout` з `erp/session-timeout`, один раз усередині брами входу, не на сторінці входу: `idleMinutes` — бездіяльність по всіх вкладках разом, `expiresAt` — кінець сесії на сервері (ISO; якщо сервер віддає секунди — `new Date(Date.now() + seconds * 1000).toISOString()`, тож різниця годинників не заважає), `onExtend` — запит, що подовжує сесію, `onSignOut` — вийти на сервері й перейти на вхід (на `!res.ok` — кинути помилку: людина побачить «Не вдалося вийти»), `onExpire` — одразу прибрати дані з екрана й показати вхід і, не чекаючи, надіслати вихід на сервер: без нього cookie лишається чинною. Після входу — `broadcastAuthEvent({ type: "login" })` з `@/lib/session`: від нього рахується бездіяльність (форми кіта позначають вхід самі, вхід через провайдера чи своя форма — ні); після виходу — `{ type: "logout" }`, інші вкладки чують його через `subscribeAuthEvents`. Строк бездіяльності тримає й сервер: у браузері це лише зручність.
+- **Брама й ролі — у проекті.** Запит профілю (`/api/me`): 401 — на `/login`, поки вантажиться — `LoadingFallback`, збій — `PageState` з `onRetry` і `headingLevel={1}` у `PageStateMain` (усе з `erp/page-state`). Пункти навігації за роллю — у `nav` для `AppShell`; меню користувача — `UserMenu` з `onSignOut` проекту, пункти палітри й щільності проект може сховати, «Як у проекті» — увімкнути (`showProjectPalette`, ADR-0121), мову — зберегти в себе (`onLanguageChange`, ADR-0098).
 - **Поля форми** — `FormField` з `erp/form-field` (react-hook-form + zod, розділ 3). `UnsavedChangesGuard` з `erp/form` тягне ra-core: у легкому проекті — без нього чи свій `beforeunload`. `FormSelect` без `FormField` — з `aria-label` (тип вимагає назву).
-- **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список (`hooks/use-windowed-list`) потребує шару даних кіта, вибір рядків (`hooks/use-row-selection`) — `@tanstack/react-query`: обидва поза легким набором.
+- **Таблиця** — `DataTable` з `rows` (розділ 2, «Малий список»); сортування — `DataTableSort` (`{ field, order: "ASC" | "DESC" }`) з `lib/data-table-core`, `getRowId` — рядок (`String(row.id)`). Великий список вікнами (`hooks/use-windowed-list`) потребує шару даних кіта: у легкому наборі — сторінки (`pagination`).
+- **Список, з яким працюють** (ADR-0120) — вкладки з числами, фільтри, масова дія, пошук запису й закріплення: `--add erp/status-tabs,erp/list-filters,erp/selection-action,erp/record-lookup,erp/pin-button,hooks/use-list-state,hooks/use-row-selection,ui/sonner`. Усі стани — у демо, «Списки для свого сервера». Підсумок масової дії й збій закріплення — сповіщення: `<Toaster />` з `ui/sonner` один раз у корені застосунку, без нього їх не видно.
+- **Довідник для пошуку** — `RecordSource` з `lib/record-source`, один на довідник, константою поза компонентом: ним користуються і поле, і фільтр.
+
+```tsx
+// getJson — ваш помічник над fetch: на !res.ok кидає помилку, а TypeError від fetch не перехоплює.
+interface Client { id: number; name: string; code: string }
+
+export const CLIENTS: RecordSource<Client> = {
+  search: (query, { limit, signal }) =>
+    getJson(`/api/clients?${new URLSearchParams({ q: query, limit: String(limit) })}`, signal), // { records, total? }
+  load: (ids, { signal }) =>
+    getJson(`/api/clients?${new URLSearchParams(ids.map((id) => ["id", id]))}`, signal), // Client[]; видаленого немає
+  label: (client) => client.name,
+  description: (client) => client.code,
+}
+
+<RecordLookup source={CLIENTS} label="Клієнт" value={clientId} onValueChange={setClientId}
+  create={{ onCreate: (text) => openClientForm(text) }} />
+```
+
+- **Пошук запису** — `RecordLookup` з `erp/record-lookup`: `value` — `id` як у вашій базі (число лишається числом). `limit` — скільки варіантів просить поле (20): сервер має дотримати його й на порожній текст віддати перші записи; `total` потрібен для «Показано 20 з 134». Передавайте `signal` у `fetch`: відповідь на старий текст скасовується. «Створити «…»» (`create`) відкриває вашу форму, а новий запис ви ставите самі: `value` і `record` (тоді підпис видно без запиту); без права — `create.deniedReason`. У формі — всередині `FormField`, як решта полів. Довідник залежить від компанії чи виду — `key={companyId}` на полі й на `ListFilters`: той самий `id` там означає інший запис.
+- **Стан списку в адресі** — `useListState` з `hooks/use-list-state`: вкладка, фільтри й сортування переживають оновлення сторінки, «Назад» і надіслане посилання. `params` і `onParamsChange` — від вашого роутера, `views: []` — без збережених видів; `tabs`, `filters`, `defaults` — константами чи в `useMemo`. Номера сторінки в адресі немає: тримайте його в стані й скидайте на першу зі зміною фільтра.
+
+```tsx
+const [params, setParams] = useSearchParams()
+const list = useListState({ params, onParamsChange: setParams, defaults: DEFAULTS, tabs: TABS, filters: FILTERS, views: [] })
+const { state, queryFilter } = list // queryFilter = фільтри панелі й фільтр вкладки
+const query = toSearchParams({ // lib/api: status=overdue&client=17&date_gte=2026-01-01&sort=-date&page=2
+  filter: queryFilter,
+  sort: [{ field: state.sort.field, order: state.sort.order === "DESC" ? "desc" : "asc" }],
+  page,
+})
+
+<StatusTabs label="Стан рахунку" tabs={TABS} value={state.tab} onValueChange={list.setTab} counts={data?.counts} />
+<ListFilters filters={FILTERS} value={state.filter} onValueChange={list.setFilter} searchPlaceholder="Номер" />
+```
+
+- **Фільтри** — `ListFilters` з `erp/list-filters`; види (`kind`): `options` (варіанти), `date-range` (`date_gte`, `date_lte`), `money-range` (копійки, `amount_gte`, `amount_lte`) і `lookup` — запис із `source` вашого довідника. Значення приходять з адреси, тобто від людини: сервер перевіряє назви полів, типи й права, а не довіряє їм.
+- **Вкладки з числами** — `StatusTabs`: `counts` (`{ all: 57, overdue: 12 }`) рахує сервер за фільтрами панелі без фільтра вкладки (`state.filter`, не `queryFilter`); числа ще немає — видно лише назву.
+- **Масова дія** — `useSelectionAction` з `erp/selection-action`. Сервер відповідає одразу з підсумком: скільки змінено і які записи — ні, з причиною.
+
+```tsx
+const selection = useRowSelection([queryFilter]) // інший фільтр — вибір знімається
+const pay = useSelectionAction({
+  selection,
+  filter: queryFilter,
+  label: "Позначити оплаченими",
+  texts: {
+    title: (_, value) => `Позначити оплаченими: ${value}?`,
+    description: "Клієнти побачать, що рахунок оплачено.",
+    confirm: (_, value) => `Позначити ${value}`,
+  },
+  onRun: async (target) => { // { ids } або { filter, exclude } — «Вибрати всі 57»
+    const res = await postJson("/api/invoices/mark-paid", target)
+    if (!res.ok) return listFailureOf(res) // RequestFailure: { kind: "server" } чи { kind: "message", message }
+    const result = await res.json() // { succeeded: 10, failures: [{ reason: "Вже оплачено", items: [{ id: 3, title: "Р-0003" }] }] }
+    await reload().catch(showListError) // дію вже виконано: збій перечитування — не «Не вдалося виконати»
+    return result
+  },
+})
+
+<DataTable selection={selection} rowLabel={(row) => row.number} bulkActions={pay.button} … />
+{pay.dialog}
+```
+
+- **Відмова — лише коли нічого не змінено.** Кинута помилка чи `RequestFailure` з `onRun` і `onPinnedChange` лишає вікно відкритим і пропонує повторити; на `!res.ok` повертайте чи кидайте її завжди. Поки сервер відповідає, вікно не закрити, тож дайте запитові межу часу (`signal: AbortSignal.timeout(60_000)`). Після неї дія на сервері могла й виконатись: перехопіть `TimeoutError`, перечитайте список і поверніть `{ kind: "message", message: "Сервер не відповів вчасно. Перевірте список, перш ніж повторити" }`.
+- **Що має робити сервер масової дії**: перевірити права на кожен запис; `{ filter, exclude }` перетворити на записи сам, тим самим розбором, що й список, а на незнайомий ключ фільтра відмовити (422): пропущений ключ змінив би більше записів, ніж підтвердила людина; мати межу кількості (понад неї — `{ kind: "message" }` з поясненням); на повтор того самого запиту відповісти «вже зроблено», а не змінити вдруге. `reason` у невдачах — текст мовою інтерфейсу (сервер віддає код, переклад — у проекті). Без причин — `{ succeeded, failed }`: видно лише числа. Дія на хвилини (тисячі листів) — не сюди: фонова задача з прогресом є лише на шарі даних кіта (ADR-0066).
+- **Закріплення** — `PinButton` з `erp/pin-button` чи колонка `usePinButtonColumn(button)` (`button` — у `useCallback`) першою в `columns`, з `isPinned` у `DataTable`. `onPinnedChange` зберігає й перечитує список; закріплені першими ставить сервер, а малому списку на клієнті — `pinnedFirst(records, pins)` з `lib/pins`. Свою межу поверніть текстом: `{ kind: "message", message: "Можна закріпити не більше 10" }`.
+- **Палітра проекту** (ADR-0121) — адміністратор обирає одну з п'яти палітр для всіх: `--add erp/project-palette,ui/sonner`, `<Toaster />` у корені (без нього не видно, чи збереглась палітра). Усі стани — у демо, «Вигляд для свого сервера».
+
+```tsx
+// Корінь застосунку, один раз: палітра для всіх, хто не обрав собі іншу. Вона потрібна й на сторінці входу, тож
+// віддавайте її без входу; якщо маршрут закритий — сторінку входу малює палітра, яку браузер запам'ятав.
+const { settings, isError, reload } = useSettings() // ваш запит; settings: undefined — ще вантажиться
+useProjectPalette(settings ? (settings.palette ?? null) : undefined)
+
+// Сторінка налаштувань, у вашій картці чи розділі з заголовком
+<ProjectPalette
+  value={settings ? (settings.palette ?? null) : undefined}
+  isError={isError} // без нього збій запиту — вічний скелетон
+  onRetry={reload}
+  onSave={async (palette) => {
+    const res = await putJson("/api/settings/palette", { palette })
+    if (!res.ok) return listFailureOf(res) // RequestFailure; без цього відмову сервера сприйнято як успіх
+    await reload().catch(showError)
+  }}
+  deniedReason={isAdmin ? undefined : "Доступно для ролі «Адміністратор»"}
+/>
+```
+
+- `undefined` — налаштування ще вантажаться: лишається палітра з минулого разу. `null` — палітру не обирали: діє типова з `initAppearance`. Сервер, що пропускає порожнє поле, дає `undefined`, тому `?? null`.
+- Вибір палітри проекту видно одразу, але лише в того, хто обирає, і лише до «Скасувати» чи переходу. Адміністраторові зі своєю палітрою розділ пояснює, чому зміни не видно, і пропонує повернутися до палітри проекту. `<Toaster />` з `ui/sonner` — у корені: «Палітру проекту збережено» — сповіщення.
+- Меню людини: `<UserMenu showProjectPalette … />` додає «Як у проекті» першим у список палітр. Якщо ви зберігаєте вподобання людини на сервері, беріть `getChosenAppearance()` з `@/lib/appearance`: палітри там немає — значить «Як у проекті». Прочитали вподобання із сервера, а палітри в них немає — `resetAppearance("palette")`: інакше другий пристрій лишить стару й поверне її на сервер. На вході кіта (`syncPreferences`) це робить сам кіт, а пункт — `showCompanyPalette`, «Як у компанії» (розділ 5).
+- Щоб сторінка не блимала типовою палітрою, скрипт в `index.html` — із розділу 4 (рядок `erp-ui:project-palette`). Типову палітру не «Сапфір» пишіть і там, і в `initAppearance({ ...DEFAULT_APPEARANCE, palette: "teal" })`.
+- Сервер палітри: одне поле на проект, значення — одна з назв `PALETTES` (`sapphire`, `graphite`, `indigo`, `teal`, `terracotta`; перевірка — `z.enum(PALETTES)` з `lib/appearance-core`), змінює лише адміністратор. Вибір у своїй формі чи майстрі — `PalettePicker` з `erp/palette-picker`.
+- **Дошка, де колонки змінює людина** (ADR-0122) — `Kanban` з `erp/kanban` і `columnsEdit`: `--add erp/kanban,ui/sonner`, `<Toaster />` один раз у корені застосунку. Без нього людина не побачить, чому колонка стрибнула назад. Живий приклад — у демо, «Дошка й календар для свого сервера».
+
+```tsx
+<Kanban
+  columns={board.columns.map((column) => ({ ...column, cards: cardsOf(column.id) }))} // { id, label, cards }
+  getCardId={(card) => card.id}
+  renderCard={(card) => <KanbanCard label={card.title}>{card.title}</KanbanCard>}
+  columnsEdit={{
+    onAdd: (label) => save("POST", "/api/columns", { label }),
+    onRename: (id, label) => save("PATCH", columnUrl(id), { label }),
+    onMove: (id, index) => save("PATCH", columnUrl(id), { index }), // нове місце, від 0
+    onDelete: (id, moveTo) => save("DELETE", `${columnUrl(id)}?moveTo=${encodeURIComponent(moveTo)}`),
+    deniedReason: canEdit ? undefined : "Колонки змінює керівник",
+  }}
+  … // label, narrow, drag — як без columnsEdit
+/>
+
+const columnUrl = (id: string) => `/api/columns/${encodeURIComponent(id)}`
+
+async function save(method: string, url: string, body?: unknown) {
+  const res = await sendJson(method, url, body) // з межею часу: signal: AbortSignal.timeout(15_000)
+  // Зміну вже збережено чи відхилено: збій перечитування — не відмова. Текст — «Дошку не оновлено, перезавантажте сторінку»
+  await reload().catch(showReloadError)
+  if (!res.ok) return listFailureOf(res) // RequestFailure: колонка повернеться на місце, причина — людині
+}
+```
+
+- Дія без своєї функції не показується: лише `onRename` — у меню «⋯» колонки буде лише «Перейменувати». Колонку тягнуть за назву; без миші — «Перемістити ліворуч» і «праворуч» у меню. Новий порядок видно одразу, тож перечитайте `columns` до кінця `onMove`, інакше колонка на мить стрибне назад. Перечитуйте й після відмови: можливо, колонку вже видалив колега.
+- Поки колонки не прочитано чи читання впало, показуйте `SectionSkeleton` чи `PageState` з повтором (обидва — `erp/page-state`) замість `Kanban`: порожній `columns` — це дошка без колонок, вона пропонує додати першу. Запит без межі часу лишає вікно видалення зайнятим, доки сервер не відповість.
+- Сервер колонок: перевіряє право й назву (порожня, задовга, така вже є — текстом у `{ kind: "message" }`), порядок зберігає для всіх. Видалення — однією транзакцією з перенесенням **усіх** карток колонки в `moveTo`, і тих, яких на дошці не видно через фільтр чи «Показати ще»; останню колонку видаляти відмовляє. `moveTo` чи сама колонка вже зникли (змінив колега) — відмова з поясненням, а не картки без колонки.
+- **Подія з порожнього місця календаря** (ADR-0122) — `EventCalendar` з `erp/event-calendar` і `onCreate`: клік по порожньому дню чи годині, а без миші — кнопка в панелі.
+
+```tsx
+const [slot, setSlot] = useState<CalendarSlot>() // { date, time, allDay } з lib/calendar-events
+const createButton = useRef<HTMLElement | null>(null)
+
+<EventCalendar
+  onCreate={(next) => {
+    createButton.current = document.activeElement as HTMLElement | null // кнопка панелі: сюди поверне фокус форма
+    setSlot(next)
+  }}
+  createLabel="Нова зустріч"
+  createDenied={canCreate ? undefined : "Зустрічі створює керівник"} // кнопка з причиною, клік нічого не робить
+  … // label, events, timeZone, onRangeChange
+/>
+{slot ? <MeetingDialog slot={slot} finalFocus={createButton} onClose={() => setSlot(undefined)} /> : null} // ваша форма, finalFocus — у DialogContent
+```
+
+- `date` і `time` — готові значення `DateInput` і `TimeInput` у поясі календаря (`timeZone`); на сервер мітку робить `instantIn(date, time, timeZone).toISOString()` з `lib/dates`. `time` порожній, коли людина вибрала лише день (клік у місяці, кнопка): `instantIn` без часу кидає помилку, тож спершу спитайте час у формі або збережіть подію на весь день (`start: date`, `allDay: true`). Кнопка дає сьогодні, а якщо відкрито інший період — його перший день.
+- **Перемикач, меню й колір** (ADR-0118) — теж без ra-core: `SegmentedControl` з `erp/segmented-control` («Таблиця | Дошка», «Відкрито | Лише читання | Закрито»), меню правим кліком `ContextMenu` з `ui/context-menu` (лише повторює дії видимої кнопки «⋯»), колір із даних `DataColorDot`, `DataColorBadge` з `erp/data-color` і вибір `DataColorPicker` з `erp/data-color-picker` (розділ 7), поле часу `TimeInput` з `erp/date-input`, суми знаком валюти — `setCurrencyDisplay("symbol")` (розділ 3).
 - **Екран не в корені сайту** (старий екран лишається на `/`): `base: "/new/"` у `vite.config.ts`, роутер — `createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, "") })`, посилання оболонки — `renderLink={(href) => <Link to={href} />}` з адресами без бази (`/suppliers`). Ассети, шрифти й англійські рядки кіта йдуть від бази самі; сервер віддає `index.html` на будь-яку адресу під `/new/`. Поза набором абсолютна адреса лишається у фонового файла push (`/erp-ui-push-sw.js`, ADR-0046).
 - **Модулі згодом** — сервер під контракт кіта (розділ 5) чи адаптер (розділ 5, «Наявний бекенд через адаптер»).
 
@@ -184,7 +363,9 @@ export function InvitePage() {
   сторінці, поки поле видно й не за відкритим вікном; текст, вставлений у поле вводу, лишається тексту. Кожне фото
   обрізається рамкою: мишею, дотиком, двома кутами чи з клавіатури. Порядок — кнопки «Раніше» і «Пізніше» під вибраним
   фото чи перетягування мініатюр; перше фото — головне, з позначкою «головне» (ADR-0103). Власний стан замість
-  `usePhotoChoice` додає `move(url, index)` (чиста `movePhoto` з `@/lib/photo-choice`).
+  `usePhotoChoice` додає `move(url, index)` (чиста `movePhoto` з `@/lib/photo-choice`). Кнопки поля стоять одразу під
+  фото й мініатюрами, підказки (`hint`, «Обведіть…», «На виході…», межа) — під кнопками й лишаються описом поля
+  (ADR-0108): `hint` пишіть коротким, одним рядком.
 - **Запит** — `settled()` дочікується фото, що ще читаються, `encodeChosenPhoto` з `@/lib/photo-choice` дає JPEG (довша
   сторона до 1024 px, прозоре на білому), `blobToDataUrl` з `@/lib/photo-frame` — `data:` для JSON (API з
   `multipart/form-data` краще отримує сам `Blob`). Іншу довшу сторону передайте обом: `encodeChosenPhoto(photo,
@@ -223,17 +404,23 @@ export function SearchForm({ onSearch }: { onSearch: (images: string[]) => Promi
 - **Фото товару** — `PhotoGallery` з `erp/photo-gallery`: `photos={[{ sources: [свояКопія, посиланняПостачальника],
   href: велике }]}`, `name` (опис фото), `badge` (місце в результатах). Джерела пробуються по черзі; жодне — «Фото не
   завантажилось», порожній список — «Без фото». Чужі адреси — з `referrerPolicy="no-referrer"`; CSP `img-src` має
-  дозволяти їхнє походження (`https:`) і `blob:`.
+  дозволяти їхнє походження (`https:`) і `blob:`. Вигляд — параметрами, а не класами по розмітці (ADR-0106):
+  `surface="white"` — біла плитка й у темній темі (фото постачальників на білому тлі), `aspect="4/3"` — нижча рамка,
+  `thumbSize="lg"` — мініатюри 56 px; мініатюри мають `data-slot="photo-gallery-thumb"`. Посилання на сторінку
+  постачальника — іконка `ACTION_ICONS.external`.
 - **Сітка** — `ProductGrid` з `erp/product-grid`: `items`, `getKey`, `renderItem` через `useCallback` (інакше сотня карток
   перемальовується з кожною літерою в полі пошуку), `label`, `loading`. Картка — `ProductCard` зі слотами `photo`,
   `eyebrow`, `title`, `description`, `prices`, `badges`, `variants`, `actions`; варіанти — `ProductVariants` з колонками
-  `{ id, header, value, numeric?, keep? }`: таблиця малюється при відкритті, порожні колонки сховано. Порожній результат —
-  `PageState kind="empty" compact` замість сітки.
+  `{ id, header, value, numeric?, keep? }`: таблиця малюється при відкритті, порожні колонки сховано. Типово таблиця
+  розгортається в картці й картка займає дві колонки сітки; `display="sheet"` відкриває її в бічній панелі (заголовок
+  `title`, рядок `description`, під таблицею — `children`), і картки ряду лишаються однакові. Зміна адреси закриває
+  панель: «Назад» закриває її й веде на попередню адресу, як і без панелі. Порожній результат — `PageState kind="empty"
+  compact` замість сітки.
 
 ## 2. Компоненти
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add ui/button,ui/dialog
+node scripts/erp-ui-kit.mjs update v1.10.0 --add ui/button,ui/dialog
 npx shadcn@latest list VasulenkoIllia/erp-ui              # усе, що є
 npx shadcn@latest search VasulenkoIllia/erp-ui -q таблиця  # пошук
 ```
@@ -245,7 +432,7 @@ npx shadcn@latest search VasulenkoIllia/erp-ui -q таблиця  # пошук
 - таблиця — `erp/data-table` з `rows` (поточна сторінка; `undefined` — ще вантажиться) і, за потреби, `pagination` замість `list`: ті самі стани, сортування й картки на телефоні (`cardsBelow`);
 - вибір файла — `erp/file-drop`: кнопка й перетягування, тип і розмір перевіряються біля поля; кілька фото з
   обрізанням — `erp/photo-input` (розділ 1, «Фото»);
-- вибір з короткого списку — `erp/form-select` у `FormField` чи без форми (`aria-label` чи `id` під свій `<label>`); значення — рядок чи число (id з бази), що в `items`, те й прийде в `onValueChange`: `<FormSelect<number | null> …>` (ADR-0099).
+- вибір з короткого списку — `erp/form-select` у `FormField` чи без форми (`aria-label` чи `id` під свій `<label>`); значення — рядок чи число (id з бази), що в `items`, те й прийде в `onValueChange`: `<FormSelect<number | null> …>` (ADR-0099). Вибраний варіант зник зі списку (колега вимкнув запис довідника) — значення лишається з поміткою «немає в списку», і форма його збереже: чи приймати вимкнене, вирішує сервер. Запис, відкритий уже з таким значенням, дає його назву сам: `missingLabel={lead.sourceName}`, інакше видно саме значення (ADR-0124). `ui/select` напряму теж не змінює значення сам, але помітки не показує.
 
 ## 3. Мови й формати
 
@@ -259,10 +446,12 @@ import uk from "@/i18n/uk.json"
 initAppearance() // палітра, тема, щільність, сайдбар і мова з кешу (на сервері — PF11)
 const i18n = createI18n({
   language: getAppearance().language,
+  // Мови проекту (ADR-0110), якщо потрібні не всі чотири: languages: ["uk", "en"]. Українська — завжди.
   resources: {
     uk: { app: uk },
     // Інші мови — окремим чанком: у пам'яті лише мова інтерфейсу (ADR-0009).
     en: () => import("@/i18n/en.json").then((m) => ({ app: m.default })),
+    // ru і de — так само, якщо проект їх має (ADR-0110): ru: () => import("@/i18n/ru.json")…
   },
   defaultNamespace: "app",
 })
@@ -270,11 +459,12 @@ syncLanguage(i18n)
 await whenI18nReady(i18n) // перший кадр — уже потрібною мовою, без проблиску української
 ```
 
-- Рядки компонентів кіта (простір імен `erp-ui`) підключаються самі: на старті українська база (`i18n-uk-base`: каркас застосунку й загальні рядки компонентів), рядки функції приходять разом із її компонентом (ADR-0094), англійські довантажуються цілими, коли потрібні. `changeLanguage` чекає на рядки, тож мова перемикається вже з перекладами. Перевизначити рядок: `i18n.addResourceBundle("uk", "erp-ui", { common: { close: "Закрити вікно" } }, true, true)`; так само й рядок функції: її частина доливається пізніше й доданого не перезаписує. Для інших мов — лише після того, як мову завантажено (`await i18n.loadLanguages("en")`): раніше доданий бандл позначить простір імен готовим, і кіт свої рядки цієї мови не довантажить.
+- Рядки компонентів кіта (простір імен `erp-ui`) підключаються самі: на старті українська база (`i18n-uk-base`: каркас застосунку й загальні рядки компонентів), рядки функції приходять разом із її компонентом (ADR-0094), англійські, російські й німецькі довантажуються цілими, коли потрібні. `changeLanguage` чекає на рядки, тож мова перемикається вже з перекладами. Перевизначити рядок: `i18n.addResourceBundle("uk", "erp-ui", { common: { close: "Закрити вікно" } }, true, true)`; так само й рядок функції: її частина доливається пізніше й доданого не перезаписує. Для інших мов — лише після того, як мову завантажено (`await i18n.loadLanguages("en")`): раніше доданий бандл позначить простір імен готовим, і кіт свої рядки цієї мови не довантажить.
 - Рядок функції кіта у своєму коді (наприклад, `roles.title`, `audit.categories.*`, `filterBar.*` чи `recordForm.*`) — передайте її частину в хук: `const t = useErpUiT(ukRoles)`, частина — `import { ukRoles } from "@/lib/i18n-uk-roles"`. Файл частини — за розділом ключа, див. `src/lib/i18n-uk-*.ts`. Без цього на сторінці, яку відкрили першою, видно ключ замість тексту; у режимі розробки (`pnpm dev`, тести Vitest) консоль один раз на ключ пише, якої частини бракує: «рядка «roles.title» немає в пам'яті… useErpUiT(ukRoles) з @/lib/i18n-uk-roles». Виклик із `defaultValue` не попереджає, у продакшн-збірку попередження не потрапляє. Так само, коли ваш компонент дає `t` помічнику кіта з рядками функції: `deviceLabel` бере `ukSecurity`, `partyClause` — `ukPrint`, `documentTemplateVariables` — `ukDocumentGenerator`, `ukParty` і `ukPrint`. У тесті без компонента частину додає `addStrings(i18n, ERP_UI_NAMESPACE, ukRoles)`. Рядки бази (`common`, `pageState`, `apiErrors`, `forms`, `validation`, `dates`, `confirm`, `dataTable`…) беруться, як і раніше, `useErpUiT()`.
 - Рядки проекту можна ділити так само (за бажанням): у `src/i18n/uk.json` — шапка застосунку, тексти сторінки — свій `src/i18n/uk/orders.json` з тими самими ключами, а сторінка підключає його `useStrings("app", ukOrders)` до першого `t()`. Тоді тексти сторінки приходять із її чанком, а не на старті. Англійські лишаються одним файлом. Зразок — `apps/demo/src/i18n/pages.ts` і `useDemoTranslation` у репозиторії erp-ui, тип ключів зі злиття частин — `apps/demo/src/i18n/i18next.d.ts`.
 - Мова не довантажилась (офлайн): два повтори, далі запасна українська й `<html lang="uk">`; наступний `changeLanguage` пробує знову. Скажіть про це людині, поки `toLanguage(i18n.language) !== toLanguage(i18n.resolvedLanguage)`: сповіщення з «Повторити» (`i18n.changeLanguage(i18n.language)`), зразок — `apps/demo/src/i18n/fallback-notice.ts` у репозиторії erp-ui.
-- Множина — ключі `_one/_few/_many/_other` для uk і `_one/_other` для en: `t("invoices", { count })`.
+- Мови інтерфейсу (ADR-0110): `uk`, `en`, `ru`, `de` (`LANGUAGES`). Мови проекту — `languages` у `createI18n`: їх показують меню користувача, форма мови документів компанії (A1) і `getLocales` ra-core, інших мов i18next не вантажить; українська — завжди, без опції — усі чотири. Свій перемикач мови бере перелік із `useProjectLanguages()` (поза React — `projectLanguagesOf(i18n)`), а позначену мову — `projectLanguage(appearance.language, languages)` з `useAppearance()`. Збережена мова, якої немає серед мов проекту (у браузері чи у вподобаннях PF11), показується українською, а сам вибір кіт не переписує; клік людини по позначеній мові в меню стає її новим вибором. Одна мова проекту — пункту «Мова» в меню немає. Рядки кіта й модулів кіта є всіма чотирма (модуль — `i18n/<мова>.json`); рядки проекту без перекладу в ru і de показуються запасною українською. Свій `Record<Language, …>` (назви документа, словники) тримає всі чотири мови або бере `Partial`. Сума прописом — лише `uk` і `en`: `amountInWords` бере `WordsLanguage`, мову інтерфейсу чи документа звужує `isWordsLanguage`; документ ru чи de друкує суму цифрами (`hasCurrencyWords` — `false`).
+- Множина — ключі за мовою: `_one/_few/_many/_other` для uk і ru, `_one/_other` для en і de: `t("invoices", { count })`. Перевіряйте на 1, 2, 5, 11, 21, 22, 25, 101.
 - Типізовані ключі — оголошення `CustomTypeOptions` у проекті (приклад — `apps/demo/src/i18n/i18next.d.ts` у репозиторії erp-ui).
 - Числа, суми й дати — лише через `useFormat()` з `@/lib/format`. Не пишіть шаблони на кшталт `DD.MM.YYYY` і не викликайте `toLocaleString` напряму:
 
@@ -286,7 +476,8 @@ format.relative(updatedAt)                           // 5 хвилин тому 
 ```
 
 - Мова даних (назви компаній, документи) — окремо від мови інтерфейсу: форматери з `lib/format` приймають локаль явно.
-- Ідентифікатори й телефони: `node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/ua-id-input,erp/phone-input`. Перевірка — `validateUaId(kind, value)` і `validatePhone(value)`; текст помилки — `t(uaIdIssueKey(kind, issue))` з `useErpUiT()`.
+- Знак валюти замість коду для всіх валют (ADR-0118): `setCurrencyDisplay("symbol")` з `@/lib/format` у `main.tsx` до рендеру, і на сервері, що форматує суми. Тоді `format.money({ amount: 123_456, currency: "USD" })` дає `$1,234.56` англійською й `1 234,56 $` українською, так само поле суми й друк; без виклику — код (`1 234,56 USD`). Окремий виклик: `format.money(money, { currencyDisplay: "code" })`. Знак однозначний, лише коли знаки валют проекту не повторюються.
+- Ідентифікатори й телефони: `node scripts/erp-ui-kit.mjs update v1.10.0 --add erp/ua-id-input,erp/phone-input`. Перевірка — `validateUaId(kind, value)` і `validatePhone(value)`; текст помилки — `t(uaIdIssueKey(kind, issue))` з `useErpUiT()`.
 - Поле телефону тягне дані libphonenumber (~120 КБ gzip): вантажте екрани з ним окремим чанком (`lazyWithPreload` з `@/lib/lazy`).
 - Вибір запису з пошуком на сервері (компанія контакту, відповідальний) — `erp/record-picker` (ADR-0023): значення — `id`, `optionLabel` і `sort` від проекту, «Створити…» — `create.onCreate(query)` відкриває форму проекту, а новий запис проект сам ставить у значення. Реквізити в картці з «Копіювати» — `erp/copyable-value` (`kind`: `code`, `iban`, `phone`, `email`, `url`).
 - Кілька значень із короткого довідника (сегменти, теги, ролі) — `MultiSelect` з `erp/multi-select` (ADR-0027): `options` — `{ value, label, description? }[]` (поки довідник вантажиться — не задавайте; не завантажився — `error` і `onRetry`), значення — масив ключів (`value`, `onValueChange`), `clearable`; на телефоні — шторка з «Готово». Ключ, якого вже немає в довіднику, лишається міткою, і його можна зняти. У `FormField` — `{...control}`, `value={field.value}`, `onValueChange={field.onChange}`, `onBlur={field.onBlur}`. Довідник на сотні записів і пошук на сервері — не сюди: мультивибору з пошуком на сервері ще немає.
@@ -294,7 +485,7 @@ format.relative(updatedAt)                           // 5 хвилин тому 
 ### Форми, дати, суми й підтвердження (ADR-0015)
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/form,erp/date-input,erp/number-input,erp/confirm-dialog
+node scripts/erp-ui-kit.mjs update v1.10.0 --add erp/form,erp/date-input,erp/number-input,erp/confirm-dialog
 ```
 
 - Форма — react-hook-form + zod: `useForm({ mode: "onTouched", resolver: zodResolver(schema) })`. Схему будуйте в компоненті з `useErpUiT()`/`t` у `useMemo`, щоб помилки були мовою інтерфейсу. Зразок — `erp/profile-form`, повний приклад — `apps/demo/src/pages/FormsPage.tsx`.
@@ -304,11 +495,12 @@ node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/form,erp/date-input,erp/numb
 - «Зберегти» не вимикайте: лише `disabled={isSubmitting} focusableWhenDisabled`. Помилки полів від сервера (422) — `form.setError(name, { type: "server", message })`.
 - Кнопкам форми (відправка, «Скасувати») — `onMouseDown={keepFieldFocus}` з `erp/form` (ADR-0027): поле перевіряється при виході з нього, і без цього помилка під полем зсуває кнопку між натисканням і відпусканням миші — перший клік губиться. Клавіатури й дотику це не змінює.
 - Дата — `DateInput` зі значенням `"2026-10-13"` або `""`; неповне введення приходить текстом, текст помилки для схеми — `useDateIssueText()(value, { min, max })` (null — помилки немає). Період — `DateRangeInput` (`{ from, to }` або `null`), час — `TimeInput`.
+- Вибір одного з кількох рядом кнопок — `SegmentedControl` з `erp/segmented-control` (ADR-0118): `options` — `{ value, label, ariaLabel?, disabled? }`, `value` чи `null` (нічого не вибрано). Радіогрупу називає `aria-labelledby={labelId}` з `render` у `FormField`, `{...control}` дає помилку й «лише читання»: `render={({ field, control, labelId }) => <SegmentedControl {...control} aria-labelledby={labelId} value={field.value} onValueChange={field.onChange} options={…} />}`. Колір — `DataColorPicker` так само.
 - Текст полів кіта на дотиковому екрані — 16 px (телефон і планшет не збільшують сторінку на фокусі), з мишею — 14 px (ADR-0096); своє поле — так само, `text-base pointer-fine:text-sm`, а не `md:text-sm`. Список прапорців із кроком менше 44 px (права, події, канали): рядкам — `pointer-coarse:min-h-touch`, інакше на дотиковому екрані зона прапорця 44 px залазить на квадрат сусіда (як у `erp/filter-panel`).
 - Сума — `MoneyInput` зі значенням `Money` (цілі копійки й валюта) або `null`; число — `NumberInput` (за замовчуванням ціле: кома й дріб не вводяться, під полем спливає «Лише ціле число»; дріб — `decimalScale`). Сума прописом для документів — `amountInWords(money, "uk")` з `lib/amount-in-words`.
 - Підтвердження: зворотна дія — `useUndoToast()`; видалення — `ConfirmDialog` з кнопкою, що називає наслідок; критична дія — ще й `confirmWord`.
 - Календар (react-day-picker і date-fns) і react-hook-form важать помітно: вантажте сторінки з формами окремим чанком (`lazyWithPreload` з `@/lib/lazy`).
-- Форма запису ресурсу (створення й зміна) — `RecordFormDialog` з `erp/record-form` і `useRecordForm` з `hooks/use-record-form` (ADR-0026): `const state = useRecordForm({ resource, record, schema, defaultValues, recordSchema, toPayload, toValues, onSaved })` створює форму з налаштуваннями вище (`state.form`), `POST` усіх полів, `PATCH` лише змінених з `version`, 409 — порівняння змінених полів («Зберегти мої зміни», «Взяти збережене»; `current` розбирає `recordSchema` — схема контракту з полями розширення), 422 — біля полів і в зведенні (поле, якого у формі немає, — над формою), «Закрити без збереження?» для зміненої форми. `finalFocus` — кнопка, що відкрила форму (Safari кнопку кліком не фокусує); форма поверх іншої форми — `nested`. Поля — `RecordFormItem` (`{ id, label, description?, wide?, render, text? }`, ключ — ім'я поля форми), вибір зі списку — `FormSelect` з `erp/form-select`. Діалог монтуйте, лише поки він відкритий (`{editing ? <Форма /> : null}`); `onSaved` викликається після рендера зі скинутою формою, тож перехід на картку нового запису в ньому не зупиняє `UnsavedChangesGuard`. Форма тягне react-hook-form і поля вводу: у сторінку її ставте лінивим чанком (`lazyWithPreload`, попереднє завантаження через `whenIdle`), поки чанк вантажиться чи не завантажився — діалог із назвою форми, спінером чи «Спробувати ще» (так у B1, `components/form-dialogs.tsx`).
+- Форма запису ресурсу (створення й зміна) — `RecordFormDialog` з `erp/record-form` і `useRecordForm` з `hooks/use-record-form` (ADR-0026): `const state = useRecordForm({ resource, record, schema, defaultValues, recordSchema, toPayload, toValues, onSaved })` створює форму з налаштуваннями вище (`state.form`), `POST` усіх полів, `PATCH` лише змінених з `version`, 409 — порівняння змінених полів («Зберегти мої зміни», «Взяти збережене»; `current` розбирає `recordSchema` — схема контракту з полями розширення), 422 — біля полів і в зведенні (поле, якого у формі немає, — над формою), «Закрити без збереження?» для зміненої форми. `finalFocus` — кнопка, що відкрила форму (Safari кнопку кліком не фокусує); форма поверх іншої форми — `nested`. Поля — `RecordFormItem` (`{ id, label, description?, wide?, render, text? }`, ключ — ім'я поля форми), вибір зі списку — `FormSelect` з `erp/form-select`. Діалог монтуйте, лише поки він відкритий (`{editing ? <Форма /> : null}`); `onSaved` викликається після рендера зі скинутою формою, тож перехід на картку нового запису в ньому не зупиняє `UnsavedChangesGuard`. Форма тягне react-hook-form і поля вводу: у сторінку її ставте лінивим чанком (`lazyWithPreload`, попереднє завантаження через `whenIdle`), поки чанк вантажиться чи не завантажився — діалог із назвою форми, спінером чи «Спробувати ще»: `LazyFormDialog` з `erp/lazy-form-dialog`, а попереднє завантаження з правом — `usePreloadForm(Форма, { resource, action })` звідти ж (так у B1, B2 і I1, `components/form-dialogs.tsx`).
 - Повторювані рядки — `RepeatingRows` з `erp/repeating-rows` (ADR-0047): `control`, `name`, `label`, `rowLabel`, `addLabel`, `newRow`, `renderRow`, за потреби `minRows`, `maxRows`, `canReorder`. Поля рядка — `FormField` з іменем `` `${name}.${index}.поле` ``, `rowLabel` підписує рядок і його кнопки для скрінрідера. Порядок міняють кнопки, перетягування кіт не дає. Помилку всієї групи (сума частин) пишіть у `superRefine` схеми масиву, вона стане під рядками.
 - Пари «назва, значення» — `KeyValueField` з `erp/key-value-field`: значення форми — масив рядків, `keyValueRows` і `keyValueRecord` з `lib/key-value` перетворюють його на об'єкт API й назад, `keyValueSchema` дає перевірку.
 - Повтор (задача, рахунок, подія) — `RecurrenceEditor` з `erp/recurrence-editor` (ADR-0104): `control`, `name` поля з `RecurrenceDraft`, `start` — поле першого дня форми (`"2026-12-05"` чи `"2026-12-05T09:00"`), `timeZone` — пояс компанії (без нього — користувача), `label`. У форму — `recurrenceDraft(recurrence, start)` з `lib/recurrence-draft`, на сервер — `recurrenceFromDraft(values.recurrence, { start, timeZone })` (`null` — без повтору). Схема — `recurrenceDraftSchema(messages)`, де `messages = useRecurrenceMessages()` з того самого файла, а в `superRefine` форми — `isRecurrenceUntilBeforeStart(values.recurrence, start)` з текстом `messages.untilBeforeStart(start)` (шлях `[поле, "until"]`); зміна першого дня перевіряє й поле кінця, коли на ньому помилка (`trigger("recurrence.until")`). `defaultValues` повтору — завжди з `recurrenceDraft`, без `shouldUnregister`: поля, яких зараз не видно, лишаються в чернетці. Значення на сервері — `{ start, rule, timeZone }`, правило — рядок RRULE з RFC 5545 (підмножина: щодня, щотижня в дні, щомісяця в число чи `-1`, щороку, `INTERVAL`, `UNTIL` або `COUNT`); наступні дати рахує сервер, моки й сервер на TypeScript — `recurrenceOccurrences` і `recurrenceSchema` з `lib/recurrence`. Правило поза підмножиною редактор показує текстом і повертає без змін. Повтор на картці чи в списку — `RecurrenceSummary` з `erp/recurrence-summary` (`preview={0}` — без найближчих дат) чи рядок `useRecurrenceText` з `lib/recurrence-text`. Зразок — `apps/demo/src/pages/RecurrencePage.tsx`.
@@ -318,7 +510,7 @@ node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/form,erp/date-input,erp/numb
 ## 4. Оболонка застосунку
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/app-gate,erp/app-shell,erp/command-palette,erp/shortcuts-help,erp/user-menu,erp/company-switcher,erp/notification-inbox
+node scripts/erp-ui-kit.mjs update v1.10.0 --add erp/app-gate,erp/app-shell,erp/command-palette,erp/shortcuts-help,erp/user-menu,erp/company-switcher,erp/notification-inbox
 ```
 
 Застосунок — брама сесії навколо оболонки, екрани входу поруч (розділ 6):
@@ -371,7 +563,7 @@ useRoutes([
 - Іконки модулів, статусів і дій — лише з `lib/icons` (`MODULE_ICONS`, `STATUS_ICONS`, `ACTION_ICONS`); гривня — `HryvniaIcon`.
 - Стани списків і сторінок — `PageState` і `PageSkeleton` з `erp/page-state`; порожній стан не підміняє помилку. Рівень заголовка стану — `headingLevel`: 2 за замовчуванням (під h1 сторінки), 1 — стан замість усієї сторінки («Не знайдено» картки), 3 — стан секції чи вкладки.
 - Стан у секції, картці чи вкладці — `<PageState kind="empty" compact action={…} />` (ADR-0098): рядок з іконкою, текстом і діями без великого блоку, заголовок h3; на вузькому контейнері дії переносяться під текст. Рамку, якщо секція її не має, дайте `className="rounded-lg border p-3"`; завантаження такої секції — `SectionSkeleton`.
-- Меню користувача (ADR-0098): пункти палітри й щільності видно за замовчуванням; проект з однією палітрою чи щільністю ховає їх — `<UserMenu user={me} onSignOut={signOut} showPalette={false} showDensity={false} />`. Тема, мова й темний сайдбар лишаються. Сервер із контрактом PF11 отримує всі вподобання, зокрема мову, через `syncPreferences` (розділ 5). Проект зі своїм API, що зберігає лише мову, бере колбек: `onLanguageChange={(language) => void saveLanguage(language)}`; він приходить, коли мову вже застосовано, і лише на іншу мову. Інші зміни вигляду для такого API — `subscribeAppearance` з `@/lib/appearance`.
+- Меню користувача (ADR-0098): пункти палітри й щільності видно за замовчуванням; проект з однією палітрою чи щільністю ховає їх — `<UserMenu user={me} onSignOut={signOut} showPalette={false} showDensity={false} />`. Тема, мова й темний сайдбар лишаються; пункт «Мова» ховається сам, коли в проекту одна мова (`createI18n({ languages })`, розділ 3). Сервер із контрактом PF11 отримує всі вподобання, зокрема мову, через `syncPreferences` (розділ 5). Проект зі своїм API, що зберігає лише мову, бере колбек: `onLanguageChange={(language) => void saveLanguage(language)}`; він приходить, коли мову вже застосовано, і лише на іншу мову. Інші зміни вигляду для такого API — `subscribeAppearance` з `@/lib/appearance`. `showCompanyPalette` додає першим у список палітр «Як у компанії» (ADR-0123): лише коли сервер зберігає `chosen` (розділ 5), інакше чинна палітра компанії запишеться людині як її власна.
 - Сітки сторінок — з `grid-cols-1` (`minmax(0, 1fr)`), інакше широка таблиця розпирає сторінку на телефоні.
 - Сторінки — лінивими чанками через `lazyWithPreload` з `@/lib/lazy`, не `React.lazy`: той запам'ятовує невдале завантаження назавжди. Сторінку обгорніть у межу помилок із ключем-адресою, тоді чанк, що не завантажився, покаже стан із «Оновити сторінку» й «Спробувати ще», а не білий екран; без мережі лишається лише повтор (ADR-0055). Власний `fallback` межі отримує другим аргументом помилку: при `isChunkLoadError(error)` покажіть `ReloadPageAction` з `erp/error-boundary`, інакше людина після деплою лишиться без виходу. Кнопка сама попередить про незбережені зміни, якщо форма стоїть під `UnsavedChangesGuard`; власна форма без нього викликає `holdUnsavedChanges` з `@/lib/page-reload`, а власний обробник `beforeunload` пропускає запит при `isPageReloading()`. Помилки в моніторинг — `onError` межі. `LoadingFallback` з `erp/page-state` оголошує скрінрідеру «Завантаження», якщо чанк вантажиться понад секунду (новий `role="status"` у fallback скрінрідер часто не озвучує):
 
@@ -392,9 +584,13 @@ useRoutes([
 ```html
 <script>
   ;(function () {
-    var root = document.documentElement, a = {}
-    try { a = JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {} } catch (e) {}
-    root.dataset.palette = a.palette || "sapphire"
+    var root = document.documentElement, a = {}, project = null, brand = null
+    try {
+      project = localStorage.getItem("erp-ui:project-palette") // палітра проекту з минулого разу (ADR-0121)
+      brand = localStorage.getItem("erp-ui:brand-palette") // палітра компанії чи бренду з минулого разу (ADR-0123)
+      a = JSON.parse(localStorage.getItem("erp-ui:appearance") || "{}") || {}
+    } catch (e) {}
+    root.dataset.palette = a.palette || project || brand || "sapphire" // sapphire — типова палітра вашого проекту
     root.classList.toggle("dark", a.theme === "dark" ||
       (a.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
     if (a.density === "compact") root.dataset.density = "compact"
@@ -409,7 +605,7 @@ useRoutes([
 Шар даних (ADR-0002, ADR-0003) і моки ставляться двома пакунками:
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add data,mocks,lib/mock-views,lib/query-client
+node scripts/erp-ui-kit.mjs update v1.10.0 --add data,mocks,lib/mock-views,lib/query-client
 npx msw init public --save   # service worker для моків у браузері; без --save MSW питає в терміналі
 ```
 
@@ -556,7 +752,34 @@ interface ImportMetaEnv {
   }
   ```
 
-  Перенесення за замовчуванням — `update` поля колонки з версією запису (409 — повідомлення й оновлена дошка); перехід статусу через свою дію — `move: (record, column) => …`. Без права `update` (свій текст причини — `moveDenied`), з `deniedActions.update` запису чи коли картку редагує інша людина меню показує причину замість колонок. Згорнуті колонки людина вибирає сама, вибір зберігається в `/me/list-settings/<ресурс>` (`collapsedColumns`); `collapsed` у колонках — лише за замовчуванням. Бекенд без `sumOf` теж працює: сума — лише в колонці, завантаженій повністю; сервер, що вважає кожен невідомий параметр фільтром, оновлює розбір (`fromSearchParams` кіта) чи дошка йде без `sum`. Колонки покривають усі значення поля: «усі за фільтром» у масових діях бере фільтр списку без колонки. Без `templates/board` (легкий набір) — `erp/kanban` з власними даними. Зразок — `src/pages/BoardPage.tsx` демо.
+  Перенесення за замовчуванням — `update` поля колонки з версією запису (409 — повідомлення й оновлена дошка; з `compare: (wanted, current) => ConflictField[]` і `current` у відповіді — порівняння «Ви переносили» й «Збережено зараз» з «Перемістити в «…»» і «Залишити як є», ADR-0116; колега вже переніс картку туди ж — перенесено без діалогу); перехід статусу через свою дію — `move: (record, column, values) => …`. Питання до перенесення (причина програшу, ADR-0117) — `prepareMove: (records, column) => Promise<Partial<T> | null>`: відповідь іде в запит разом із колонкою, `null` чи збій питання (повідомлення) скасовує перенесення, поки питання відкрите, ті самі картки вдруге не переносяться, повтор із порівняння не питає вдруге; швидке створення лише в частині колонок — `quickCreate.columns`. Без права `update` (свій текст причини — `moveDenied`), з `deniedActions.update` запису чи коли картку редагує інша людина меню показує причину замість колонок. Згорнуті колонки людина вибирає сама, вибір зберігається в `/me/list-settings/<ресурс>` (`collapsedColumns`); `collapsed` у колонках — лише за замовчуванням. Бекенд без `sumOf` теж працює: сума — лише в колонці, завантаженій повністю; сервер, що вважає кожен невідомий параметр фільтром, оновлює розбір (`fromSearchParams` кіта) чи дошка йде без `sum`. Колонки покривають усі значення поля: «усі за фільтром» у масових діях бере фільтр списку без колонки. Без `templates/board` (легкий набір) — `erp/kanban` з власними даними; колонки, які змінює людина, — лише там (`columnsEdit`, розділ 1, «Легкий набір»). Зразок — `src/pages/BoardPage.tsx` демо.
+
+  Календар (ADR-0105) — подання з `templates/list-calendar`: записи за видимим періодом одним запитом (фільтр списку плюс період, до `MAX_PER_PAGE` записів), місяць, тиждень, день і список тижня; на контейнері вужчому за 40rem — список і день. Колір — людина події з легендою, на події ім'я чи ініціали. Подію перетягують мишею цілою, з клавіатури — меню події «Перенести…» (дата й час початку, тривалість та сама); подія з часом лишається з часом, на весь день — на весь день. FullCalendar 7 вантажиться окремим чанком з першим показом календаря.
+
+  ```tsx
+  const MEETINGS_CALENDAR = {                                     // сталі модуля: нова функція перебудовує всі події
+    fields: { start: "startsAt", end: "endsAt", allDay: "allDay" }, // без end — фільтр за початком
+    title: (meeting) => meeting.title,
+    personOf: (meeting) => meeting.ownerId,                       // колір і ім'я на події
+    isRecurring: (meeting) => Boolean(meeting.seriesId),          // повтор серії переносять у формі
+    lockedBy: (meeting) => meeting.editedBy ?? undefined,         // «Редагує …» (ADR-0051)
+    href: (meeting) => `/meetings/${meeting.id}`,                 // «Відкрити» в меню події
+  } satisfies Partial<ListCalendarOptions<Meeting>>
+  const renderLink = (href: string) => <Link to={href} />        // роутер замість <a href>
+
+  function MeetingsCalendar(props: ListReportContentProps) {      // подання списку з layouts
+    const people = useMemo(() => team.map(({ id, name }) => ({ id, name })), [team])  // порядок — кольори легенди
+    return (
+      <ListCalendar<Meeting> {...props} {...MEETINGS_CALENDAR}
+        people={people}
+        renderLink={renderLink}
+        denialText={denialText}                                   // слова модуля для deniedActions запису (useCallback)
+        countLabel={(count, value) => t("count", { count, value })} />
+    )
+  }
+  ```
+
+  Поля дат: з часом — мітка ISO 8601, на весь день — календарна дата, кінець не включно (`"2026-12-08"` → `"2026-12-09"` — один день); запис без дійсного початку календар не показує. Сервер фільтрує `<початок>_lt` і `<кінець>_gt` (подія перетинає період; кінець тоді є в кожного запису), без поля кінця — `<початок>_gte` і `<початок>_lt`; поля-дати без часу (термін задачі) — `fields.isDateOnly`, тоді межі періоду — дні в поясі календаря, а не миті. Перенесення за замовчуванням — `update` полів початку, кінця й «на весь день» з версією запису (409 і 404 — повідомлення й оновлений календар); своя дія — `move: (record, { start, end, allDay }) => …`. Без права `update` (свій текст — `moveDenied`), з `deniedActions.update`, для повтору серії чи коли запис редагує інша людина подія не тягнеться, а меню показує причину; поки права вантажаться, перенесення немає. Створення (ADR-0122) — `onCreate: ({ date, time, allDay }) => …`: клік по порожньому дню чи годині й кнопка в панелі (`createLabel`), форму відкриває модуль; право `create` питає шаблон, без нього кнопка з причиною (свій текст — `createDenied`). Без ra-core (легкий набір) — `EventCalendar` з `erp/event-calendar` з власними даними: `events` (`CalendarEvent` з `lib/calendar-events`, `id` — свій у кожного повтору), `onRangeChange`, `onMove` (без нього — лише перегляд), `onCreate`, `renderLink`. Частина календаря імпортує `@fullcalendar/react/skeleton.css`: у проекті на Vite тип такого імпорту дає `vite/client`. Зразок — `src/pages/CalendarPage.tsx` демо.
 
   Перенесення оптимістичне (ADR-0103): картка одразу на новому місці зі спінером, кількість і сума зсунуті; 409 і 404 повертають її з поясненням і оновлюють дошку, інша помилка повертає без оновлення. Картку тягнуть у клітинку колонки своєї доріжки чи на шапку колонки; доріжка не змінюється. З правом `update` на дошці є вибір і без `bulk`: панель вибраного має «Перемістити в…» (лише вибрані картки, не «усі за фільтром»), а вибрану картку тягнуть разом з усіма вибраними; підсумок — «Перенесено N з M» з першою причиною. Стрілки ↑ ↓ ведуть між картками колонки, ← → — у сусідню колонку тієї ж доріжки. На широкому контейнері дошка прокручується сама до низу екрана, шапки колонок і назви доріжок лишаються видимими. Картка перемальовується, лише коли змінився її запис чи стан на дошці (переноситься, вибір, права, «Редагує …», мова): `renderCard` бере мову й формат хуками компонентів, а стан поза записом, від якого залежить картка, передайте через запис чи `lockedBy`. Власна дошка на `erp/kanban` дає `drag={{ canDrag, onDrop }}` і `cardKey` сама. Колонку на 500 карток у демо відкриває `#/board?cards=500`.
 
@@ -605,7 +828,10 @@ interface ImportMetaEnv {
 - Сторінка лише для користувачів — `useAuthenticated()`: без сесії перенаправить на `/login` і поверне назад після входу (`useLogin`).
 - Збереження: `useUpdate` у режимі `pessimistic` надсилає змінені поля + `version`; 409 → `ConflictDialog` з `error.current`.
 - Текст помилки — `useApiErrorMessage()(error)`; стани списку — `PageState` за `error.code` (`offline`, 403 → `forbidden`, інше → `error`).
-- Вподобання на сервері — `syncPreferences(api)` після входу (повертає функцію зупинки).
+- Вподобання на сервері — `syncPreferences(api)` після входу (повертає функцію зупинки). На сервер іде лише те, що людина обрала сама; палітра компанії її вибором не стає (ADR-0123). Що має робити бекенд:
+  - зберігати поруч із п'ятьма значеннями `chosen` — список обраного (`["theme", "language"]`). `GET /me/preferences` віддає лише обрані значення й `chosen` завжди, навіть порожнім: `{ "chosen": [] }` для нової людини; `PUT` відповідає тим самим тілом, що отримав. За `chosen` у `GET` кіт і бачить, що сервер його знає; доки не бачить, надсилає ті самі п'ять значень, що й раніше;
+  - раз пройти наявні записи й далі так само обробляти `PUT` без `chosen` (вкладка зі старим кодом): обране — усе, крім палітри, що збігається з палітрою будь-якої з компаній людини (немає її — бренду, немає й бренду — типовою проекту з `initAppearance`). Людина цієї миті нічого не помітить, а далі йтиме за палітрою компанії;
+  - після цього — `<UserMenu showCompanyPalette … />`: «Як у компанії» повертає від своєї палітри до палітри компанії. Кнопка «Показувати мені палітру компанії» в реквізитах компанії й у майстрі модуля A1 з'являється сама, щойно `GET` віддав `chosen`; без нього там лише текст, що в адміністратора своя палітра (ADR-0124).
 - Моки: `createResourceHandlers({ resource, schema, data, searchFields })` дає CRUD із фільтрами, сортуванням, правами й версіями. `<DevPanel resources={["invoices"]} compact onChange={() => queryClient.invalidateQueries()} />` — у `actions` топбара, лише на моках (`import.meta.env.VITE_BACKEND === "mocks"`, «Моки поза продакшном»).
 - Повний приклад — `apps/demo` у репозиторії erp-ui: `src/data/providers.ts`, `src/mocks/`, `src/pages/DataPage.tsx`, `src/pages/AuthPage.tsx`.
 
@@ -662,7 +888,7 @@ export const invoicesExtension: InvoicesExtension = {
 ### Модуль у проекті (ADR-0025)
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add modules/B1-contacts
+node scripts/erp-ui-kit.mjs update v1.10.0 --add modules/B1-contacts
 ```
 
 Мінімальний набір для проекту з модулем на моках (тестовий проект `erp-ui-pilot`): `base`, `data`, `mocks`, `auth`, `lib/mock-views`, `lib/query-client`, `erp/app-gate`, `erp/auth-routes`, `erp/app-shell`, `erp/user-menu`, `ui/sonner`, `tools/e2e` і сам модуль — усі з одного тегу. Команда кіта ставить модуль з тегу одним запитом (§8): напряму з GitHub CLI робить на модуль сотні й тисячі запитів, кожен з тайм-аутом 15 с і без повтору.
@@ -730,7 +956,7 @@ export const contactsExtension: ContactsExtension = {
 - `change` — змінити властивість елемента модуля без заміни (ADR-0026): у колонці — `header`, `minWidth`, `grow`, `priority`, `align`; у полі форми — `label`, `description`. Вміст і поведінка лишаються модуля, тож оновлення модуля до них доходять; закріплений елемент теж можна змінити.
 - Довгий підпис (заголовок колонки розширення, перейменований статус) таблиця кіта поки не обрізає: текст ширший за колонку налазить на сусідню. Дайте колонці ширину — новій `minWidth`, колонці модуля `columns.change: [{ id: "status", minWidth: 14 }]` (так у тестовому проекті з «Обслуговування припинено»).
 - Що файли кіта в проекті не змінені, перевіряє `node scripts/erp-ui-kit.mjs check` (у `pnpm lint`) за відбитками `kit-files.json`, які записує команда оновлення: правка файлу кіта падає з підказкою «зміни — у файлі розширення», випадкова правка самого `kit-files.json` (контрольна сума не збігається) — з підказкою повернути його з git.
-- `strings` — перевизначення рядків модуля за ключами його `i18n/uk.json` і `en.json`; ключа, якого немає, TypeScript не пропустить. Рядки модуля — у своєму просторі імен, застосунку реєструвати їх не треба; простір один на застосунок, тож модуль підключають одним екземпляром.
+- `strings` — перевизначення рядків модуля за ключами його `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою, тож змінений під клієнта текст дайте всіма мовами проекту; ключа, якого немає, TypeScript не пропустить. Рядки модуля — у своєму просторі імен, застосунку реєструвати їх не треба; простір один на застосунок, тож модуль підключають одним екземпляром.
 - Модуль кожної фабрики — одного спільного типу `ErpModule` з `@/lib/module` (ADR-0085): `id`, `paths`, `routes`, `nav`, `resources`, `preload`; типи модулів (`ContactsModule`, `ContactsNavItem`, `ContactsResource`…) — його псевдоніми. Список модулів проекту — `satisfies Record<string, ErpModule>`, один код маршрутів і навігації на всі.
 - Документні модулі (B3, K2, K4) зібрано зі спільного шару документа (ADR-0086), тож розширення документа однакове в усіх: тип `DocumentExtension` з `@/components/templates/document-extension` (типи модулів `SalesDocumentExtension`, `InvoiceDocumentExtension` — його псевдоніми з ключами модуля). Свій документ проекту (договір, акт) збирайте з тих самих частин, а не копіюйте модуль: вид документа `DocumentKind` і статуси й граф мовою інтерфейсу (`useDocumentStatuses`, `useDocumentTransitions`) з `@/lib/document-kind`; сторінка форми — шаблон `DocumentFormPage` і `useDocumentFormSource` з `@/components/templates/document-form-page` разом із `useEditSession` з `@/hooks/use-edit-session` («Редагує …»), рамка форми `RecordFormFrame` з `@/components/erp/record-form-page`; рядки — `DocumentSavedLines` і `DocumentFormLines` з `@/components/erp/document-lines-section`; поля «Клієнт» і «Дата» — `documentClientItem`, `dateFormItem` з `@/components/erp/document-form-items`; «Змінити» й «Копіювати» — `AccessLink` з `@/components/erp/access-link`, «Видалити чернетку» — `DocumentDeleteAction` з `@/components/erp/document-delete-action`; тексти масових дій — `useBulkActionTexts` з `@/components/erp/bulk-action`.
 - Точки розширення документа (ADR-0086, доповнення) — однакові в B3, K2 і K4: дія в рядку списку й масова дія, групи полів форми, друк (B3, K2) і поля в рядках документа (пропозиції, замовлення, рахунки). Дії й блоки аркуша — компоненти проекту в слотах, решта — дані:
@@ -1002,7 +1228,7 @@ const columns: ExportColumn<Contact>[] = [
 Канал подій сервера не обов'язковий: без нього все працює опитуванням, як раніше. Увімкнути:
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/realtime-sync,erp/edit-lock-notice,hooks/use-edit-lock
+node scripts/erp-ui-kit.mjs update v1.10.0 --add erp/realtime-sync,erp/edit-lock-notice,hooks/use-edit-lock,erp/access-button
 ```
 
 ```tsx
@@ -1024,7 +1250,7 @@ node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/realtime-sync,erp/edit-lock-
 ```tsx
 const lock = useEditLock({ resource: "contacts", id })
 <ObjectPage notice={<EditLockNotice holder={lock.holder} />} … />
-<AccessAction lockReason={lock.reason} busy={lock.isAcquiring} onClick={() => void start()} … />  // чи DeniedAction з lock.reason
+<AccessButton lockReason={lock.reason} busy={lock.isAcquiring} onClick={() => void start()} … />  // чи DeniedAction з lock.reason
 const start = async () => { if (await lock.acquire()) setEditing(true) }
 // форма закрилась: lock.release()
 ```
@@ -1046,7 +1272,7 @@ const start = async () => { if (await lock.acquire()) setEditing(true) }
 редактора не потребує.
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add erp/rich-text-field,erp/rich-text-view,lib/rich-text
+node scripts/erp-ui-kit.mjs update v1.10.0 --add erp/rich-text-field,erp/rich-text-view,lib/rich-text
 ```
 
 ```tsx
@@ -1469,7 +1695,7 @@ const TEMPLATES: DocumentTemplateOption[] = [
   вантажаться лише після відкриття.
 - `DocumentGenerator` — той самий генератор просто на сторінці (без діалогу).
 
-### Закриті періоди (ADR-0069)
+### Закриті періоди (ADR-0069, ADR-0112)
 
 Компанія має одну дату закриття (`GET`/`PATCH /period-lock/current`, `lockedThrough` — останній закритий день). Документ із
 датою по неї включно не створюється й не змінюється, чернетка теж: сервер відповідає `422` з кодом `period_locked` біля поля
@@ -1487,6 +1713,7 @@ const posting = usePostingDate()
 - Налаштування — `PeriodLockSettings` (дата, «Закрити <місяць>», причина відкриття, роки компанії) і `PeriodLockExceptions`
   (виняток одній людині до часу з причиною) на сторінці налаштувань; права `period-lock:update`,
   `period-lock-exceptions:read|create|delete`.
+- **День компанії** (ADR-0112). «Сьогодні» для закриття, сторно й строку винятку — день у часовому поясі компанії (`timezone` профілю): форма, моки й сервер рахують його однією функцією `periodLockToday(пояс, now)` з `@/lib/period-lock`. Людині, у якої зараз інший день, форма показує підказку з днем і поясом компанії (біля дати закриття й біля вибору строку винятку); свій екран бере її з `useCompanyToday()` (`@/hooks/use-company-today`: `today`, `timeZone`, `hint`). Профіль без поясу — день людини, тож проект із кількома поясами заповнює пояс компанії. Дата документа — календарний день `РРРР-ММ-ДД`: значення з часом сервер відхиляє (`422`, `invalid` біля дати). Сервер приймає виняток до кінця сьомого календарного дня пояса компанії після сьогоднішнього.
 - Бекенд без закритих періодів відповідає `404`: смуги немає, сторінка налаштувань пише, що сервер їх не тримає.
 - Моки: `createPeriodLockMocks({ seeds })` один на застосунок, `handlers` — до обробників; документам модуля —
   `forResource({ resource, dateField, actions })`: `deniedActions` (злийте з позначками життєвого циклу, ті — останніми),
@@ -1687,6 +1914,201 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
   рахунки з переплатою — `GET /sales-refunds/overpaid-invoices?clientId=`, у картці рахунку — `refundedTotal`. Повний контракт —
   `README.md` модуля.
 
+### Модуль I1 «Проекти й задачі» (ADR-0114, ADR-0115)
+
+Задачі команди дошкою (колонки — етапи «Нова», «В роботі», «Готово», «Скасовано»), таблицею чи календарем строків, проекти з
+карткою, віхами й задачами проекту, кошик обох. Задача без проекту особиста: її бачить і змінює лише відповідальний, і керівник із правом на всі задачі її не
+бачить. Окремого модуля особистих задач немає: це вкладка «Особисті».
+
+```ts
+// src/modules.ts
+import { createTasksModule } from "@/modules/I1-tasks"
+export const tasksModule = createTasksModule({ basePath: "/work", extension: tasksExtension })
+
+// src/extensions/I1-tasks.ts — стрічка на картках задачі й проекту
+export const tasksExtension: TasksExtension = {
+  tasks: { aside: timelineModule.aside },
+  projects: { aside: timelineModule.aside },
+}
+
+// src/mocks/handlers.ts — моки після кошика застосунку
+const tasks = createTasksMocks({ companyOf, responsibleOf, trash: { bin: trash.bin } })
+```
+
+- Права: `projects` і `tasks` з `read`, `create`, `update`, `delete`, обидва з «Свої» (ADR-0039). Менеджеру, що веде лише свої
+  задачі, — `tasks:read:own`, `tasks:create`, `tasks:update:own`, `tasks:delete:own` і `projects:read`. Учасників проекту немає.
+- Задачі проекту — `tasksModule.paths.projectTasks(id)`: список із фільтром «Проект» і дошкою. Нова задача бере проект із
+  фільтра, лише коли він один; без нього, з кількома чи на вкладці «Особисті» — особиста задача.
+- Строк — календарний день; «Прострочено» рахується днем компанії (ADR-0112). Пріоритету й ручного порядку карток немає: порядок
+  за строком.
+- Бекенду: особиста задача (`projectId: null`) — 404 усім, крім відповідального, на всіх шляхах читання й зміни; `PATCH`, що
+  лишає її без відповідального, — 422 `responsibleId: required`, а задача, що стає особистою, перевіряє відповідального, як
+  при передачі (422 `invalid`); проект задачі — проект компанії запиту, інакше 422
+  `projectId: invalid`; журнал аудиту й вебхук особистої задачі — без назви й змін. Повний контракт — `README.md` модуля.
+- Повтор задачі (ADR-0115): поле «Повтор» у формі, лише зі строком. Наступну задачу створює сервер, коли поточну закрили
+  («Готово» чи «Скасовано»), строк — перша дата розкладу після строку закритої й після сьогодні компанії, і пише її `id` у
+  `nextTaskId` закритої; задача з `nextTaskId` наступної вже не створює. Бекенду: це в тій самій транзакції, що й закриття,
+  `nextTaskId` з тіла запиту не брати, повтор без `dueDate` — 422 `dueDate: required` (лише коли запит змінює повтор чи строк); розрахунок для сервера на TypeScript —
+  `nextTaskDueDate`, `nextTaskOf`, `closesRecurringTask`, `taskRecurrenceErrors` з `next-task-rules.ts` модуля.
+- Віха — позначка задачі `milestone`: слово «Віха» біля назви, «Віха: <назва>» у календарі, секція «Віхи» на картці проекту
+  (ключ секції `milestones`), фільтр «Віха». Календар — подання «Календар» списку задач: задача на дні строку без кольорів,
+  перенесення змінює строк, клік по порожньому дню чи «Створити задачу» в панелі календаря — нова задача з цим строком.
+
+### Модуль B2 «Ліди й угоди» (ADR-0116, ADR-0117)
+
+Воронка угод дошкою (колонки — стадії «Нова», «Переговори», «Пропозиція», «Виграно», «Програно», дві останні згорнуті) чи
+таблицею, прогноз за місяцем закриття, ліди зі станами й джерелами, конвертація ліда, пропозиція з угоди, картки обох і кошик.
+Воронка одна; стадія — поле `status` угоди, перехід — `PATCH` з версією, дозволених переходів немає.
+
+```ts
+// src/modules.ts
+import { createDealsModule } from "@/modules/B2-deals"
+export const dealsModule = createDealsModule({
+  basePath: "/sales",
+  extension: dealsExtension,
+  // Клієнт угоди — запис ресурсу клієнтів проекту; без опції — `organizations` модуля B1 без посилання.
+  clients: { resource: "organizations", labelField: "name", href: contactsModule.paths.organization },
+  // Контакт із конвертації ліда; без опції — `contacts` модуля B1 без посилання.
+  contacts: { resource: "contacts", labelField: "name", href: contactsModule.paths.contact },
+  // Адреса картки пропозиції: без неї кнопки «Створити пропозицію» на угоді немає.
+  quotes: { href: salesModule.paths.quote },
+})
+
+// src/mocks/handlers.ts — моки після кошика застосунку й моків B1, A6, B3
+const deals = createDealsMocks({
+  companyOf, responsibleOf, clientOf, trash: { bin: trash.bin },
+  reasons: { find: (id, companyId) => dictionaries.db.reasons.all().find((r) => r.id === id && r.companyId === companyId) },
+  conversion: {
+    contacts: leadConversionTarget({ resource: "contacts", db: contacts.db.contacts, body: (lead, { clientId }) => ({ … }) }),
+    clients: leadConversionTarget({ resource: "organizations", db: contacts.db.organizations, body: (lead) => ({ … }) }),
+  },
+  quotes: mockCreatedDocument({ resource: "quotes", db: sales.db.quotes, body: (deal) => ({ clientId: deal.clientId, … }) }),
+})
+```
+
+- Права: `deals` з `read`, `create`, `update`, `delete`, `quote` і `leads` з `read`, `create`, `update`, `delete`, `convert`,
+  обидва з «Свої» (ADR-0039). Менеджеру, що веде лише свої угоди й ліди, — `deals:read:own`, `deals:create`,
+  `deals:update:own`, `deals:delete:own`, `deals:quote:own` і так само для `leads` з `leads:convert:own`. Конвертації потрібне ще
+  й `create` на ресурсах нових записів (контакти, клієнти, `deals`), пропозиції — `quotes:create`.
+- Сума угоди — у базовій валюті компанії (`baseCurrency` профілю), ціле число мінорних одиниць чи `null`; поля валюти немає.
+  Сума колонки дошки — `sumOf=amount` (ADR-0100). Очікуване закриття — календарний день, «Прострочено» днем компанії (ADR-0112).
+- Угоду тим часом змінив інший: дошка показує порівняння з «Перемістити в «…»» і «Залишити як є» (опція `compare` шаблону
+  `templates/board`), форма — порівняння змінених полів. Для цього бекенд на 409 віддає `current`.
+- Конвертація ліда (ADR-0117) — один запит `POST /leads/conversions` з ключем `requestId`, який діалог тримає, поки відкритий:
+  повтор із тим самим тілом повертає першу конвертацію без нових записів, з іншим — 409 `request_id_reused`, конвертований
+  лід — 403. Наявний контакт і компанію людина вибирає сама: збігу за email чи телефоном система не шукає.
+- «Програно» — лише з причиною з довідника A6 виду `lostReasonKind` (за замовчуванням `reject`): дошка питає її до
+  перенесення (опція `prepareMove` шаблону `templates/board`), форма показує поле. Причина з `commentRequired` — ще й коментар.
+- Прогноз — подання «Прогноз» списку угод з `GET /deals/forecast`: зважена сума — сума × ймовірність стадії
+  (`deals.probabilities` розширення, модуль дає `new` 10, `negotiation` 30, `proposal` 60). Ті самі числа — у сервера, правила —
+  `forecast-rules.ts`.
+- Бекенду: `clientId` — запис ресурсу клієнтів компанії запиту, інакше 422 `clientId: invalid` (лише нове значення); сума з
+  дробовою частиною чи від'ємна — 422. Повний контракт — `README.md` модуля.
+
+### Перелік адрес і довідник API (ADR-0109)
+
+Кожна адреса кіта описана записом даними: метод, шлях, zod-схема тіла, zod-схема відповіді й ADR. Клієнти й моки кіта беруть адресу із запису, тож вони не розходяться, а бекенд проекту має один перелік замість читання моків.
+
+- **Довідник.** `docs/erp-ui/API.md` ставиться й оновлюється разом із кітом. У ньому таблиця на кожну групу адрес (вхід, кабінет, компанія, ролі, журнал, вебхуки, записи ресурсу, стрічка, кошик, закриті періоди, нумерація), далі ресурси модулів із діями прав і свої адреси модулів. Стовпці показують поля верхнього рівня з типами; довжини, формати й залежності між полями — у zod-схемах поруч із картою адрес. Загальні правила (список, помилки, версія запису, компанія, сесія) — `docs/erp-ui/SPEC.md`, §17.
+- **Сервер на TypeScript** бере записи напряму: усі карти кіта — `API_ENDPOINTS` з `@/lib/api-endpoints`, карта модуля — з його `contract.ts` (`PAYMENT_ENDPOINTS` модуля K4). Тіло розбирає схема `request`, шлях для маршрутизатора дає `endpointRoute`:
+
+  ```ts
+  // apps/server/src/webhooks.ts: та сама адреса й та сама схема тіла, що в інтерфейсі й моках
+  import { API_PREFIX } from "@/lib/api"
+  import { endpointRoute } from "@/lib/endpoints"
+  import { WEBHOOK_ENDPOINTS } from "@/lib/webhooks"
+
+  const { create } = WEBHOOK_ENDPOINTS
+  app.post(`${API_PREFIX}${endpointRoute(create)}`, (request, reply) => {
+    const body = create.request.safeParse(request.body)
+    if (!body.success) return reply.code(422).send(validationError(body.error))
+    return reply.code(201).send(createWebhook(body.data))
+  })
+  ```
+- **Своя адреса проекту** описується так само, і тоді тіло запиту перевіряє компілятор, а мок звіряє його зі схемою:
+
+  ```ts
+  // src/data/reports-api.ts
+  import { z } from "zod"
+
+  import type { ApiClient } from "@/lib/api"
+  import { callEndpoint, type EndpointMap } from "@/lib/endpoints"
+  import { jobStartedSchema } from "@/lib/jobs"
+
+  export const reportRunSchema = z.object({ from: z.string(), to: z.string() })
+
+  export const REPORT_ENDPOINTS = {
+    run: {
+      method: "POST",
+      path: "/reports/:id/run",
+      request: reportRunSchema,
+      response: jobStartedSchema,
+      norm: "docs/api/reports.md",
+    },
+  } as const satisfies EndpointMap
+
+  export const runReport = (
+    client: ApiClient,
+    id: string,
+    body: z.input<typeof reportRunSchema>,
+  ) => callEndpoint(client, REPORT_ENDPOINTS.run, { params: { id }, body })
+  ```
+
+  ```ts
+  // src/mocks/reports.ts
+  import { API_PREFIX } from "@/lib/api"
+  import { mockEndpoint } from "@/lib/mock-endpoint"
+  import { json } from "@/lib/mock-server"
+
+  import { REPORT_ENDPOINTS } from "../data/reports-api"
+
+  export const reportHandlers = [
+    mockEndpoint(API_PREFIX, REPORT_ENDPOINTS.run, ({ params }) =>
+      json({ jobId: `report-${String(params.id)}` }, { status: 202 }),
+    ),
+  ]
+  ```
+
+  `norm` — рядок: ADR кіта чи документ проекту, де адресу описано. У `callEndpoint` параметри шляху й тіло обов'язкові за записом: пропущений `id` — помилка компіляції. Мок приймає рішення сам, як і раніше; тіло, яке він прийняв, `mockEndpoint` звіряє зі схемою `request` в обидва боки: тіло має пройти схему, а схема `z.object` — назвати кожне поле, що прийшло (для полів розширення беріть `z.looseObject`). У тестах розбіжність дає 500 з назвою адреси й полів, у розробці — помилку в консолі; у збірці перевірки немає. Відповідь, яку мок дає, не читаючи тіла (повтор за ключем ідемпотентності), загорніть у `withoutBodyCheck`. Писати так не обов'язково: `client.get(…)` і `http.get(…)` у коді проекту працюють, як і працювали.
+- **Поле фільтра** не називайте `page`, `perPage`, `sort` чи `sumOf`: це параметри списку (ADR-0002), і сервер прочитає таке поле як сторінку чи сортування. У розробці `createDataProvider` раз підкаже про це в консолі.
+
+### Краї API, коди помилок і повтори (ADR-0111)
+
+Моки кіта відповідають на краях так, як має відповідати бекенд проекту. Таблиця кодів зі статусами — у довіднику `docs/erp-ui/API.md`, розділ «Помилки й краї».
+
+- **Список.** `perPage` понад 500 — 422 `validation` з `fieldErrors: { perPage: "too_large" }`: сервер сторінку не обрізає. Службові стрічки (журнал аудиту, сповіщення, сесії, входи, доставки вебхука, стрічка запису, «Мої справи», збережені види) мають стелю 100 і понад неї відмовляють так само. Фільтр, сортування чи сума за полем, якого ресурс не має, — 422 з кодом `unknown_field` біля ключа (`{ salary_gte: "unknown_field" }`, `{ sort: "unknown_field" }`, `{ sumOf: "unknown_field" }`), а не порожній список чи нуль. `q` шукає підрядок без урахування регістру; `null` у сортуванні — останнім за зростанням; рядки — за правилами мови компанії. `getMany` кіта більше 500 `id` за раз не просить.
+- **Старе поле у збереженому виді чи закладці.** `ListReport` на 422 `unknown_field` сам знімає фільтр панелі чи скидає сортування, повторює запит і показує сповіщення; у розробці пише про це в консоль. Поле вкладки й постійного фільтра (`fixedFilter`) він не чіпає: це помилка налаштування списку, її видно як помилку. Свій список без шаблону отримує те саме хуком `useStaleListParams(resource, listState, filters)` з `@/hooks/use-stale-list-params`.
+- **Моки проекту.** `createResourceHandlers` бере поля зі схеми запису: фільтр за полем поза схемою дасть 422 уже в розробці. Поле, яке рахує сервер, додайте у схему. Схема-перетворення (`.transform`) чи `looseObject` полів не називає: такий ресурс (у кіті — документи B3 і K2, організації B1) перевіряє лише розмір сторінки, тож помилку в назві його фільтра покаже лише бекенд. Свій обробник списку перевіряє параметри тим самим правилом:
+
+  ```ts
+  import { invalidListParams, mockListFields } from "@/lib/mock-records"
+
+  const fields = mockListFields(reportSchema) // null — схема не простий об'єкт: лише розмір сторінки
+  const invalid = invalidListParams(new URL(request.url).searchParams, fields)
+  if (invalid) return invalid
+  ```
+
+- **Коди полів.** Сервер шле в `fieldErrors` код, а не текст: `required`, `invalid`, `duplicate`, `too_long`, `too_short`, `too_large`, `too_small`, `too_many` (перелік — `FIELD_ERROR_CODES` з `@/lib/api-errors`), форма запису показує текст мовою інтерфейсу. Свої коди контракту (`period_locked`, `exceeds_debt`) лишаються. Написання `tooLong`, `tooLarge` і `excludesCurrent` кіт читає далі, тож бекенд переходить на нові, коли зручно; `serverErrorText` форми запису отримує код, як його надіслав сервер. Сервер на TypeScript і свій мок зводять помилку zod до кодів однією функцією: `zodFieldErrors(parsed.error, body)`.
+- **Повтор запиту.** `requestId` — ключ у межах компанії й адреси, сервер тримає його не менше доби: той самий ключ із тим самим тілом повертає перший результат, з іншим тілом — 409 `request_id_reused`. Клієнт кіта міняє ключ разом зі вмістом (імпорт, стрічка); форма оплати має один ключ на форму, тож після загубленої відповіді й зміненої суми людина побачить відмову з порадою перевірити, що збережено, і відкрити форму заново. У своєму моку — `createRequestPrints()` з `@/lib/mock-idempotency`: `conflict(ключ, тіло)` перед пошуком першого результату, `remember(ключ, тіло)` після запису.
+- **Одночасні дії.** Дія, що перевіряє залишок документа-підстави (кредит-нота, оплата, повернення, документ на підставі), на сервері йде в одній транзакції з блокуванням підстави. Моки однопотокові й цього не перевіряють.
+
+### Що сервер робить для безпеки вебу (ADR-0113)
+
+Браузерний код кіта свою частину робить, але ці перевірки можливі лише на сервері. Моки їх не відтворюють, тож бекенд «за контрактом» перевіряють цим переліком. Файли користувачів — у розділі «Стрічка запису» (ADR-0081).
+
+1. **Запити, що змінюють дані.** Перевірка `Sec-Fetch-Site` (без заголовка — `Origin` чи відмова) на кожному `POST`, `PUT`, `PATCH`, `DELETE`, також на вході й виході. Cookie сесії — `Secure; HttpOnly; SameSite=Strict` (`Lax`, коли SSO повертає з іншого сайту). Тіло — JSON, `multipart/form-data` лише на адресах завантаження; `application/x-www-form-urlencoded` і `text/plain` не приймаються.
+2. **CORS.** API на тому самому походженні заголовків CORS не віддає. Окреме походження — точний список адрес, без `*` і без відбиття будь-якого `Origin` разом з обліковими даними.
+3. **Повернення після SSO.** `returnTo` — лише шлях свого застосунку (кіт шле `/auth/callback`), обмін із провайдером — зі `state` і PKCE.
+4. **Адреси вебхуків.** Перед збереженням і перед кожним надсиланням: без приватних, локальних і службових мереж, також після перенаправлення й розв'язання імені; `http://localhost` — лише в розробці.
+5. **Фільтр і сортування** — лише за дозволеними полями ресурсу, решта — 422 `unknown_field`; назва поля з запиту в SQL не потрапляє.
+6. **Заголовки.** Сторінка застосунку: `Content-Security-Policy` з `frame-ancestors`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Strict-Transport-Security`. Відповіді API з даними: `Cache-Control: no-store` і `nosniff`.
+7. **CSV із сервера.** Клітинка, що починається з `=`, `+`, `-`, `@`, табуляції чи переносу рядка, — з апострофом попереду; значення з роздільником, лапками чи переносом — у лапках. Числа лишаються числами.
+8. **Реквізити оплати.** Назва отримувача й призначення платежу — без керівних і невидимих символів і переносів рядка.
+9. **Сесія.** Новий ідентифікатор після входу, другого кроку й на початку та в кінці «Увійти як…»; вихід гасить сесію на сервері.
+10. **Межі імпорту** сервер повторює сам: кількість рядків (`IMPORT_MAX_ROWS`), розмір тіла, довжина значень за схемою ресурсу.
+11. **Push.** `link` — шлях застосунку; текст без сум, реквізитів і кодів; підписка пристрою видаляється на виході людини й на 404 чи 410 від служби браузера.
+12. **Одноразові коди й токени.** Перевірка й списання — одна атомарна дія; ліміт спроб — на обліковий запис і на адресу.
+
 ### Наявний бекенд через адаптер (ADR-0021)
 
 Бекенд за контрактом кіта (ADR-0002, ADR-0003) адаптера не потребує: `createApiClient({ baseUrl })` і провайдери кіта. Адаптер — для наявного бекенду з іншим API, який ми не змінюємо. Приклад — адаптер тестового проекту (крок 1.6).
@@ -1717,6 +2139,7 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
 
 Бекенд проекту на TypeScript бере ті самі zod-схеми й функції правил, що й інтерфейс і моки: підсумки документа, нумерацію, межу прав ролей, закритий період, рознесення оплати. Тоді після оновлення кіта сервер рахує так само, як екрани, без ручних копій.
 
+- **Адреси й тіла запитів** — із переліку адрес кіта: розділ «Перелік адрес і довідник API» вище.
 - **Що брати.** Файли чистого шару контрактів: `contract.ts` і `resources.ts` модулів, правила модулів і утиліти з розділу «Чистий шар контрактів» каталогу (`docs/erp-ui/CATALOG.md`). Вони імпортують лише `zod` і одне одного, зокрема типами: серверу не потрібні React, i18next чи ra-core. Решта файлів кіта (компоненти, хуки, `lib/format`, `lib/statuses`) — для інтерфейсу.
 - **Де лежать.** Бекенд у тому самому репозиторії, що й інтерфейс, бере їх із теки інтерфейсу (`apps/admin/src/modules/…`, `apps/admin/src/lib/…`; адмінка — окремим пакетом, розділ 1, «Адмінка в монорепо з сервером»): оновлює їх та сама команда кіта, typecheck сервера з цими шляхами перевіряє CI кіта. Окремого елемента реєстру для серверного пакета поки немає.
 - **Шляхи й запуск.** Файли шару імпортують одне одного як `@/lib/…`, модуль — ще `./resources`, без розширення файла. У `tsconfig.json` бекенду (`apps/server`) — `"moduleResolution": "bundler"`, `"paths": { "@/lib/*": ["../admin/src/lib/*"], "@/modules/*": ["../admin/src/modules/*"] }` і `"DOM"` у `lib`: кілька файлів шару називають типи браузера (`Window` і `MessageEvent` у `lib/session`, ключі доступу в `lib/passkey`), хоч на сервері їх не викликають. Запуск і збірка — інструментом, що розуміє `paths` і імпорт без розширення (tsx, esbuild, збирач бекенду); вбудоване в Node зняття типів і `NodeNext` цього не вміють. `zod` — та сама мажорна версія, що в інтерфейсі. Під час імпорту Node 26 друкує `ExperimentalWarning` про `localStorage` (`lib/company-scope` читає збережену компанію): це попередження, не помилка.
@@ -1745,7 +2168,7 @@ const flow = createDocumentFlowHandlers({ sources: [...invoices.flowSources, ...
 ## 6. Вхід і акаунт
 
 ```sh
-node scripts/erp-ui-kit.mjs update v1.6.0 --add auth,erp/auth-routes   # усі екрани входу й безпеки (потрібен пакунок data)
+node scripts/erp-ui-kit.mjs update v1.10.0 --add auth,erp/auth-routes   # усі екрани входу й безпеки (потрібен пакунок data)
 ```
 
 Що показати на сторінці входу, вирішує бекенд (`GET /auth/methods`, ADR-0010): пароль, код на email чи в SMS, ключ доступу, Google, Apple, будь-який OIDC, реєстрація, відновлення. Маршрути — поза брамою сесії (розділ 4), усі одним викликом `createAuthRoutes` з `erp/auth-routes` (ADR-0029):
@@ -1805,7 +2228,7 @@ useEffect(() => whenIdle(() => auth.preload()), [auth])   // auth — у useMemo
 - Політику виконує вхід сам: налаштування другого кроку під час входу (`FactorSetupStep`), новий пароль після терміну, 403 `ip_not_allowed`. Для SMS у `FactorSetupStep`/`useFactorSetup` можна передати `phone={{ Input: PhoneInput, validate: validatePhone }}` — на сторінці входу без нього легше пакунок.
 - Чутливі дії обгортайте `useReauth().guard(action)` — діалог «Підтвердьте, що це ви» з'явиться сам на 403 `reauth_required`; «Скасувати» в ньому лишає ту саму помилку, а `useAuthErrorText` пише для неї «Дію не виконано: підтвердження скасовано» (`isReauthCancelled`). Бекенд відповідає так останньою перевіркою: кому однаково відмовлять, пароль не просять. Підтвердження потребує дія, що дає комусь права: запрошення, повтор, призначення ролей, зміна складу прав ролі (ADR-0040).
 - «Увійти як…»: у списку користувачів — `useImpersonation({ onStarted })`, в оболонці — `<AppShell banner={<ImpersonationBanner onStopped={…} />}>`.
-- Бренд (white-label): бекенд віддає `branding` у `GET /auth/methods` за доменом; екрани входу показують його самі. У корені застосунку — `useBrandAppearance(useCompanyProfile(Boolean(me)).data?.palette)` (`hooks/use-company-profile`), щоб палітра компанії чи бренду була типовою й після входу.
+- Бренд (white-label): бекенд віддає `branding` у `GET /auth/methods` за доменом; екрани входу показують його самі. У корені застосунку — `useBrandAppearance(useCompanyProfile(Boolean(me)).data?.palette)` (`hooks/use-company-profile`), щоб палітра компанії чи бренду була типовою й після входу. Останню палітру браузер пам'ятає (`erp-ui:brand-palette`), і поки сервер відповідає, лишається вона; щоб і перший кадр був із нею, оновіть скрипт в `index.html` (розділ 4, ADR-0123).
 - Клієнт API: `createApiClient({ getLanguage: () => getAppearance().language })` — сервер пише листи й місця входу мовою інтерфейсу.
 - Після зміни власних ролей чи «Увійти як…» профіль перечитує `useRefreshMe()` з `hooks/use-me`: `invalidateQueries(ME_QUERY_KEY)` для цього не годиться, authProvider кешує профіль.
 - Моки: `createPlatformHandlers({ …, securityPolicy, roles, permissionResources, apiResources, auditSeeds, webhookEvents, webhookSeeds, notificationChannels, notificationEvents, inboxSeeds, companyProfiles })`; `subscribeMockEvents` — `users.roles_changed` і `users.joined`, щоб оновити свій список людей; `createResourceHandlers({ …, label, fieldLabels })` — зміни записів ідуть у журнал аудиту й на вебхуки.
@@ -1831,6 +2254,16 @@ useEffect(() => whenIdle(() => auth.preload()), [auth])   // auth — у useMemo
 - не `transition-all` (анімує й розкладку), а конкретні властивості: `transition-colors`, `transition-opacity`, `transition-[width]`;
 - `prefers-reduced-motion` вимикає рух сам, окремо нічого робити не треба.
 
+Колір із даних (SPEC §6.8, ADR-0118) — назва з набору кіта (`DATA_COLORS` з `lib/data-colors`: `gray`, `brown`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `red`), а не код кольору; у схемі запису — `dataColorSchema`. Набір однаковий у всіх палітрах і перевірений на контраст у світлій і темній темі. Кружечок поруч із назвою — `<DataColorDot color={service.color} />`, мітка — `<DataColorBadge color={priority.color}>{priority.name}</DataColorBadge>`, вибір — `DataColorPicker` (кожен колір названий для скрінрідера). Невідома назва — сірий. Свій елемент бере утиліти `bg-data-blue`, `bg-data-blue-soft`, `text-data-blue-foreground`. Коди кольорів у базі проекту («#3355dd») переведіть на назви міграцією проекту: кіт кодів не показує.
+
+Курсори (SPEC §6.7, ADR-0107) дає одне правило базових стилів (`src/styles/erp-ui/base.css`), класів курсора писати не треба:
+
+- рука — на всьому, що натискається й доступне: кнопки, посилання, вкладки, пункти меню й списків вибору, прапорці, перемикачі й радіо з підписами, також на власних `button` і елементах з роллю (`role="button"`, `role="tab"` …);
+- «заборонено» — на недоступному полі, списку вибору, прапорці й перемикачі та на кнопці, недоступній з поясненням (`disabled focusableWhenDisabled` з підказкою); вимкнена кнопка, вкладка й пункт меню приглушені, зі стрілкою;
+- власний елемент із дією робіть кнопкою чи посиланням: `div` з `onClick` руки не отримає й недоступний з клавіатури (SPEC §10);
+- інші види — клас на елементі: `cursor-col-resize` на межі, якою міняють ширину, `cursor-grab` на тому, що тягнуть вказівником (елемент із `draggable="true"` має «схопити» сам); де на елементі з дією потрібна стрілка — `cursor-default`;
+- очікування курсором не показуйте (`cursor-wait`): стан — спінер, скелетон і `aria-busy`.
+
 Швидкість (SPEC §18.5): відгук на дії ≤ 200 мс і перший екран ≤ 2,5 с на телефоні середнього класу. Тримають її ліниві сторінки, одна мова в пам'яті й важкі частини, що вантажаться при відкритті.
 
 ## 8. Оновлення
@@ -1847,7 +2280,7 @@ node scripts/erp-ui-check-tokens.mjs                  # лише токени т
 ```
 
 - Що робить `update`: вимагає чисте git усього репозиторію (оновлення видно окремо в `git diff`, повернути — `git restore .` з кореня репозиторію) і незмінені файли кіта → бере SHA коміту тегу (`gh api repos/VasulenkoIllia/erp-ui/commits/refs/tags/vX.Y.Z`) і архів саме цього коміту (`…/tarball/<SHA>`, ~1,5 МБ; тайм-аут 120 с, повтори через 5 і 30 с після збою мережі, 5xx чи 429; на 401, 404 і вичерпаному ліміті — зупинка з поясненням) → перелік архіву до розпакування: символьне чи жорстке посилання — зупинка → перевіряє, що це кіт і та версія, рахує відбиток реєстру → `shadcn build` закріпленою CLI проекту → звіт `add --dry-run` (зміниться, нові, без змін; які залежності додасться) → зупинка, якщо тег той самий, а вміст інший, чи файл, що перезапишеться, має позначку локальної правки; попередження, якщо перезапишеться файл, якого немає в `kit-files.json` (ваш файл на шляху нового файла кіта: перенесіть його під іншу назву; файл, що його git ігнорує, — з приміткою, бо `git restore` його не поверне; скіл і `docs/erp-ui/` — без попередження) → `add --overwrite --yes` (лише файли) → залежності, яких у проекті немає → нові відбитки в `kit-files.json` → наприкінці — розділи «Що зробити в проекті» з `CHANGELOG.md` кіта між версією проекту й новою (і в `--dry-run`): їх проект робить руками; розділи без цього пункту названо окремим рядком — зміни поведінки шукайте в них. Напряму з GitHub CLI робить на модуль тисячі запитів з тайм-аутом 15 с і без повтору, тож команда так не робить (крок 1.7b).
-- `kit-files.json` — `kit` (версія), `sha` (коміт версії), `fingerprint` (відбиток реєстру: `registry.json` і всі його файли), `items` (встановлені елементи: наступне оновлення бере їх звідси), `files` (відбитки файлів кіта), `own` (див. нижче), `orphans` (сироти, див. нижче), `checksum` (контрольна сума решти полів; ADR-0078). Комітьте його разом з оновленням і руками не правте: `check` зупиниться. Сума ловить випадкову правку (зник елемент, конфлікт злиття), а не підробку: перерахувати її може будь-хто. Прибрали елемент зі списку `items` навмисно — запустіть `update`, він запише нову суму. Маніфест попередньої версії команди (без `sha` і `checksum`) `check` приймає з нагадуванням; нові поля запише наступний `update`, зокрема до тієї самої версії.
+- `kit-files.json` — `kit` (версія), `sha` (коміт версії), `fingerprint` (відбиток реєстру: `registry.json` з частинами, на які він посилається, і всі їхні файли; ADR-0125), `items` (встановлені елементи: наступне оновлення бере їх звідси), `files` (відбитки файлів кіта), `own` (див. нижче), `orphans` (сироти, див. нижче), `checksum` (контрольна сума решти полів; ADR-0078). Комітьте його разом з оновленням і руками не правте: `check` зупиниться. Сума ловить випадкову правку (зник елемент, конфлікт злиття), а не підробку: перерахувати її може будь-хто. Прибрали елемент зі списку `items` навмисно — запустіть `update`, він запише нову суму. Маніфест попередньої версії команди (без `sha` і `checksum`) `check` приймає з нагадуванням; нові поля запише наступний `update`, зокрема до тієї самої версії.
 - Той самий тег з іншим SHA: якщо вміст інший (тег пересунули), `update` зупиняється до запису «та сама версія, інший вміст» — не оновлюйтесь до нього й спитайте автора кіта; SHA кожного випуску — рядок «Коміт тегу» під заголовком версії в `CHANGELOG.md` на `main` у GitHub (не копія в архіві чи проекті). Якщо вміст той самий (історію переписали), — лише попередження й новий SHA. Якщо SHA минулого встановлення не записано (його ставила попередня версія команди), звірити нема з чим: команда попереджає й друкує SHA, який записує, — порівняйте його з `CHANGELOG.md`. Теги `v*` не пересувають і не видаляють (правило тегів GitHub): помилку випуску виправляє нова патч-версія.
 - Файли, які проект доповнює сам (`src/index.css`, `docs/erp-ui/CLAUDE.project.md`), команда не перевіряє: якщо проект їх змінював, лишає версію проекту й показує різницю з новою версією кіта — перенесіть потрібне вручну. Файли, які git ігнорує (напр. `.claude/` у `.git/info/exclude`), у відбитки не входять.
 - Файлів, яких у новій версії немає (сироти), команда без `--prune` не видаляє: називає їх у звіті й наприкінці (`? шлях`), пам'ятає в `orphans`, і `check` про них попереджає. Приберіть імпорти з них, потім `update vX.Y.Z --prune` видалить ті, яких проект не змінював (`--dry-run --prune` — що видалиться): лише звичайні файли проекту, які відстежує git. Змінені лишаються сиротами: перенесіть потрібне у свій файл і видаліть сам. Змінену сироту, яку нова версія кіта повертає, `update` не перезаписує, а зупиняється. `--prune`, SHA й контрольна сума — з команди v1.4.0.
@@ -1859,12 +2292,12 @@ node scripts/erp-ui-check-tokens.mjs                  # лише токени т
   ```sh
   git status --short   # чисте дерево
   T="$(mktemp -d)"
-  for f in $(gh api "repos/VasulenkoIllia/erp-ui/contents/registry/tools?ref=v1.6.0" \
+  for f in $(gh api "repos/VasulenkoIllia/erp-ui/contents/registry/tools?ref=v1.10.0" \
       --jq '.[].name | select(startswith("erp-ui-kit"))'); do
-    gh api "repos/VasulenkoIllia/erp-ui/contents/registry/tools/$f?ref=v1.6.0" \
+    gh api "repos/VasulenkoIllia/erp-ui/contents/registry/tools/$f?ref=v1.10.0" \
       -H "Accept: application/vnd.github.raw" > "$T/$f"
   done
-  node "$T/erp-ui-kit.mjs" update v1.6.0 --items base,data,mocks,auth,modules/B1-contacts
+  node "$T/erp-ui-kit.mjs" update v1.10.0 --items base,data,mocks,auth,modules/B1-contacts
   rm -rf "$T"
   ```
 
@@ -1875,6 +2308,16 @@ node scripts/erp-ui-check-tokens.mjs                  # лише токени т
   З v1.4.0 на v1.5.0 — звичайною командою проекту, `node scripts/erp-ui-kit.mjs update v1.5.0`: у команді v1.4.0 уже є все потрібне, а що зробити руками, вона надрукує наприкінці з розділу [1.5.0] `CHANGELOG.md`.
 
   З v1.5.0 на v1.6.0 — теж звичайною командою проекту, але спершу CLI shadcn 4.23.0 окремим комітом (нижче, «Версія CLI shadcn»: закріпити 4.23.0, `update v1.5.0`, коміт), потім `node scripts/erp-ui-kit.mjs update v1.6.0`; що зробити руками, команда надрукує з розділу [1.6.0] `CHANGELOG.md`.
+
+  З v1.6.0 на v1.7.0 — звичайною командою проекту, `node scripts/erp-ui-kit.mjs update v1.7.0`; що зробити руками, команда надрукує з розділу [1.7.0] `CHANGELOG.md`.
+
+  З v1.7.0 на v1.7.1 — так само, `node scripts/erp-ui-kit.mjs update v1.7.1`; кроки — з розділу [1.7.1] `CHANGELOG.md`.
+
+  З v1.7.1 на v1.8.0 — так само, `node scripts/erp-ui-kit.mjs update v1.8.0`; кроки — з розділу [1.8.0] `CHANGELOG.md` (серед них мови інтерфейсу ru і de, ADR-0110).
+
+  З v1.8.0 на v1.9.0 — так само, `node scripts/erp-ui-kit.mjs update v1.9.0`; кроки — з розділу [1.9.0] `CHANGELOG.md` (серед них мови проекту, моки й бекенд за краями API, ADR-0111–0113, і нові модулі I1 та B2).
+
+  З v1.9.0 на v1.10.0 — так само, `node scripts/erp-ui-kit.mjs update v1.10.0`; кроки — з розділу [1.10.0] `CHANGELOG.md` (серед них нові варіанти двох типів, `chosen` у вподобаннях бекенду, ADR-0123, і скрипт `index.html`). Стара команда запише неповний відбиток реєстру, бо реєстр тепер із двох файлів (ADR-0125); наступне оновлення запише повний.
 
   Відбитки проекту в старому форматі (`{ kit, files }`, як у тестовому проекті) команда читає: перевіряє за ними, що файли кіта не правлені, і перезаписує в новому.
 - Файли кіта в проекті не правляться — ні модулів, ні спільних шарів (`ui`, `erp`, `templates`, `lib`, `hooks`; ADR-0076). Бракує можливості компонента — PR у кіт; чекати не можна — свій компонент під іншою назвою в коді проекту. Файл кіта, який усе ж змінили, `check` і перевірка перед оновленням покажуть як змінений: перенесіть правку (у розширення, у кіт чи у свій компонент) і поверніть файл (`git checkout -- <файл>` чи попередня версія кіта). Позначки `// erp-ui: local override` більше немає: файл із нею `update` не перезаписує, а зупиняється зі списком.

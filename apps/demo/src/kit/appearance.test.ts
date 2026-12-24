@@ -39,9 +39,12 @@ describe("parseAppearance", () => {
     })
   })
 
-  it("зберігає англійську, якщо її обрано", () => {
-    expect(parseAppearance({ language: "en" }).language).toBe("en")
-  })
+  it.each(["en", "ru", "de"] as const)(
+    "зберігає обрану мову: %s (ADR-0110)",
+    (language) => {
+      expect(parseAppearance({ language }).language).toBe(language)
+    },
+  )
 })
 
 describe("isDark", () => {

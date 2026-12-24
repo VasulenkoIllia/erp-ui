@@ -29,8 +29,13 @@ export const ROLES: MockRole[] = [
       "sales-refunds:*",
       "products:*",
       "pipeline:*",
+      "meetings:*",
       "organizations:*",
       "contacts:*",
+      "projects:*",
+      "tasks:*",
+      "deals:*",
+      "leads:*",
       "segments:*",
       "currencies:*",
       "exchange-rates:*",
@@ -111,12 +116,33 @@ export const ROLES: MockRole[] = [
       "pipeline:read",
       "pipeline:create",
       "pipeline:update",
+      // Календар демо: наради переносить і створює, видаляє — бухгалтер.
+      "meetings:read",
+      "meetings:create",
+      "meetings:update",
       "organizations:read:own",
       "organizations:create",
       "organizations:update:own",
       "contacts:read:own",
       "contacts:create",
       "contacts:update:own",
+      "projects:read",
+      "tasks:read:own",
+      "tasks:create",
+      "tasks:update:own",
+      "tasks:delete:own",
+      // Воронка: лише свої угоди й ліди (ADR-0039), створює нові; чужих не бачить.
+      "deals:read:own",
+      "deals:create",
+      "deals:update:own",
+      "deals:delete:own",
+      // Пропозиція з угоди й конвертація ліда (ADR-0117) — лише своїх записів.
+      "deals:quote:own",
+      "leads:read:own",
+      "leads:create",
+      "leads:update:own",
+      "leads:delete:own",
+      "leads:convert:own",
       "import-runs:read:own",
       "segments:read",
       "currencies:read",
@@ -162,9 +188,17 @@ export const ROLES: MockRole[] = [
       "sales-refunds:read",
       // Дошка демо лише для перегляду: без «Перемістити в…» і швидкого створення.
       "pipeline:read",
+      // Календар демо лише для перегляду: без перетягування й «Перенести…».
+      "meetings:read",
       "organizations:read",
       "contacts:read",
       "segments:read",
+      // Задачі лише для перегляду: дошка без перенесення; особистих задач колег не видно (ADR-0114).
+      "projects:read",
+      "tasks:read",
+      // Воронка лише для перегляду: дошка угод без перенесення, «Змінити» неактивна з причиною.
+      "deals:read",
+      "leads:read",
       "users:read",
       "roles:read",
       "currencies:read",
@@ -195,6 +229,7 @@ export const ROLES: MockRole[] = [
 const SALES: LocalizedText = { uk: "Продажі", en: "Sales" }
 const ADMIN: LocalizedText = { uk: "Адміністрування", en: "Administration" }
 const DICTIONARIES: LocalizedText = { uk: "Довідники", en: "Dictionaries" }
+const WORK: LocalizedText = { uk: "Проекти й задачі", en: "Projects & tasks" }
 const DICTIONARY_ACTIONS = ["read", "create", "update"]
 
 export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
@@ -305,6 +340,11 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
     group: SALES,
     actions: ["read", "create", "update", "delete"],
   },
+  meetings: {
+    label: { uk: "Наради", en: "Meetings" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete"],
+  },
   organizations: {
     label: { uk: "Організації", en: "Organizations" },
     group: SALES,
@@ -323,6 +363,33 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
     label: { uk: "Сегменти", en: "Segments" },
     group: SALES,
     actions: ["read", "create", "update", "delete"],
+  },
+  projects: {
+    label: { uk: "Проекти", en: "Projects" },
+    group: WORK,
+    actions: ["read", "create", "update", "delete"],
+    // «Свої / Усі» (ADR-0038): проекти, де людина відповідальна.
+    own: ["read", "update", "delete"],
+  },
+  tasks: {
+    label: { uk: "Задачі", en: "Tasks" },
+    group: WORK,
+    actions: ["read", "create", "update", "delete"],
+    // «Свої / Усі»: задачі, де людина відповідальна; особисту задачу бачить лише вона (ADR-0114).
+    own: ["read", "update", "delete"],
+  },
+  deals: {
+    label: { uk: "Угоди", en: "Deals" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete", "quote"],
+    // «Свої / Усі» (ADR-0038): угоди, де людина відповідальна.
+    own: ["read", "update", "delete", "quote"],
+  },
+  leads: {
+    label: { uk: "Ліди", en: "Leads" },
+    group: SALES,
+    actions: ["read", "create", "update", "delete", "convert"],
+    own: ["read", "update", "delete", "convert"],
   },
   users: {
     label: { uk: "Користувачі", en: "Users" },

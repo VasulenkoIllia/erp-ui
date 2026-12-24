@@ -11,6 +11,11 @@ export const PALETTES = [
 ] as const
 export type Palette = (typeof PALETTES)[number]
 
+/** Назва палітри з сервера чи сховища; невідома чи порожня — `null`. */
+export function toPalette(value: unknown): Palette | null {
+  return PALETTES.includes(value as Palette) ? (value as Palette) : null
+}
+
 export const THEME_MODES = ["light", "dark", "system"] as const
 export type ThemeMode = (typeof THEME_MODES)[number]
 

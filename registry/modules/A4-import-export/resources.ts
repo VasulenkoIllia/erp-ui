@@ -11,7 +11,12 @@ export type ImportExportResource = ModuleResourceWithActions
 export const IMPORT_EXPORT_RESOURCES: readonly ImportExportResource[] = [
   {
     name: IMPORT_RUNS,
-    label: { uk: "Історія імпорту", en: "Import history" },
+    label: {
+      uk: "Історія імпорту",
+      en: "Import history",
+      ru: "История импорта",
+      de: "Importverlauf",
+    },
     actions: ["read"],
   },
 ]

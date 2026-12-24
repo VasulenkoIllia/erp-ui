@@ -59,7 +59,19 @@ const SHOT_PAGES = {
   fields: "/#/fields",
   forms: "/#/forms",
   pickers: "/#/pickers",
+  // Перемикачі, контекстне меню й колір (крок Л1, ADR-0118): усі стани перемикача й вибору кольору, мітки кольорів.
+  selection: "/#/selection",
+  // Вхід і безпека для свого сервера (крок Л2a, ADR-0119): код, застосунок, де виконано вхід.
+  lightAccess: "/#/light-access",
+  // Списки й пошук для свого сервера (крок Л2b, ADR-0120): вкладки з числами, фільтри, масові дії, вибір запису.
+  lightLists: "/#/light-lists",
+  // Палітра проекту для свого сервера (крок Л3, ADR-0121): розділ адміністратора, меню людини, вибір окремо.
+  lightAppearance: "/#/light-appearance",
+  // Дошка й календар для свого сервера (крок Л4, ADR-0122): колонки змінює людина, подія з порожнього дня.
+  lightBoards: "/#/light-boards",
   icons: "/#/icons",
+  // Курсори (крок Б14, ADR-0107): зразки руки, «заборонено» й інших видів.
+  cursors: "/#/cursors",
   shortcuts: "/#/shortcuts",
   realtime: "/#/realtime",
   // Документ (крок PF03a, ADR-0057): список, картка з панеллю дій і варіанти панелі.
@@ -89,6 +101,8 @@ const SHOT_PAGES = {
   photos: "/#/photos",
   // Повтори (крок UI41, ADR-0104): задача, нарада в іншому поясі, новий повтор, чуже правило, лише читання, пропуски.
   recurrence: "/#/recurrence",
+  // Календар (крок UI08, ADR-0105): наради місяцем (на телефоні списком), легенда, повтор, «Редагує …».
+  calendar: "/#/calendar",
   // Модуль B1 (крок 1.4a, ADR-0025): списки й картки з розширенням демо.
   companyCard: "/#/m/A1/company",
   companyCurrencies: "/#/m/A1/currencies",
@@ -120,6 +134,16 @@ const SHOT_PAGES = {
   // Кошик (крок PF16, ADR-0095): видалення зі «Скасувати», рядки зі строками, бекенд без кошика.
   trash: "/#/trash",
   contactsTrash: "/#/m/B1/contacts/trash",
+  // Модуль I1 (крок I1a, ADR-0114): дошка задач, картка задачі й картка проекту з його задачами.
+  tasks: "/#/m/I1/tasks",
+  tasksTask: "/#/m/I1/tasks/tsk-001",
+  tasksProject: "/#/m/I1/projects/prj-001",
+  // Модуль B2 (крок B2a, ADR-0116): воронка угод дошкою й картка угоди.
+  deals: "/#/m/B2/deals",
+  dealsDeal: "/#/m/B2/deals/deal-001",
+  // Модуль B2 (крок B2b, ADR-0117): прогноз воронки й картка ліда з «Конвертувати».
+  dealsForecast: "/#/m/B2/deals?layout=forecast",
+  dealsLead: "/#/m/B2/leads/lead-001",
   inbox: "/#/notifications",
 } as const
 /** Екрани входу — для гостя, решта — під бухгалтером. */
@@ -156,6 +180,14 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
       "false",
     )
   }
+  // Календар: FullCalendar довантажився, наради вже з сервера, а не скелетон.
+  if (pageId === "calendar") {
+    await expect(page.locator("[data-calendar-event]").first()).toBeVisible()
+    await expect(page.locator('[data-slot="calendar-grid"]')).toHaveAttribute(
+      "aria-busy",
+      "false",
+    )
+  }
   // Фото: картки й перегляд уже з фото чи запасним станом, а не порожні рамки.
   if (pageId === "photos")
     await expect
@@ -166,6 +198,18 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
           .evaluate((image: HTMLImageElement) => image.complete),
       )
       .toBe(true)
+  // Дошка й календар: чанк календаря вже є, видно події, а не скелетон сітки.
+  if (pageId === "lightBoards")
+    await expect(page.locator("[data-calendar-event]").first()).toBeVisible()
+  // Палітра проекту: «сервер» сторінки відповів, видно вибір, а не скелетон.
+  if (pageId === "lightAppearance")
+    await expect(
+      page
+        .locator('[data-slot="project-palette"]')
+        .first()
+        .getByRole("radio")
+        .first(),
+    ).toBeVisible()
   // Журнал і сповіщення: кнопка над списком стає активною з приходом даних, і axe не має застати перехід.
   if (pageId === "audit")
     await expect(
@@ -256,6 +300,35 @@ const settle = async (page: Page, pageId: keyof typeof SHOT_PAGES) => {
     await expect(
       page.getByText(/^(Кошик порожній|The trash is empty)$/),
     ).toBeVisible()
+  // Модулі I1 і B2: картки дошки, шапка картки задачі й угоди, таблиці картки проекту вже з сервера, а не скелетони.
+  if (pageId === "tasks" || pageId === "deals") {
+    await expect(page.locator("[data-kanban-card]").first()).toBeVisible()
+    await expect(page.locator('[data-slot="kanban"]')).toHaveAttribute(
+      "aria-busy",
+      "false",
+    )
+  }
+  if (
+    pageId === "tasksTask" ||
+    pageId === "dealsDeal" ||
+    pageId === "dealsLead"
+  )
+    await expect(
+      page.getByRole("button", { name: /^(Змінити|Edit)$/ }),
+    ).toHaveAttribute("aria-disabled", "false")
+  // Прогноз: рядки вже з сервера, а не скелетон.
+  if (pageId === "dealsForecast")
+    await expect(
+      page.getByRole("row", { name: /^(Разом|Total)/ }),
+    ).toBeVisible()
+  // Картка проекту: дві таблиці (віхи й задачі) — знімок, коли обидві вже з сервера.
+  if (pageId === "tasksProject")
+    for (const section of [/^(Віхи|Milestones)$/, /^(Задачі|Tasks)$/])
+      await expect(
+        page
+          .getByRole("region", { name: section })
+          .locator('[data-slot="data-table-status"]'),
+      ).toHaveText(/\d (задач|task)/)
   // Закриті періоди: запис, винятки й документ уже з сервера, а не скелетони.
   if (pageId === "periodLock") {
     await expect(

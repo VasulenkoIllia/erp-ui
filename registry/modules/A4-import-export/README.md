@@ -32,7 +32,7 @@ export const importExportModule = createImportExportModule({ basePath: "/setting
 - Кнопка «Імпорт» на своєму списку проекту веде на майстер цілі: `importRunPath(importExportModule.paths, "contacts")`.
 - Права й ресурси — `importExportModule.resources`: `import-runs` (`read`, `read:own` — лише свої запуски). Окремого права імпорту немає: імпорт цілі просить `<ресурс>:create`, а оновлення наявних записів ще й `<ресурс>:update`. Експорт просить `<ресурс>:read`, обсяг `read:own` діє сам.
 - `importExportModule.preload(pathname)` — наперед завантажити чанк сторінки.
-- Рядки модуля — свій простір імен `A4-import-export`: українські приходять зі сторінками модуля, англійські — окремим чанком за потреби.
+- Рядки модуля — свій простір імен `A4-import-export`: українські приходять зі сторінками модуля, англійські, російські й німецькі — окремим чанком на мову за потреби.
 
 ## Розширення під клієнта
 
@@ -44,7 +44,7 @@ export const importExportModule = createImportExportModule({ basePath: "/setting
 - `targets.move` — порядок цілей.
 - `history.page: false` — без сторінки й пункту навігації, якщо бекенд не веде запуски. Тоді «Готово» веде на цілі.
 - `history.columns`, `history.filters` — колонки й фільтри історії. Файл розширення не ховає: він відкриває подробиці.
-- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json` і `i18n/en.json`.
+- `strings` — перевизначення рядків модуля за ключами `i18n/uk.json`, кожною мовою окремо (`uk`, `en`, `ru`, `de`): мова без перевизначення показує текст модуля цією мовою.
 
 Поле цілі: `key`, `label`, `required`, `type` (`text`, `number`, `integer`, `boolean`, `date`, `enum`), `options`, `aliases`, `example`, `format: "phone"` (будь-який запис номера у файлі, E.164 на сервері).
 

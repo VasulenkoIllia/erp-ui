@@ -6,13 +6,14 @@
  *   Сторінка в обробнику MSW — та сама, що викликала запит, тож дозвіл уже є.
  * - Сценарії — ресурс `notifications`.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import {
   localizedText,
   type LocalizedText,
 } from "@/registry/lib/localized-text"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   languageOf,
   notificationsScenario,
@@ -26,6 +27,7 @@ import {
   unauthenticated,
 } from "@/registry/lib/mock-server"
 import { PUSH_SW_SCOPE } from "@/registry/lib/push-device"
+import { PUSH_ENDPOINTS } from "@/registry/lib/web-push"
 
 /** Справжня точка P-256, але закритого ключа ніхто не має: браузер приймає, сервера немає. */
 export const MOCK_PUSH_PUBLIC_KEY =
@@ -76,14 +78,14 @@ export function createPushHandlers({
   baseUrl = API_PREFIX,
 }: { baseUrl?: string } = {}): HttpHandler[] {
   return [
-    http.get(`${baseUrl}/me/push/public-key`, async () => {
+    mockEndpoint(baseUrl, PUSH_ENDPOINTS.publicKey, async () => {
       const early = await notificationsScenario()
       if (early) return early
       if (!currentMockUser()) return unauthenticated()
       return json({ publicKey: MOCK_PUSH_PUBLIC_KEY })
     }),
 
-    http.post(`${baseUrl}/me/push/subscriptions`, async ({ request }) => {
+    mockEndpoint(baseUrl, PUSH_ENDPOINTS.save, async ({ request }) => {
       const early = await notificationsScenario({ write: true })
       if (early) return early
       const user = currentMockUser()
@@ -100,23 +102,20 @@ export function createPushHandlers({
       return noContent()
     }),
 
-    http.post(
-      `${baseUrl}/me/push/subscriptions/remove`,
-      async ({ request }) => {
-        const early = await notificationsScenario({ write: true })
-        if (early) return early
-        const user = currentMockUser()
-        if (!user) return unauthenticated()
-        const { endpoint } = (await request.json()) as { endpoint?: string }
-        writeEndpoints(
-          user.id,
-          readEndpoints(user.id).filter((e) => e !== endpoint),
-        )
-        return noContent()
-      },
-    ),
+    mockEndpoint(baseUrl, PUSH_ENDPOINTS.remove, async ({ request }) => {
+      const early = await notificationsScenario({ write: true })
+      if (early) return early
+      const user = currentMockUser()
+      if (!user) return unauthenticated()
+      const { endpoint } = (await request.json()) as { endpoint?: string }
+      writeEndpoints(
+        user.id,
+        readEndpoints(user.id).filter((e) => e !== endpoint),
+      )
+      return noContent()
+    }),
 
-    http.post(`${baseUrl}/me/push/test`, async ({ request }) => {
+    mockEndpoint(baseUrl, PUSH_ENDPOINTS.sendTest, async ({ request }) => {
       const early = await notificationsScenario({ write: true })
       if (early) return early
       const user = currentMockUser()

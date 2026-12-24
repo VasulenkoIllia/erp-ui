@@ -1,7 +1,10 @@
+import { usePaletteChoice } from "@/registry/hooks/use-project-palette"
 import { PALETTES } from "@/registry/lib/appearance"
 import { COMPANY_KINDS, type CompanyKind } from "@/registry/lib/company"
 import { useErpUiT } from "@/registry/lib/i18n"
 import { ukCompany } from "@/registry/lib/i18n-uk-company"
+import { Alert, AlertDescription } from "@/registry/ui/alert"
+import { Button } from "@/registry/ui/button"
 import {
   Select,
   SelectContent,
@@ -97,5 +100,41 @@ export function CompanyPaletteSelect({
         onValueChange(next === BRAND ? "" : next)
       }}
     />
+  )
+}
+
+/**
+ * «У вас своя палітра» біля вибору палітри компанії (ADR-0124): адміністратор, що обрав собі іншу, не побачить у себе
+ * змін. Кнопка повертає його до палітри компанії — лише коли сервер запам'ятає, що свого вибору більше немає (`chosen`,
+ * ADR-0123): інакше вона діяла б до наступного входу. Своєї палітри немає — немає й підказки.
+ */
+export function OwnPaletteNote({
+  finalFocus,
+}: {
+  /** Вибір палітри: кнопка зникає разом із підказкою, і фокус іде туди (WCAG 2.4.3). */
+  readonly finalFocus: () => HTMLElement | null
+}) {
+  const t = useErpUiT(ukCompany)
+  const { own, resetOwn, isResetKept } = usePaletteChoice()
+  if (!own) return null
+  return (
+    <Alert role={undefined} data-slot="own-palette-note">
+      <AlertDescription className="grid justify-items-start gap-2">
+        {t("companySettings.ownPalette", { palette: t(`palettes.${own}`) })}
+        {isResetKept ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              finalFocus()?.focus()
+              resetOwn()
+            }}
+          >
+            {t("companySettings.resetOwnPalette")}
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
   )
 }

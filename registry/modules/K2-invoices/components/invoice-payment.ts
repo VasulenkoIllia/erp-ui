@@ -21,6 +21,7 @@ export function taxShareOf(tax: number, amount: number, total: number): number {
 /**
  * Призначення платежу (ADR-0070): «Оплата за рахунком № РХ-2026-0001 від 02.11.2026, у т.ч. ПДВ 200,00 ₴»
  * чи «…, без ПДВ». `amount` — сума платежу, коли це борг, а не весь рахунок: ПДВ — його частка (ADR-0074).
+ * Валюта — кодом, навіть коли проект обрав знак (ADR-0118): текст іде в банк, а «$» там неоднозначний.
  */
 export function paymentPurpose(
   invoice: Pick<Invoice, "number" | "date" | "currency">,
@@ -31,7 +32,7 @@ export function paymentPurpose(
   const share = taxShareOf(totals.tax, amount, totals.total)
   const tax =
     totals.tax > 0
-      ? `у т.ч. ПДВ ${formatMoney({ amount: share, currency: invoice.currency }, PURPOSE_LOCALE)}`
+      ? `у т.ч. ПДВ ${formatMoney({ amount: share, currency: invoice.currency }, PURPOSE_LOCALE, { currencyDisplay: "code" })}`
       : "без ПДВ"
   return `Оплата за рахунком № ${invoice.number ?? ""} від ${date}, ${tax}`
 }

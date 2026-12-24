@@ -4,8 +4,9 @@
  * входів людини й журнал аудиту. Обробники бере `createAccountHandlers` (`lib/mock-account`).
  * Права адміністратора й людини — у компанії запиту (ADR-0034).
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
+import { AUTH_ENDPOINTS } from "@/registry/lib/auth"
 import {
   actorOf,
   recordSignIn,
@@ -17,6 +18,7 @@ import {
   mockPermissionsIn,
   mockRequestPermissions,
 } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import {
   currentMockUser,
   errorResponse,
@@ -41,7 +43,7 @@ export function createImpersonationHandlers({
   reauthRequired,
 }: ImpersonationMockOptions): HttpHandler[] {
   return [
-    http.post(`${baseUrl}/auth/impersonation`, async ({ request }) => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.impersonate, async ({ request }) => {
       const admin = currentMockUser()
       const session = getMockSession()
       if (!admin || !session) return unauthenticated()
@@ -117,7 +119,7 @@ export function createImpersonationHandlers({
       return noContent()
     }),
 
-    http.delete(`${baseUrl}/auth/impersonation`, () => {
+    mockEndpoint(baseUrl, AUTH_ENDPOINTS.stopImpersonation, () => {
       const session = getMockSession()
       if (session?.stage !== "authenticated") return unauthenticated()
       if (!session.impersonatorId)

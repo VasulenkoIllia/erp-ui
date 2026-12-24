@@ -13,6 +13,7 @@ import {
 import {
   CompanyKindSelect,
   CompanyPaletteSelect,
+  OwnPaletteNote,
 } from "@/registry/erp/company-selects"
 import {
   checkAll,
@@ -340,6 +341,11 @@ function ProfileFields({ profile }: { profile: CompanyProfile }) {
             </FieldDescription>
           </Field>
         </div>
+        {canEdit ? (
+          <OwnPaletteNote
+            finalFocus={() => document.getElementById(`${ids}-palette`)}
+          />
+        ) : null}
       </FieldSet>
 
       {canEdit ? (

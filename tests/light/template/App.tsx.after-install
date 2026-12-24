@@ -1,7 +1,7 @@
 // Підставляється після встановлення легкого набору (scripts/light-smoke.mjs, ADR-0099): свій сервер і свій вхід,
 // свій роутер із базовим шляхом Vite (`/new/`), без ra-core.
 import { BoxIcon, UsersIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import {
   createBrowserRouter,
@@ -9,24 +9,47 @@ import {
   RouterProvider,
   useLocation,
   useNavigate,
+  useSearchParams,
 } from "react-router"
 
 import { AppShell, type NavGroup } from "@/components/erp/app-shell"
 import { AuthCard } from "@/components/erp/auth-card"
 import { DataTable } from "@/components/erp/data-table"
+import { EventCalendar } from "@/components/erp/event-calendar"
 import { FormField } from "@/components/erp/form-field"
 import { FormSelect } from "@/components/erp/form-select"
+import { Kanban, type KanbanColumn } from "@/components/erp/kanban"
+import {
+  ListFilters,
+  type ListFilterDefinition,
+} from "@/components/erp/list-filters"
 import { LoginForm, SetPasswordForm } from "@/components/erp/login-form"
 import { PageState } from "@/components/erp/page-state"
+import { usePinButtonColumn } from "@/components/erp/pin-button"
+import { ProjectPalette } from "@/components/erp/project-palette"
+import { RecordLookup } from "@/components/erp/record-lookup"
+import { useReauthPrompt } from "@/components/erp/reauth-prompt"
+import { useSelectionAction } from "@/components/erp/selection-action"
+import { SessionList, type SessionItem } from "@/components/erp/session-list"
+import { SessionTimeout } from "@/components/erp/session-timeout"
+import { StatusTabs } from "@/components/erp/status-tabs"
 import { UserMenu } from "@/components/erp/user-menu"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Toaster } from "@/components/ui/sonner"
 import { useAppearance } from "@/hooks/use-appearance"
+import { useListState } from "@/hooks/use-list-state"
+import { useProjectPalette } from "@/hooks/use-project-palette"
+import { useRowSelection } from "@/hooks/use-row-selection"
+import type { CalendarSlot } from "@/lib/calendar-events"
 import type { DataTableColumn } from "@/lib/data-table-core"
 import { IconProvider } from "@/lib/icons"
 import { useErpUiT } from "@/lib/i18n"
 import { ukSignIn } from "@/lib/i18n-uk-sign-in"
+import type { ListDefaults, ListTab } from "@/lib/list-state"
+import type { RecordSource } from "@/lib/record-source"
+import { moveItem } from "@/lib/reorder"
 
 /** Пароль, з яким «сервер» тестового проекту пускає (свій сервер проекту, а не контракт кіта). */
 export const SMOKE_PASSWORD = "smoke-password-12"
@@ -149,6 +172,272 @@ function SuppliersPage() {
   )
 }
 
+interface Invoice {
+  id: number
+  number: string
+  supplierId: number
+  isPaid: boolean
+  isPinned: boolean
+}
+
+const INVOICES: Invoice[] = [
+  { id: 1, number: "R-1", supplierId: 17, isPaid: false, isPinned: false },
+  { id: 2, number: "R-2", supplierId: 42, isPaid: false, isPinned: false },
+  { id: 3, number: "R-3", supplierId: 42, isPaid: true, isPinned: false },
+]
+
+/** Довідник «сервера»: пошук і назви постачальників — для поля й фільтра. */
+const SUPPLIER_SOURCE: RecordSource<Supplier> = {
+  search: (query, { limit }) => {
+    const found = SUPPLIERS.filter((supplier) =>
+      supplier.name.toLowerCase().includes(query.toLowerCase()),
+    )
+    return Promise.resolve({
+      records: found.slice(0, limit),
+      total: found.length,
+    })
+  },
+  load: (ids) =>
+    Promise.resolve(SUPPLIERS.filter(({ id }) => ids.includes(String(id)))),
+  label: (supplier) => supplier.name,
+  description: (supplier) => supplier.city,
+}
+
+const INVOICE_DEFAULTS: ListDefaults = {
+  tab: "all",
+  sort: { field: "number", order: "ASC" },
+}
+const INVOICE_TABS: ListTab[] = [
+  { id: "all", label: "Усі", filter: {} },
+  { id: "paid", label: "Оплачені", filter: { paid: true } },
+]
+const INVOICE_FILTERS: ListFilterDefinition[] = [
+  {
+    kind: "lookup",
+    id: "supplier",
+    field: "supplier",
+    label: "Постачальник",
+    source: SUPPLIER_SOURCE,
+  },
+]
+
+/** Списки й пошук (ADR-0120): вкладки з числами, фільтр в адресі, масова дія, закріплення, вибір запису. */
+function InvoicesPage() {
+  const [params, setParams] = useSearchParams()
+  const [invoices, setInvoices] = useState(INVOICES)
+  const [supplierId, setSupplierId] = useState<number | null>(null)
+  const list = useListState({
+    params,
+    onParamsChange: setParams,
+    defaults: INVOICE_DEFAULTS,
+    tabs: INVOICE_TABS,
+    filters: INVOICE_FILTERS,
+    views: [],
+  })
+  const { state, queryFilter } = list
+  const selection = useRowSelection([queryFilter])
+  const pay = useSelectionAction({
+    selection,
+    filter: queryFilter,
+    label: "Оплатити",
+    texts: {
+      title: (_, value) => `Оплатити рахунки: ${value}?`,
+      description: "Оплату побачить постачальник.",
+      confirm: (_, value) => `Оплатити ${value}`,
+    },
+    onRun: async (target) => {
+      await Promise.resolve()
+      const chosen = "ids" in target ? target.ids : []
+      const rows = invoices.filter(({ id }) => chosen.includes(String(id)))
+      const paid = rows.filter(({ isPaid }) => isPaid)
+      setInvoices((now) =>
+        now.map((item) =>
+          rows.some(({ id }) => id === item.id)
+            ? { ...item, isPaid: true }
+            : item,
+        ),
+      )
+      return {
+        succeeded: rows.length - paid.length,
+        failures: [
+          {
+            reason: "Вже оплачено",
+            items: paid.map(({ id, number }) => ({ id, title: number })),
+          },
+        ],
+      }
+    },
+  })
+  const pin = usePinButtonColumn<Invoice>(
+    useCallback(
+      (row) => ({
+        recordId: row.id,
+        pinned: row.isPinned,
+        name: row.number,
+        onPinnedChange: async (isPinned) => {
+          await Promise.resolve()
+          setInvoices((now) =>
+            now.map((item) =>
+              item.id === row.id ? { ...item, isPinned } : item,
+            ),
+          )
+        },
+      }),
+      [],
+    ),
+  )
+  const columns = useMemo<DataTableColumn<Invoice>[]>(
+    () => [
+      pin,
+      { id: "number", header: "Номер", cell: (row) => row.number },
+      {
+        id: "paid",
+        header: "Оплата",
+        cell: (row) => (row.isPaid ? "Оплачено" : "Чекає"),
+      },
+    ],
+    [pin],
+  )
+  const bySupplier = invoices.filter(
+    ({ supplierId: id }) =>
+      !state.filter.supplier ||
+      [state.filter.supplier].flat().includes(String(id)),
+  )
+  const rows = bySupplier
+    .filter(({ isPaid }) => state.tab === "all" || isPaid)
+    .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || a.id - b.id)
+  return (
+    <Shell activeId="invoices">
+      <RecordLookup
+        source={SUPPLIER_SOURCE}
+        label="Постачальник рахунку"
+        value={supplierId}
+        onValueChange={setSupplierId}
+        create={{ onCreate: () => undefined }}
+      />
+      <StatusTabs
+        label="Оплата"
+        tabs={INVOICE_TABS}
+        value={state.tab}
+        onValueChange={list.setTab}
+        counts={{
+          all: bySupplier.length,
+          paid: bySupplier.filter(({ isPaid }) => isPaid).length,
+        }}
+      />
+      <ListFilters
+        filters={INVOICE_FILTERS}
+        value={state.filter}
+        onValueChange={list.setFilter}
+      />
+      <DataTable
+        label="Рахунки"
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => String(row.id)}
+        isPinned={(row) => row.isPinned}
+        selection={selection}
+        rowLabel={(row) => row.number}
+        bulkActions={pay.button}
+      />
+      {pay.dialog}
+      <Toaster />
+    </Shell>
+  )
+}
+
+const SESSIONS: SessionItem[] = [
+  {
+    id: "s1",
+    current: true,
+    device: { type: "desktop", browser: "Chrome" },
+    lastActiveAt: "2026-12-22T09:00:00.000Z",
+  },
+  {
+    id: "s2",
+    current: false,
+    device: { type: "mobile", browser: "Safari" },
+    lastActiveAt: "2026-12-22T08:00:00.000Z",
+  },
+]
+
+/** Відповідь «сервера»: спершу підтвердьте паролем, що це ви. */
+class ReauthNeededError extends Error {}
+const isReauthNeeded = (error: unknown) => error instanceof ReauthNeededError
+
+/** Вхід і безпека (ADR-0119): вихід на пристрої з паролем ще раз і автовихід після бездіяльності. */
+function AccessPage() {
+  const navigate = useNavigate()
+  const [sessions, setSessions] = useState(SESSIONS)
+  const confirmed = useRef(false)
+  const { guard, dialog } = useReauthPrompt({
+    needsReauth: isReauthNeeded,
+    onConfirm: async (proof) => {
+      await Promise.resolve()
+      if (!("password" in proof) || proof.password !== SMOKE_PASSWORD)
+        return { kind: "credentials" }
+      confirmed.current = true
+      return undefined
+    },
+  })
+  const leave = async () => {
+    await navigate("/login")
+  }
+  return (
+    <Shell activeId="access">
+      <SessionList
+        sessions={sessions}
+        onEnd={() =>
+          guard(async () => {
+            await Promise.resolve()
+            if (!confirmed.current) throw new ReauthNeededError()
+          })
+        }
+        onEnded={(ended) => {
+          setSessions((now) => now.filter((s) => s.id !== ended?.id))
+        }}
+      />
+      {dialog}
+      <SessionTimeout
+        idleMinutes={30}
+        onExtend={() => Promise.resolve()}
+        onSignOut={leave}
+        onExpire={() => {
+          void leave()
+        }}
+      />
+    </Shell>
+  )
+}
+
+/** «Сервер» палітри проекту: поле налаштувань, що переживає перезавантаження. */
+const PALETTE_FIELD = "smoke-server-palette"
+
+/** Вигляд (ADR-0121): палітра проекту для всіх і «Як у проекті» в меню людини. */
+function AppearancePage() {
+  const [palette, setPalette] = useState<string | null>()
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setPalette(localStorage.getItem(PALETTE_FIELD))
+    })
+  }, [])
+  useProjectPalette(palette)
+  return (
+    <Shell activeId="appearance">
+      <ProjectPalette
+        value={palette}
+        onSave={async (next) => {
+          await Promise.resolve()
+          localStorage.setItem(PALETTE_FIELD, next)
+          setPalette(next)
+        }}
+      />
+      <UserMenu user={{ name: "Леся Гончар" }} showProjectPalette />
+      <Toaster />
+    </Shell>
+  )
+}
+
 function LoginPage() {
   const t = useErpUiT(ukSignIn)
   const navigate = useNavigate()
@@ -201,12 +490,64 @@ function InvitePage() {
   )
 }
 
+interface Task {
+  id: string
+}
+
+const STAGES: KanbanColumn<Task>[] = [
+  { id: "new", label: "Нові", cards: [] },
+  { id: "done", label: "Готово", cards: [] },
+]
+
+/** Колонки дошки, які змінює людина, і створення з порожнього дня календаря (ADR-0122). */
+function PlanningPage() {
+  const [stages, setStages] = useState(STAGES)
+  const [slot, setSlot] = useState<CalendarSlot>()
+  return (
+    <Shell activeId="planning">
+      <Kanban
+        label="Задачі"
+        columns={stages}
+        getCardId={(task) => task.id}
+        renderCard={(task) => task.id}
+        narrow={false}
+        columnsEdit={{
+          onAdd: async (label) => {
+            await Promise.resolve()
+            setStages((now) => [...now, { id: label, label, cards: [] }])
+          },
+          onMove: async (id, index) => {
+            await Promise.resolve()
+            setStages((now) => {
+              const from = now.findIndex((stage) => stage.id === id)
+              return moveItem(now, from, index)
+            })
+          },
+        }}
+      />
+      <EventCalendar
+        label="Наради"
+        events={[]}
+        timeZone="Europe/Kyiv"
+        onRangeChange={() => undefined}
+        onCreate={setSlot}
+      />
+      {slot ? <p>Нова подія: {slot.date}</p> : null}
+      <Toaster />
+    </Shell>
+  )
+}
+
 const router = createBrowserRouter(
   [
     { path: "/login", element: <LoginPage /> },
     { path: "/invite", element: <InvitePage /> },
     { path: "/", element: <SearchPage /> },
     { path: "/suppliers", element: <SuppliersPage /> },
+    { path: "/invoices", element: <InvoicesPage /> },
+    { path: "/access", element: <AccessPage /> },
+    { path: "/appearance", element: <AppearancePage /> },
+    { path: "/planning", element: <PlanningPage /> },
   ],
   { basename: import.meta.env.BASE_URL.replace(/\/$/, "") },
 )

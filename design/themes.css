@@ -9,6 +9,11 @@
  * Contrast: all key pairs checked to WCAG 2.2 AA (text 4.5:1, input border/focus 3:1) in both modes.
  * Chart colors: validated for colour-vision deficiency (adjacent pairs) on card surfaces.
  * Status colors (success/warning/destructive/info) are identical in every palette.
+ * Data colors (--data-<name>, -soft, -foreground; ADR-0118) are identical in every palette: a dot ≥ 3:1 and
+ * text ≥ 4.5:1 on its soft fill and on the page, card, muted and accent surfaces (dot also on popover and sidebar),
+ * both modes (check-contrast.mjs, dataColorPairs).
+ * Palette swatches (--palette-<id>; ADR-0121): the primary colour of every palette, whatever palette is on — a dot in
+ * the palette picker, ≥ 3:1 on the page, card, popover and accent surfaces (check-contrast.mjs, swatchPairs).
  */
 
 :root {
@@ -565,7 +570,97 @@
   --sidebar-ring: oklch(0.75 0.14 52);
 }
 
-/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, …).
+/* Palette swatches — light */
+:root,
+[data-theme="light"] {
+  --palette-sapphire: oklch(0.53 0.2 262);
+  --palette-indigo: oklch(0.51 0.22 277);
+  --palette-graphite: oklch(0.22 0.006 270);
+  --palette-teal: oklch(0.5 0.09 192);
+  --palette-terracotta: oklch(0.55 0.17 40);
+}
+/* Palette swatches — dark */
+@media not print {
+  :root.dark {
+    --palette-sapphire: oklch(0.72 0.14 255);
+    --palette-indigo: oklch(0.73 0.13 280);
+    --palette-graphite: oklch(0.94 0.004 270);
+    --palette-teal: oklch(0.75 0.11 185);
+    --palette-terracotta: oklch(0.75 0.14 52);
+  }
+}
+
+/* Data colors — light */
+:root,
+[data-theme="light"] {
+  --data-gray: oklch(0.625 0.015 260);
+  --data-gray-soft: oklch(0.95 0.008 260);
+  --data-gray-foreground: oklch(0.505 0.015 260);
+  --data-brown: oklch(0.63 0.07 55);
+  --data-brown-soft: oklch(0.95 0.028 55);
+  --data-brown-foreground: oklch(0.51 0.06 55);
+  --data-orange: oklch(0.635 0.15 50);
+  --data-orange-soft: oklch(0.95 0.028 50);
+  --data-orange-foreground: oklch(0.515 0.12 50);
+  --data-yellow: oklch(0.625 0.128 85);
+  --data-yellow-soft: oklch(0.95 0.052 85);
+  --data-yellow-foreground: oklch(0.51 0.1 85);
+  --data-green: oklch(0.61 0.13 150);
+  --data-green-soft: oklch(0.95 0.05 150);
+  --data-green-foreground: oklch(0.5 0.11 150);
+  --data-teal: oklch(0.61 0.1 190);
+  --data-teal-soft: oklch(0.95 0.04 190);
+  --data-teal-foreground: oklch(0.5 0.086 190);
+  --data-blue: oklch(0.625 0.16 255);
+  --data-blue-soft: oklch(0.95 0.024 255);
+  --data-blue-foreground: oklch(0.51 0.14 255);
+  --data-purple: oklch(0.64 0.16 300);
+  --data-purple-soft: oklch(0.95 0.026 300);
+  --data-purple-foreground: oklch(0.52 0.15 300);
+  --data-pink: oklch(0.645 0.15 350);
+  --data-pink-soft: oklch(0.95 0.028 350);
+  --data-pink-foreground: oklch(0.52 0.14 350);
+  --data-red: oklch(0.645 0.18 25);
+  --data-red-soft: oklch(0.95 0.023 25);
+  --data-red-foreground: oklch(0.525 0.16 25);
+}
+/* Data colors — dark */
+@media not print {
+  :root.dark {
+    --data-gray: oklch(0.72 0.015 260);
+    --data-gray-soft: oklch(0.3 0.01 260);
+    --data-gray-foreground: oklch(0.84 0.01 260);
+    --data-brown: oklch(0.72 0.07 55);
+    --data-brown-soft: oklch(0.3 0.039 55);
+    --data-brown-foreground: oklch(0.84 0.042 55);
+    --data-orange: oklch(0.72 0.15 50);
+    --data-orange-soft: oklch(0.3 0.065 50);
+    --data-orange-foreground: oklch(0.84 0.084 50);
+    --data-yellow: oklch(0.72 0.14 85);
+    --data-yellow-soft: oklch(0.3 0.062 85);
+    --data-yellow-foreground: oklch(0.84 0.07 85);
+    --data-green: oklch(0.72 0.13 150);
+    --data-green-soft: oklch(0.3 0.065 150);
+    --data-green-foreground: oklch(0.84 0.077 150);
+    --data-teal: oklch(0.72 0.1 190);
+    --data-teal-soft: oklch(0.3 0.052 190);
+    --data-teal-foreground: oklch(0.84 0.063 190);
+    --data-blue: oklch(0.72 0.148 255);
+    --data-blue-soft: oklch(0.3 0.052 255);
+    --data-blue-foreground: oklch(0.84 0.08 255);
+    --data-purple: oklch(0.72 0.16 300);
+    --data-purple-soft: oklch(0.3 0.052 300);
+    --data-purple-foreground: oklch(0.84 0.093 300);
+    --data-pink: oklch(0.72 0.15 350);
+    --data-pink-soft: oklch(0.3 0.052 350);
+    --data-pink-foreground: oklch(0.84 0.098 350);
+    --data-red: oklch(0.72 0.174 25);
+    --data-red-soft: oklch(0.3 0.058 25);
+    --data-red-foreground: oklch(0.84 0.086 25);
+  }
+}
+
+/* Tailwind v4: expose the extra tokens as utilities (bg-success, text-warning-foreground, bg-data-blue, bg-palette-teal, …).
  * The standard shadcn tokens are mapped in registry/tokens/base.css. */
 @theme inline {
   --color-success: var(--success);
@@ -585,4 +680,39 @@
   /* Hover основної кнопки: зсув до --foreground, тобто завжди «від» тексту кнопки —
    * контраст з primary-foreground лише зростає (перевіряє check-contrast, пара primaryHover). */
   --color-primary-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-palette-sapphire: var(--palette-sapphire);
+  --color-palette-indigo: var(--palette-indigo);
+  --color-palette-graphite: var(--palette-graphite);
+  --color-palette-teal: var(--palette-teal);
+  --color-palette-terracotta: var(--palette-terracotta);
+  --color-data-gray: var(--data-gray);
+  --color-data-gray-soft: var(--data-gray-soft);
+  --color-data-gray-foreground: var(--data-gray-foreground);
+  --color-data-brown: var(--data-brown);
+  --color-data-brown-soft: var(--data-brown-soft);
+  --color-data-brown-foreground: var(--data-brown-foreground);
+  --color-data-orange: var(--data-orange);
+  --color-data-orange-soft: var(--data-orange-soft);
+  --color-data-orange-foreground: var(--data-orange-foreground);
+  --color-data-yellow: var(--data-yellow);
+  --color-data-yellow-soft: var(--data-yellow-soft);
+  --color-data-yellow-foreground: var(--data-yellow-foreground);
+  --color-data-green: var(--data-green);
+  --color-data-green-soft: var(--data-green-soft);
+  --color-data-green-foreground: var(--data-green-foreground);
+  --color-data-teal: var(--data-teal);
+  --color-data-teal-soft: var(--data-teal-soft);
+  --color-data-teal-foreground: var(--data-teal-foreground);
+  --color-data-blue: var(--data-blue);
+  --color-data-blue-soft: var(--data-blue-soft);
+  --color-data-blue-foreground: var(--data-blue-foreground);
+  --color-data-purple: var(--data-purple);
+  --color-data-purple-soft: var(--data-purple-soft);
+  --color-data-purple-foreground: var(--data-purple-foreground);
+  --color-data-pink: var(--data-pink);
+  --color-data-pink-soft: var(--data-pink-soft);
+  --color-data-pink-foreground: var(--data-pink-foreground);
+  --color-data-red: var(--data-red);
+  --color-data-red-soft: var(--data-red-soft);
+  --color-data-red-foreground: var(--data-red-foreground);
 }

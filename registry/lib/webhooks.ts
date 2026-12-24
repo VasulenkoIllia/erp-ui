@@ -24,6 +24,7 @@
 import { z } from "zod"
 
 import { listResultSchema, type ApiClient } from "@/registry/lib/api"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 /* --------------------------------- Схеми --------------------------------- */
 
@@ -95,12 +96,65 @@ export type WebhookDelivery = z.infer<typeof webhookDeliverySchema>
 const deliveriesPageSchema = listResultSchema(webhookDeliverySchema)
 export type WebhookDeliveriesPage = z.infer<typeof deliveriesPageSchema>
 
-export interface WebhookInput {
-  url: string
-  description?: string
-  events: string[]
-  active: boolean
-}
+/** Тіло `POST /webhooks`; `PATCH /webhooks/:id` бере будь-яку частину цих полів. */
+export const webhookInputSchema = z.object({
+  url: z.string(),
+  description: z.string().optional(),
+  events: z.array(z.string()),
+  active: z.boolean(),
+})
+export type WebhookInput = z.infer<typeof webhookInputSchema>
+
+const WEBHOOKS_NORM = "ADR-0013"
+
+/** Адреси вебхуків (перелік — ADR-0109). */
+export const WEBHOOK_ENDPOINTS = {
+  list: {
+    method: "GET",
+    path: "/webhooks",
+    response: webhooksSchema,
+    norm: WEBHOOKS_NORM,
+  },
+  create: {
+    method: "POST",
+    path: "/webhooks",
+    request: webhookInputSchema,
+    response: createdSchema,
+    norm: WEBHOOKS_NORM,
+  },
+  update: {
+    method: "PATCH",
+    path: "/webhooks/:id",
+    request: webhookInputSchema.partial(),
+    response: webhookSchema,
+    norm: WEBHOOKS_NORM,
+  },
+  remove: { method: "DELETE", path: "/webhooks/:id", norm: WEBHOOKS_NORM },
+  rotateSecret: {
+    method: "POST",
+    path: "/webhooks/:id/rotate-secret",
+    response: secretSchema,
+    norm: WEBHOOKS_NORM,
+  },
+  test: {
+    method: "POST",
+    path: "/webhooks/:id/test",
+    response: webhookDeliverySchema,
+    norm: WEBHOOKS_NORM,
+  },
+  deliveries: {
+    method: "GET",
+    path: "/webhooks/:id/deliveries",
+    response: deliveriesPageSchema,
+    norm: WEBHOOKS_NORM,
+  },
+  redeliver: {
+    method: "POST",
+    path: "/webhook-deliveries/:id/redeliver",
+    response: webhookDeliverySchema,
+    norm: WEBHOOKS_NORM,
+  },
+} as const satisfies EndpointMap
 
 /** Адреса підписки: https, а для розробки — http://localhost. */
 export function webhookUrlIssue(
@@ -139,43 +193,38 @@ export interface WebhooksApi {
   redeliver: (deliveryId: string) => Promise<WebhookDelivery>
 }
 
-const encoded = (id: string) => encodeURIComponent(id)
-
 export function createWebhooksApi(client: ApiClient): WebhooksApi {
   return {
-    list: () => client.get("/webhooks", { schema: webhooksSchema }),
+    list: () => callEndpoint(client, WEBHOOK_ENDPOINTS.list),
     create: (input) =>
-      client.post("/webhooks", input, { schema: createdSchema }),
+      callEndpoint(client, WEBHOOK_ENDPOINTS.create, { body: input }),
     update: (id, patch) =>
-      client.patch(`/webhooks/${encoded(id)}`, patch, {
-        schema: webhookSchema,
+      callEndpoint(client, WEBHOOK_ENDPOINTS.update, {
+        params: { id },
+        body: patch,
       }),
     async remove(id) {
-      await client.delete(`/webhooks/${encoded(id)}`)
+      await callEndpoint(client, WEBHOOK_ENDPOINTS.remove, { params: { id } })
     },
     async rotateSecret(id) {
-      const { secret } = await client.post(
-        `/webhooks/${encoded(id)}/rotate-secret`,
-        undefined,
-        { schema: secretSchema },
+      const { secret } = await callEndpoint(
+        client,
+        WEBHOOK_ENDPOINTS.rotateSecret,
+        { params: { id } },
       )
       return secret
     },
     test: (id) =>
-      client.post(`/webhooks/${encoded(id)}/test`, undefined, {
-        schema: webhookDeliverySchema,
-      }),
+      callEndpoint(client, WEBHOOK_ENDPOINTS.test, { params: { id } }),
     getDeliveries: (id, page, perPage) =>
-      client.get(`/webhooks/${encoded(id)}/deliveries`, {
+      callEndpoint(client, WEBHOOK_ENDPOINTS.deliveries, {
+        params: { id },
         query: { page: String(page), perPage: String(perPage) },
-        schema: deliveriesPageSchema,
       }),
     redeliver: (deliveryId) =>
-      client.post(
-        `/webhook-deliveries/${encoded(deliveryId)}/redeliver`,
-        undefined,
-        { schema: webhookDeliverySchema },
-      ),
+      callEndpoint(client, WEBHOOK_ENDPOINTS.redeliver, {
+        params: { id: deliveryId },
+      }),
   }
 }
 

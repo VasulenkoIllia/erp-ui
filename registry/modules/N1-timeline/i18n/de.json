@@ -1,0 +1,19 @@
+{
+  "myActivities": {
+    "title": "Meine Aktivitäten",
+    "lead": "Geplante Aktivitäten, die Ihnen zugewiesen sind, aus allen Datensätzen. Nächste Fälligkeit zuerst.",
+    "tabsLabel": "Fälligkeit",
+    "listLabel": "Meine geplanten Aktivitäten",
+    "updating": "Liste wird aktualisiert",
+    "tabs": {
+      "all": "Alle",
+      "overdue": "Überfällig",
+      "today": "Heute",
+      "upcoming": "Anstehend"
+    },
+    "emptyTitle": "Keine Aktivitäten",
+    "emptyDescription": "Wenn Ihnen jemand in einem Datensatz eine Aktivität zuweist, erscheint sie hier.",
+    "noResultsTitle": "Keine Aktivitäten auf diesem Tab",
+    "noResultsDescription": "0 Treffer. Ihre übrigen Aktivitäten finden Sie auf den anderen Tabs."
+  }
+}

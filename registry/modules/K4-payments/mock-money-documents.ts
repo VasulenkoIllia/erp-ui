@@ -11,19 +11,24 @@
  * - Обліковий документ (PF13): дата в закритому періоді — 422 `period_locked`, «Скасувати» в закритому
  *   періоді заборонено; сторно датується сьогодні чи першим відкритим днем.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 import type { z } from "zod"
 
 import { fromSearchParams } from "@/lib/api"
 import type { LocalizedText } from "@/lib/localized-text"
-import { addDays, todayIn, type CalendarDate } from "@/lib/dates"
+import { addDays, type CalendarDate } from "@/lib/dates"
 import { validation } from "@/lib/mock-account-state"
+import { mockCompanyToday } from "@/lib/mock-company"
 import { mockRequestPermissions } from "@/lib/mock-company-roles"
 import {
   LIFECYCLE_LINK_FIELDS,
   withoutServerFields,
 } from "@/lib/mock-documents"
+import type { Endpoint } from "@/lib/endpoints"
+import { mockEndpoint, withoutBodyCheck } from "@/lib/mock-endpoint"
+import { createRequestPrints } from "@/lib/mock-idempotency"
 import type { NumberingMocks } from "@/lib/mock-numbering"
+import { invalidListParams } from "@/lib/mock-records"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
 import { scenarioFor } from "@/lib/mock-scenarios"
 import {
@@ -82,8 +87,11 @@ export interface MoneyDocumentMockKind {
   readonly transitions: readonly StatusTransition[]
   /** Статус нового документа: «Отримано» чи «Повернено». */
   readonly createdStatus: string
-  /** Підресурс рахунків форми: `open-invoices` чи `overpaid-invoices`. */
-  readonly targetsPath: string
+  /** Адреси з контракту: реєстрація документа й рахунки форми. */
+  readonly endpoints: {
+    readonly register: Endpoint
+    readonly targets: Endpoint
+  }
   readonly rule: AllocationRule
   /** Рядки рахунків форми у форматі контракту. */
   readonly targetRows: (
@@ -159,7 +167,7 @@ export function createMoneyDocumentMocks(
   })
   /** Дата сторно: сьогодні, а в закритому періоді — перший відкритий день. */
   const openDay = (companyId: string | null | undefined): CalendarDate => {
-    const now = today ?? todayIn()
+    const now = today ?? mockCompanyToday(companyId)
     const lockedThrough = periodLock?.lockedThrough(companyId ?? null)
     const firstOpen = lockedThrough ? addDays(lockedThrough, 1) : null
     return firstOpen && firstOpen > now ? firstOpen : now
@@ -193,7 +201,7 @@ export function createMoneyDocumentMocks(
   }
   /** Повтори за ключем ідемпотентності: компанія й `requestId` → `id` документа. */
   const handled = new Map<string, string>()
-  const url = `${baseUrl}/${kind.resource}`
+  const requestPrints = createRequestPrints()
 
   /** Сценарій, сесія, компанія запиту й право `<ресурс>:<дія>`, або відповідь-відмова. */
   async function guard(request: Request, action: string) {
@@ -212,65 +220,83 @@ export function createMoneyDocumentMocks(
     return { user, companyId: access.companyId, rules }
   }
 
-  const register = http.post(url, async ({ request }) => {
-    // Після перевірок — жодного `await`: повтор із тим самим ключем бачить перший документ, а не створює другий.
-    const raw: unknown = await request.json().catch(() => undefined)
-    const access = await guard(request, "create")
-    if (access instanceof Response) return access
-    const { user, companyId, rules } = access
-    const requestId = requestIdOf(raw)
-    const onceKey = `${companyId ?? "-"}/${requestId ?? ""}`
-    const repeated = requestId
-      ? documents.db
-          .all()
-          .find((payment) => payment.id === handled.get(onceKey))
-      : undefined
-    if (repeated)
-      return json(withMockDeniedActions(rules, documents.db.card(repeated)))
-    const built = paymentFromRequest(raw, invoices.all(), companyId, kind.rule)
-    if ("fieldErrors" in built) return validation(built.fieldErrors)
-    const write = { user, companyId }
-    const refused = lock?.validateWrite(built.body, write)
-    if (refused) return validation(refused)
-    const { request: fields } = built
-    // Номер, статус, версію, зв'язки сторно й компанію веде сервер: з тіла запиту їх не беремо.
-    const body = {
-      ...withoutServerFields(built.body, SERVER_FIELDS),
-      date: fields.date,
-      number: series.assign(built.body, companyId),
-      status: kind.createdStatus,
-      docStatus: "submitted",
-      exchange: paymentExchange(
-        {
-          companyId,
-          currency: fields.currency,
-          date: fields.date,
-          amount: fields.amount,
-        },
-        rates,
-      ),
-    }
-    const inserted = documents.db.insert(body, companyId, user)
-    if ("fieldErrors" in inserted) return validation(inserted.fieldErrors)
-    handled.set(onceKey, inserted.record.id)
-    lock?.afterWrite(inserted.record, write)
-    settle(inserted.record)
-    return json(
-      withMockDeniedActions(rules, documents.db.card(inserted.record)),
-      { status: 201 },
-    )
-  })
+  const register = mockEndpoint(
+    baseUrl,
+    kind.endpoints.register,
+    async ({ request }) => {
+      // Після перевірок — жодного `await`: повтор із тим самим ключем бачить перший документ, а не створює другий.
+      const raw: unknown = await request.json().catch(() => undefined)
+      const access = await guard(request, "create")
+      if (access instanceof Response) return access
+      const { user, companyId, rules } = access
+      const requestId = requestIdOf(raw)
+      const onceKey = `${companyId ?? "-"}/${requestId ?? ""}`
+      const repeated = requestId
+        ? documents.db
+            .all()
+            .find((payment) => payment.id === handled.get(onceKey))
+        : undefined
+      // Повтор із тим самим тілом віддає перший документ, з іншим — 409 (ADR-0111). Відбиток діє, доки
+      // є сам документ: після скидання даних той самий ключ створює новий. Зі схемою тіло не звіряємо.
+      if (repeated)
+        return withoutBodyCheck(
+          requestPrints.conflict(onceKey, raw) ??
+            json(withMockDeniedActions(rules, documents.db.card(repeated))),
+        )
+      const built = paymentFromRequest(
+        raw,
+        invoices.all(),
+        companyId,
+        kind.rule,
+      )
+      if ("fieldErrors" in built) return validation(built.fieldErrors)
+      const write = { user, companyId }
+      const refused = lock?.validateWrite(built.body, write)
+      if (refused) return validation(refused)
+      const { request: fields } = built
+      // Номер, статус, версію, зв'язки сторно й компанію веде сервер: з тіла запиту їх не беремо.
+      const body = {
+        ...withoutServerFields(built.body, SERVER_FIELDS),
+        date: fields.date,
+        number: series.assign(built.body, companyId),
+        status: kind.createdStatus,
+        docStatus: "submitted",
+        exchange: paymentExchange(
+          {
+            companyId,
+            currency: fields.currency,
+            date: fields.date,
+            amount: fields.amount,
+          },
+          rates,
+        ),
+      }
+      const inserted = documents.db.insert(body, companyId, user)
+      if ("fieldErrors" in inserted) return validation(inserted.fieldErrors)
+      handled.set(onceKey, inserted.record.id)
+      requestPrints.remember(onceKey, raw)
+      lock?.afterWrite(inserted.record, write)
+      settle(inserted.record)
+      return json(
+        withMockDeniedActions(rules, documents.db.card(inserted.record)),
+        { status: 201 },
+      )
+    },
+  )
 
-  const targets = http.get(
-    `${url}/${kind.targetsPath}`,
+  const targets = mockEndpoint(
+    baseUrl,
+    kind.endpoints.targets,
     async ({ request }) => {
       const access = await guard(request, "create")
       if (access instanceof Response) return access
+      const query = new URL(request.url).searchParams
+      // Рахунки для рознесення рахує сервер: перевіряється лише розмір сторінки (ADR-0111).
+      const invalid = invalidListParams(query, null)
+      if (invalid) return invalid
       if (scenarioFor(kind.resource) === "empty")
         return json({ data: [], total: 0 })
-      const { page, perPage, filter } = fromSearchParams(
-        new URL(request.url).searchParams,
-      )
+      const { page, perPage, filter } = fromSearchParams(query)
       const clientId = filter.clientId
       if (typeof clientId !== "string" || !clientId)
         return validation({ clientId: "required" })

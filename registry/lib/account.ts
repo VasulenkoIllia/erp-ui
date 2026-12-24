@@ -34,6 +34,7 @@ import { z } from "zod"
 
 import { listResultSchema, type ApiClient } from "@/registry/lib/api"
 import { SETUP_FACTORS, type SetupFactor } from "@/registry/lib/auth-factors"
+import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 import {
   notificationSettingsSchema,
   type NotificationSettings,
@@ -181,17 +182,18 @@ const signInPageSchema = listResultSchema(signInEventSchema)
 export type SignInPage = z.infer<typeof signInPageSchema>
 
 /** Що користувач змінює у профілі; відсутнє поле — без змін, "" — очистити. */
-export interface ProfileUpdate {
-  name?: string
+export const profileUpdateSchema = z.object({
+  name: z.string().optional(),
   /** Посада: «Головна бухгалтерка». */
-  position?: string
+  position: z.string().optional(),
   /** Контактний телефон (E.164); вхід кодом у SMS — окремо, у факторах. */
-  phone?: string
+  phone: z.string().optional(),
   /** Часовий пояс IANA: «Europe/Kyiv». */
-  timezone?: string
+  timezone: z.string().optional(),
   /** Підпис для листів і документів. */
-  signature?: string
-}
+  signature: z.string().optional(),
+})
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>
 
 const avatarSchema = z.object({ avatarUrl: z.string() })
 
@@ -233,6 +235,187 @@ const apiTokenCreatedSchema = z.object({
   item: apiTokenSchema,
 })
 export type ApiTokenCreated = z.infer<typeof apiTokenCreatedSchema>
+
+/** Тіло `POST /me/api-tokens`. */
+export const apiTokenInputSchema = z.object({
+  name: z.string(),
+  scopes: z.array(z.string()),
+  /** Термін дії в днях (`API_TOKEN_EXPIRY_DAYS`); null — без терміну. */
+  expiresInDays: z.number().nullable(),
+})
+
+/** Фактори, резервні коди, сесії, пристрої й журнал входів. */
+const SECURITY_NORM = "ADR-0011"
+/** Профіль і токени API. */
+const PROFILE_NORM = "ADR-0012"
+const NOTIFICATIONS_NORM = "ADR-0013"
+
+/** Адреси акаунта (перелік — ADR-0109). */
+export const ACCOUNT_ENDPOINTS = {
+  security: {
+    method: "GET",
+    path: "/me/security",
+    response: securityOverviewSchema,
+    norm: SECURITY_NORM,
+  },
+  setSignInAlerts: {
+    method: "PATCH",
+    path: "/me/security",
+    request: z.object({ newSignInAlerts: z.boolean() }),
+    norm: SECURITY_NORM,
+  },
+  startTotp: {
+    method: "POST",
+    path: "/me/factors/totp",
+    response: totpSetupSchema,
+    norm: SECURITY_NORM,
+  },
+  verifyTotp: {
+    method: "POST",
+    path: "/me/factors/totp/verify",
+    request: z.object({ setupId: z.string(), code: z.string() }),
+    response: factorEnrolledSchema,
+    norm: SECURITY_NORM,
+  },
+  startSms: {
+    method: "POST",
+    path: "/me/factors/sms",
+    request: z.object({ phone: z.string() }),
+    response: smsSetupSchema,
+    norm: SECURITY_NORM,
+  },
+  verifySms: {
+    method: "POST",
+    path: "/me/factors/sms/verify",
+    request: z.object({ setupId: z.string(), code: z.string() }),
+    response: factorEnrolledSchema,
+    norm: SECURITY_NORM,
+  },
+  enableEmail: {
+    method: "POST",
+    path: "/me/factors/email",
+    response: factorEnrolledSchema,
+    norm: SECURITY_NORM,
+  },
+  passkeyOptions: {
+    method: "POST",
+    path: "/me/factors/passkey/options",
+    response: passkeyCreationSchema,
+    norm: SECURITY_NORM,
+  },
+  addPasskey: {
+    method: "POST",
+    path: "/me/factors/passkey",
+    // `credential` — JSON-форма WebAuthn від браузера (`createPasskey`), кіт її не розбирає.
+    request: z.object({ name: z.string(), credential: z.unknown() }),
+    response: factorEnrolledSchema,
+    norm: SECURITY_NORM,
+  },
+  renameFactor: {
+    method: "PATCH",
+    path: "/me/factors/:id",
+    request: z.object({ name: z.string() }),
+    response: factorSchema,
+    norm: SECURITY_NORM,
+  },
+  removeFactor: {
+    method: "DELETE",
+    path: "/me/factors/:id",
+    norm: SECURITY_NORM,
+  },
+  regenerateBackupCodes: {
+    method: "POST",
+    path: "/me/backup-codes",
+    response: backupCodesSchema,
+    norm: SECURITY_NORM,
+  },
+  sessions: {
+    method: "GET",
+    path: "/me/sessions",
+    response: z.array(accountSessionSchema),
+    norm: SECURITY_NORM,
+  },
+  endSession: {
+    method: "DELETE",
+    path: "/me/sessions/:id",
+    norm: SECURITY_NORM,
+  },
+  endOtherSessions: {
+    method: "DELETE",
+    path: "/me/sessions",
+    norm: SECURITY_NORM,
+  },
+  trustedDevices: {
+    method: "GET",
+    path: "/me/trusted-devices",
+    response: z.array(trustedDeviceSchema),
+    norm: SECURITY_NORM,
+  },
+  forgetDevice: {
+    method: "DELETE",
+    path: "/me/trusted-devices/:id",
+    norm: SECURITY_NORM,
+  },
+  forgetAllDevices: {
+    method: "DELETE",
+    path: "/me/trusted-devices",
+    norm: SECURITY_NORM,
+  },
+  signIns: {
+    method: "GET",
+    path: "/me/sign-ins",
+    response: signInPageSchema,
+    norm: SECURITY_NORM,
+  },
+  updateProfile: {
+    method: "PATCH",
+    path: "/me",
+    request: profileUpdateSchema,
+    norm: PROFILE_NORM,
+  },
+  uploadAvatar: {
+    method: "PUT",
+    path: "/me/avatar",
+    form: ["file"],
+    response: avatarSchema,
+    norm: PROFILE_NORM,
+  },
+  removeAvatar: { method: "DELETE", path: "/me/avatar", norm: PROFILE_NORM },
+  apiTokens: {
+    method: "GET",
+    path: "/me/api-tokens",
+    response: apiTokensSchema,
+    norm: PROFILE_NORM,
+  },
+  createApiToken: {
+    method: "POST",
+    path: "/me/api-tokens",
+    request: apiTokenInputSchema,
+    response: apiTokenCreatedSchema,
+    norm: PROFILE_NORM,
+  },
+  revokeApiToken: {
+    method: "DELETE",
+    path: "/me/api-tokens/:id",
+    norm: PROFILE_NORM,
+  },
+  notificationSettings: {
+    method: "GET",
+    path: "/me/notification-settings",
+    response: notificationSettingsSchema,
+    norm: NOTIFICATIONS_NORM,
+  },
+  updateNotificationSettings: {
+    method: "PUT",
+    path: "/me/notification-settings",
+    request: notificationSettingsSchema.pick({
+      settings: true,
+      quietHours: true,
+    }),
+    response: notificationSettingsSchema,
+    norm: NOTIFICATIONS_NORM,
+  },
+} as const satisfies EndpointMap
 
 /* -------------------------------- Клієнт API -------------------------------- */
 
@@ -279,8 +462,6 @@ export interface AccountApiOptions {
   onMeChange?: () => Promise<unknown>
 }
 
-const id = (value: string) => encodeURIComponent(value)
-
 export function createAccountApi(
   client: ApiClient,
   { onMeChange }: AccountApiOptions = {},
@@ -298,144 +479,134 @@ export function createAccountApi(
   }
 
   return {
-    getSecurity: () =>
-      client.get("/me/security", { schema: securityOverviewSchema }),
+    getSecurity: () => callEndpoint(client, ACCOUNT_ENDPOINTS.security),
 
     async setSignInAlerts(enabled) {
-      await client.patch("/me/security", { newSignInAlerts: enabled })
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.setSignInAlerts, {
+        body: { newSignInAlerts: enabled },
+      })
     },
 
-    startTotp: () =>
-      client.post("/me/factors/totp", undefined, { schema: totpSetupSchema }),
+    startTotp: () => callEndpoint(client, ACCOUNT_ENDPOINTS.startTotp),
 
     verifyTotp: (setupId, code) =>
-      client
-        .post(
-          "/me/factors/totp/verify",
-          { setupId, code },
-          { schema: factorEnrolledSchema },
-        )
-        .then(changed),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.verifyTotp, {
+        body: { setupId, code },
+      }).then(changed),
 
     startSms: (phone) =>
-      client.post("/me/factors/sms", { phone }, { schema: smsSetupSchema }),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.startSms, { body: { phone } }),
 
     verifySms: (setupId, code) =>
-      client
-        .post(
-          "/me/factors/sms/verify",
-          { setupId, code },
-          { schema: factorEnrolledSchema },
-        )
-        .then(changed),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.verifySms, {
+        body: { setupId, code },
+      }).then(changed),
 
     enableEmail: () =>
-      client
-        .post("/me/factors/email", undefined, { schema: factorEnrolledSchema })
-        .then(changed),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.enableEmail).then(changed),
 
     async addPasskey(name) {
-      const { publicKey } = await client.post(
-        "/me/factors/passkey/options",
-        undefined,
-        { schema: passkeyCreationSchema },
+      const { publicKey } = await callEndpoint(
+        client,
+        ACCOUNT_ENDPOINTS.passkeyOptions,
       )
       const credential = await createPasskey(publicKey)
-      return client
-        .post(
-          "/me/factors/passkey",
-          { name, credential },
-          { schema: factorEnrolledSchema },
-        )
-        .then(changed)
+      return callEndpoint(client, ACCOUNT_ENDPOINTS.addPasskey, {
+        body: { name, credential },
+      }).then(changed)
     },
 
     renameFactor: (factorId, name) =>
-      client.patch(
-        `/me/factors/${id(factorId)}`,
-        { name },
-        { schema: factorSchema },
-      ),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.renameFactor, {
+        params: { id: factorId },
+        body: { name },
+      }),
 
     async removeFactor(factorId) {
-      await client.delete(`/me/factors/${id(factorId)}`)
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.removeFactor, {
+        params: { id: factorId },
+      })
       await changed(undefined)
     },
 
     async regenerateBackupCodes() {
-      const { codes } = await client.post("/me/backup-codes", undefined, {
-        schema: backupCodesSchema,
-      })
+      const { codes } = await callEndpoint(
+        client,
+        ACCOUNT_ENDPOINTS.regenerateBackupCodes,
+      )
       return changed(codes)
     },
 
-    getSessions: () =>
-      client.get("/me/sessions", { schema: z.array(accountSessionSchema) }),
+    getSessions: () => callEndpoint(client, ACCOUNT_ENDPOINTS.sessions),
 
     async endSession(sessionId) {
-      await client.delete(`/me/sessions/${id(sessionId)}`)
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.endSession, {
+        params: { id: sessionId },
+      })
     },
 
     async endOtherSessions() {
-      await client.delete("/me/sessions")
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.endOtherSessions)
     },
 
     getTrustedDevices: () =>
-      client.get("/me/trusted-devices", {
-        schema: z.array(trustedDeviceSchema),
-      }),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.trustedDevices),
 
     async forgetDevice(deviceId) {
-      await client.delete(`/me/trusted-devices/${id(deviceId)}`)
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.forgetDevice, {
+        params: { id: deviceId },
+      })
     },
 
     async forgetAllDevices() {
-      await client.delete("/me/trusted-devices")
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.forgetAllDevices)
     },
 
     getSignIns: (page, perPage) =>
-      client.get("/me/sign-ins", {
+      callEndpoint(client, ACCOUNT_ENDPOINTS.signIns, {
         query: { page: String(page), perPage: String(perPage) },
-        schema: signInPageSchema,
       }),
 
     async updateProfile(patch) {
-      await client.patch("/me", patch)
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.updateProfile, {
+        body: patch,
+      })
       await changed(undefined)
     },
 
     async uploadAvatar(image) {
       const form = new FormData()
       form.append("file", image, "avatar")
-      const { avatarUrl } = await client.put("/me/avatar", form, {
-        schema: avatarSchema,
-      })
+      const { avatarUrl } = await callEndpoint(
+        client,
+        ACCOUNT_ENDPOINTS.uploadAvatar,
+        { body: form },
+      )
       return changed(avatarUrl)
     },
 
     async removeAvatar() {
-      await client.delete("/me/avatar")
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.removeAvatar)
       await changed(undefined)
     },
 
-    getApiTokens: () =>
-      client.get("/me/api-tokens", { schema: apiTokensSchema }),
+    getApiTokens: () => callEndpoint(client, ACCOUNT_ENDPOINTS.apiTokens),
 
     createApiToken: (data) =>
-      client.post("/me/api-tokens", data, { schema: apiTokenCreatedSchema }),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.createApiToken, { body: data }),
 
     async revokeApiToken(tokenId) {
-      await client.delete(`/me/api-tokens/${id(tokenId)}`)
+      await callEndpoint(client, ACCOUNT_ENDPOINTS.revokeApiToken, {
+        params: { id: tokenId },
+      })
     },
 
     getNotificationSettings: () =>
-      client.get("/me/notification-settings", {
-        schema: notificationSettingsSchema,
-      }),
+      callEndpoint(client, ACCOUNT_ENDPOINTS.notificationSettings),
 
     updateNotificationSettings: (update) =>
-      client.put("/me/notification-settings", update, {
-        schema: notificationSettingsSchema,
+      callEndpoint(client, ACCOUNT_ENDPOINTS.updateNotificationSettings, {
+        body: update,
       }),
   }
 }

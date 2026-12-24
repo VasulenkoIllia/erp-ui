@@ -10,12 +10,14 @@
  * - Сценарії — ресурс `timeline`: `empty` дає порожню стрічку, `conflict` імітує чуже збереження один
  *   раз на запис, тож «Зберегти мої зміни» далі проходить.
  */
-import { http, type HttpHandler } from "msw/http"
+import type { HttpHandler } from "msw/http"
 
 import { API_PREFIX } from "@/registry/lib/api"
 import type { AuditEvent } from "@/registry/lib/audit"
 import { mockRecordChanges } from "@/registry/lib/mock-audit"
 import { mockRequestPermissions } from "@/registry/lib/mock-company-roles"
+import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { filePrint } from "@/registry/lib/mock-idempotency"
 import { scenarioFor } from "@/registry/lib/mock-scenarios"
 import {
   addActivity,
@@ -26,6 +28,7 @@ import {
   changeMockTimeline,
   colleagueOf,
   handledTimelineRequests,
+  timelineRequestPrints,
   invalidTimeline,
   notifyMockTimeline,
   readMockTimeline,
@@ -47,9 +50,11 @@ import {
   unauthenticated,
   type MockUser,
 } from "@/registry/lib/mock-server"
+import { invalidListParams } from "@/registry/lib/mock-records"
 import { RECORD_DENIAL_REASONS } from "@/registry/lib/record-access"
 import { isRichTextEmpty, richTextSchema } from "@/registry/lib/rich-text"
 import {
+  TIMELINE_ENDPOINTS,
   TIMELINE_MAX_FILE_BYTES,
   TIMELINE_MAX_PER_PAGE,
   TIMELINE_PER_PAGE,
@@ -117,8 +122,11 @@ function createGuard({ resource, sees }: MockTimelineTarget) {
 }
 
 function listEntries(request: Request, access: MockTimelineRequest) {
-  if (isEmptyScenario()) return json({ data: [], total: 0 })
   const params = new URL(request.url).searchParams
+  // Єдиний фільтр стрічки — `kind`: тут перевіряється лише розмір сторінки (ADR-0111).
+  const tooLarge = invalidListParams(params, null, TIMELINE_MAX_PER_PAGE)
+  if (tooLarge) return tooLarge
+  if (isEmptyScenario()) return json({ data: [], total: 0 })
   const language = (request.headers.get("Accept-Language") ?? "uk").slice(0, 2)
   const changes = mockRecordChanges(
     { type: access.resource, id: access.id },
@@ -161,12 +169,15 @@ function sendLater(access: MockTimelineRequest, entryId: string): void {
 }
 
 async function postEntry(request: Request, access: MockTimelineRequest) {
-  const { requestId, kind, body } = (await request.json()) as {
+  const payload = (await request.json()) as {
     requestId?: string
     kind?: TimelinePostKind
     body?: unknown
   }
+  const { requestId, kind, body } = payload
   const onceKey = `${access.key}/${String(requestId)}`
+  const reused = timelineRequestPrints.conflict(onceKey, payload)
+  if (reused) return reused
   if (handledTimelineRequests.has(onceKey))
     return json(handledTimelineRequests.get(onceKey), { status: 201 })
   if (!requestId || !kind || !TIMELINE_POST_KINDS.includes(kind))
@@ -190,6 +201,7 @@ async function postEntry(request: Request, access: MockTimelineRequest) {
     entries.unshift(entry)
   })
   handledTimelineRequests.set(onceKey, entry)
+  timelineRequestPrints.remember(onceKey, payload)
   notifyMockTimeline(access.resource, access.id, access.companyId)
   if (kind === "message") sendLater(access, entry.id)
   return json(entry, { status: 201 })
@@ -252,6 +264,8 @@ async function uploadFile(request: Request, access: MockTimelineRequest) {
   if (typeof requestId !== "string" || !requestId)
     return invalidTimeline("requestId")
   const onceKey = `${access.key}/${requestId}`
+  const reused = timelineRequestPrints.conflict(onceKey, filePrint(file))
+  if (reused) return reused
   if (handledTimelineRequests.has(onceKey))
     return json(handledTimelineRequests.get(onceKey), { status: 201 })
   if (file.size > TIMELINE_MAX_FILE_BYTES)
@@ -275,6 +289,7 @@ async function uploadFile(request: Request, access: MockTimelineRequest) {
     entries.unshift(entry)
   })
   handledTimelineRequests.set(onceKey, entry)
+  timelineRequestPrints.remember(onceKey, filePrint(file))
   notifyMockTimeline(access.resource, access.id, access.companyId)
   return json(entry, { status: 201 })
 }
@@ -283,84 +298,142 @@ const byDueDate = (a: TimelineActivity, b: TimelineActivity) =>
   a.dueDate.localeCompare(b.dueDate)
 
 function recordHandlers(
-  record: string,
+  baseUrl: string,
+  resource: string,
   guard: ReturnType<typeof createGuard>,
 ): HttpHandler[] {
+  const fixed = { resource }
   return [
-    http.get(`${record}/timeline`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      return access instanceof Response ? access : listEntries(request, access)
-    }),
-    http.post(`${record}/timeline`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      return access instanceof Response ? access : postEntry(request, access)
-    }),
-    http.patch(`${record}/timeline/:entryId`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      return patchNote(request, access, params.entryId)
-    }),
-    http.delete(`${record}/timeline/:entryId`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      return removeEntry(access, params.entryId)
-    }),
-    http.post(`${record}/files`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      return access instanceof Response ? access : uploadFile(request, access)
-    }),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.list,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        return access instanceof Response
+          ? access
+          : listEntries(request, access)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.post,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        return access instanceof Response ? access : postEntry(request, access)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.updateNote,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        return patchNote(request, access, params.entryId)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.remove,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        return removeEntry(access, params.entryId)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.uploadFile,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        return access instanceof Response ? access : uploadFile(request, access)
+      },
+      fixed,
+    ),
 
-    http.get(`${record}/followers`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      return json({
-        data: isEmptyScenario() ? [] : readMockTimeline(access.key).followers,
-      })
-    }),
-    http.put(`${record}/followers/:userId`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      const person = colleagueOf(access, params.userId)
-      if (!person) return timelineNotFound()
-      changeMockTimeline(access.key, ({ followers }) => {
-        if (!followers.some((item) => item.id === person.id))
-          followers.push({ id: person.id, name: person.name })
-      })
-      notifyMockTimeline(access.resource, access.id, access.companyId)
-      return noContent()
-    }),
-    http.delete(`${record}/followers/:userId`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      changeMockTimeline(access.key, (state) => {
-        state.followers = state.followers.filter(
-          (item) => item.id !== params.userId,
-        )
-      })
-      notifyMockTimeline(access.resource, access.id, access.companyId)
-      return noContent()
-    }),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.followers,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        return json({
+          data: isEmptyScenario() ? [] : readMockTimeline(access.key).followers,
+        })
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.follow,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        const person = colleagueOf(access, params.userId)
+        if (!person) return timelineNotFound()
+        changeMockTimeline(access.key, ({ followers }) => {
+          if (!followers.some((item) => item.id === person.id))
+            followers.push({ id: person.id, name: person.name })
+        })
+        notifyMockTimeline(access.resource, access.id, access.companyId)
+        return noContent()
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.unfollow,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        changeMockTimeline(access.key, (state) => {
+          state.followers = state.followers.filter(
+            (item) => item.id !== params.userId,
+          )
+        })
+        notifyMockTimeline(access.resource, access.id, access.companyId)
+        return noContent()
+      },
+      fixed,
+    ),
 
-    http.get(`${record}/activities`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      if (access instanceof Response) return access
-      return json({
-        data: isEmptyScenario()
-          ? []
-          : [...readMockTimeline(access.key).activities].sort(byDueDate),
-      })
-    }),
-    http.post(`${record}/activities`, async ({ request, params }) => {
-      const access = await guard(request, params)
-      return access instanceof Response ? access : addActivity(request, access)
-    }),
-    http.patch(
-      `${record}/activities/:activityId`,
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.activities,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        return json({
+          data: isEmptyScenario()
+            ? []
+            : [...readMockTimeline(access.key).activities].sort(byDueDate),
+        })
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.addActivity,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        return access instanceof Response
+          ? access
+          : addActivity(request, access)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.updateActivity,
       async ({ request, params }) => {
         const access = await guard(request, params)
         if (access instanceof Response) return access
         return patchActivity(request, access, params.activityId)
       },
+      fixed,
     ),
   ]
 }
@@ -377,6 +450,6 @@ export function createTimelineHandlers({
 }): HttpHandler[] {
   setMockTimelineSeeds(initial)
   return targets.flatMap((target) =>
-    recordHandlers(`${baseUrl}/${target.resource}/:id`, createGuard(target)),
+    recordHandlers(baseUrl, target.resource, createGuard(target)),
   )
 }
