@@ -4,18 +4,40 @@
  */
 import { expect, it } from "vitest"
 
+import { ratesConformance } from "@/modules/A1-company/conformance"
 import { usersConformance } from "@/modules/A2-users/conformance"
 import { dictionariesConformance } from "@/modules/A6-dictionaries/conformance"
-import { contactsConformance } from "@/modules/B1-contacts/conformance"
+import {
+  contactsConformance,
+  organizationProbe,
+} from "@/modules/B1-contacts/conformance"
+import { dealsConformance } from "@/modules/B2-deals/conformance"
+import { salesConformance } from "@/modules/B3-sales/conformance"
+import { tasksConformance } from "@/modules/I1-tasks/conformance"
+import { invoiceProbeFor } from "@/modules/K2-invoices/conformance"
+import { invoiceCardSchemaFor } from "@/modules/K2-invoices/contract"
+import { paymentsConformance } from "@/modules/K4-payments/conformance"
 
 import { describeConformance } from "./erp-ui/conformance"
 
 const { CONFORMANCE_URL = "", CONFORMANCE_PASSWORD = "" } = process.env
 
-const { notes } = describeConformance({
+const clients = organizationProbe
+const invoices = invoiceProbeFor(clients)
+
+const session = describeConformance({
   baseUrl: CONFORMANCE_URL,
   password: CONFORMANCE_PASSWORD,
-  resources: [...contactsConformance, ...dictionariesConformance],
+  resources: [
+    ...contactsConformance,
+    ...dictionariesConformance,
+    ...tasksConformance,
+    ...dealsConformance({ clients }),
+    ...salesConformance({ clients, invoiceCard: invoiceCardSchemaFor() }),
+    invoices,
+    ...paymentsConformance({ invoices }),
+  ],
+  rates: ratesConformance,
   people: usersConformance,
   // Скринька тестової пошти сервера: токен з останнього запрошення на адресу.
   inviteToken: async (email) => {
@@ -28,21 +50,13 @@ const { notes } = describeConformance({
   },
 })
 
-/** Чого ресурси модулів не мають. Пропуск — не падіння, тож зайвий (драйвер без `inviteToken`) видно лише тут. */
-const KNOWN_SKIPS = [
-  "lists.range",
-  "lists.sort-empty",
-  "lists.sums",
-  "records.delete",
-  "records.permanent",
-  "rights.own-change",
-  "rights.own-read",
-  "rights.own-transfer",
-]
+/** У модулях кіта немає ресурсу, що має й відповідального, і масові дії: на своєму ресурсі це перевіряє демо. */
+const KNOWN_SKIPS = ["bulk.own"]
 
-it("пропущено лише названі сценарії, інших зауважень немає", () => {
-  const names = [...notes]
-    .filter((note) => !note.startsWith("Без сесії 404"))
-    .map((note) => /^Пропущено ([\w.-]+)/.exec(note)?.[1] ?? note)
-  expect([...new Set(names)].sort()).toEqual(KNOWN_SKIPS)
+it("кожен сценарій, крім названих, пройшов хоч на одному ресурсі, інших зауважень немає", () => {
+  // Пропуск — не падіння: драйвер без `inviteToken` чи `rates` видно лише тут.
+  expect(session.unchecked()).toEqual(KNOWN_SKIPS)
+  expect(
+    [...session.notes].filter((note) => !note.startsWith("Без сесії 404")),
+  ).toEqual([])
 })

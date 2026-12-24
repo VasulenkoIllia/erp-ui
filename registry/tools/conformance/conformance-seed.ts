@@ -18,6 +18,8 @@ export interface ConformanceCompany {
   readonly name: string
   /** Мова компанії: за її правилами сервер сортує рядки (ADR-0111). */
   readonly language: "uk"
+  /** Базова валюта: у ній документ без `exchange`, решта — за курсом (ADR-0071). */
+  readonly currency: "UAH"
 }
 
 export interface ConformanceRole {
@@ -46,8 +48,18 @@ export interface ConformanceSeed {
 }
 
 export const CONFORMANCE_COMPANIES = {
-  north: { key: "north", name: "Перевірка Північ", language: "uk" },
-  south: { key: "south", name: "Перевірка Південь", language: "uk" },
+  north: {
+    key: "north",
+    name: "Перевірка Північ",
+    language: "uk",
+    currency: "UAH",
+  },
+  south: {
+    key: "south",
+    name: "Перевірка Південь",
+    language: "uk",
+    currency: "UAH",
+  },
 } as const satisfies Record<ConformanceCompanyKey, ConformanceCompany>
 
 /** Назви ролей: за ними перевірка знаходить засіяну роль у `GET /roles`, бо `id` дає сервер. */

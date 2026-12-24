@@ -386,6 +386,7 @@ export const ACCOUNT_ENDPOINTS = {
     path: "/me/api-tokens",
     response: apiTokensSchema,
     norm: PROFILE_NORM,
+    errors: ["forbidden"],
   },
   createApiToken: {
     method: "POST",
@@ -393,11 +394,18 @@ export const ACCOUNT_ENDPOINTS = {
     request: apiTokenInputSchema,
     response: apiTokenCreatedSchema,
     norm: PROFILE_NORM,
+    errors: [
+      "forbidden",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   revokeApiToken: {
     method: "DELETE",
     path: "/me/api-tokens/:id",
     norm: PROFILE_NORM,
+    errors: ["forbidden", "not_found", "impersonation_forbidden"],
   },
   notificationSettings: {
     method: "GET",

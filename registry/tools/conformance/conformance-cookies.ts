@@ -129,7 +129,7 @@ async function foreignCreate(
     site,
     params: { resource: probe.resource },
     companyId: companyId("north"),
-    body: probe.create(text),
+    body: await bench.body(text),
   })
   const list = await bench.list(query({ q: text }))
   expectStatus(list, 200)

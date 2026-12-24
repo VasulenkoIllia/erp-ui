@@ -23,28 +23,27 @@ afterAll(() => {
   server.close()
 })
 
-const { calls, notes } = describeConformance(
+const session = describeConformance(
   mockConformanceOptions,
   "Моки кіта за контрактом",
 )
 
+const { calls, notes } = session
+
 /** Скільки адрес звірено зі схемою успішної відповіді: нова частина набору число піднімає, жодна не зменшує. */
-const CHECKED_ENDPOINTS = 52
+const CHECKED_ENDPOINTS = 69
 /** Скільки адрес із тілом прийняли тіло набору: мок звірив його зі схемою запису в обидва боки. */
-const CHECKED_BODIES = 14
+const CHECKED_BODIES = 21
+/**
+ * Скільки разів пройшов якийсь сценарій на якомусь ресурсі. Опис, з якого зникло поле (`links`, `bulk`), мовчки
+ * забирає перевірки лише на своєму ресурсі: сценарій лишається зеленим на інших.
+ */
+const PASSED_RUNS = 573
 /** Відмови, яких у записі адреси не пишемо: вони можливі всюди. */
 const COMMON_CODES = new Set(["unauthenticated", "rate_limited", "server"])
 
-/** Чого моки чи ресурси не мають: сценарій, що почав пропускатись, має бути тут названий свідомо. */
+/** Сценарії, що не йдуть жодного разу: такий, що почав пропускатись на всіх ресурсах, має бути тут названий свідомо. */
 const KNOWN_SKIPS = [
-  "lists.range",
-  "lists.sort-empty",
-  "lists.sums",
-  "records.delete",
-  "records.permanent",
-  "rights.own-change",
-  "rights.own-read",
-  "rights.own-transfer",
   "session.cookie",
   "session.cross-site",
   "session.logout-revokes",
@@ -52,16 +51,23 @@ const KNOWN_SKIPS = [
 
 describe("перелік адрес і самоперевірка", () => {
   it("пропущено лише названі сценарії, інших зауважень немає", () => {
-    const names = [...notes]
-      // Зайві адреси ресурсів: 404 гостеві там, де в ресурсу такої дії немає.
-      .filter((note) => !note.startsWith("Без сесії 404"))
-      .map((note) => /^Пропущено ([\w.-]+)/.exec(note)?.[1] ?? note)
-    expect([...new Set(names)].sort()).toEqual(KNOWN_SKIPS)
+    expect(session.unchecked()).toEqual(KNOWN_SKIPS)
+    // Зайві адреси ресурсів: 404 гостеві там, де в ресурсу такої дії немає.
+    expect(
+      [...notes].filter((note) => !note.startsWith("Без сесії 404")),
+    ).toEqual([])
   })
 
   it("звірених адрес не менше, ніж було", () => {
     expect(checkedEndpoints(calls).length).toBeGreaterThanOrEqual(
       CHECKED_ENDPOINTS,
+    )
+  })
+
+  it("сценаріїв на ресурсах пройшло не менше, ніж було", () => {
+    const runs = [...session.passed.values()].map(({ size }) => size || 1)
+    expect(runs.reduce((sum, size) => sum + size, 0)).toBeGreaterThanOrEqual(
+      PASSED_RUNS,
     )
   })
 

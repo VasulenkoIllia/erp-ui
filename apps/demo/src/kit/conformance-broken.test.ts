@@ -7,22 +7,9 @@ import {
   SESSION_EXPIRES_HEADER,
 } from "@/registry/lib/session"
 import {
-  RESOURCE_GROUPS,
-  SERVER_GROUPS,
-} from "@/registry/tools/conformance/conformance-groups"
-import type {
-  ConformanceDriver,
-  ConformanceFetch,
-} from "@/registry/tools/conformance/conformance-driver"
-import {
   ConformanceFailure,
   ConformanceSkip,
 } from "@/registry/tools/conformance/conformance-http"
-import {
-  ConformanceSession,
-  type ResourceScenario,
-  type Scenario,
-} from "@/registry/tools/conformance/conformance-scenario"
 
 import {
   instead,
@@ -37,13 +24,18 @@ import {
   type MockScenarioId,
   type Sent,
 } from "./conformance-broken.fixtures"
+import { swap } from "./conformance-broken-answers.fixtures"
+import { MODULE_FLAWS } from "./conformance-broken-modules.fixtures"
 import { PEOPLE_AND_ACCESS_FLAWS } from "./conformance-broken-people.fixtures"
+import {
+  failureOf,
+  SCENARIO_TIMEOUT_MS,
+  scenarios,
+} from "./conformance-broken-run.fixtures"
 import { TEAM_FLAWS } from "./conformance-broken-team.fixtures"
 import {
   CONFORMANCE_BASE,
   conformanceHandlers,
-  mockConformanceOptions,
-  openMockBrowser,
   seedConformanceRoles,
 } from "./conformance.fixtures"
 
@@ -80,7 +72,11 @@ function movedByPatch(): Breakage {
   }
 }
 
-const FLAWS: Record<MockScenarioId, Flaws> = {
+/** Решта вад — у `conformance-broken-modules.test.ts`. */
+const FLAWS: Record<
+  Exclude<MockScenarioId, keyof typeof MODULE_FLAWS>,
+  Flaws
+> = {
   ...TEAM_FLAWS,
   ...PEOPLE_AND_ACCESS_FLAWS,
   "session.login": [
@@ -128,6 +124,15 @@ const FLAWS: Record<MockScenarioId, Flaws> = {
         () => json({ data: [], total: 0 }),
       ),
       "GET /contacts → 200",
+    ],
+    // Захист забуто на окремих маршрутах дій.
+    [
+      swap("POST /quotes/*/submit", 401, () => json({ id: "q1", version: 2 })),
+      "/submit → 200",
+    ],
+    [
+      swap("POST /notes/bulk/delete", 401, () => refusal(404, "not_found")),
+      "POST /notes/bulk/delete → 404",
     ],
   ],
   "session.expiry": [
@@ -531,35 +536,6 @@ const FLAWS: Record<MockScenarioId, Flaws> = {
   ],
 }
 
-/** «Браузер», між яким і моками стоїть вада. */
-function openBroken(breakage: Breakage): ConformanceFetch {
-  const browser = openMockBrowser()
-  return (url, init = {}) => {
-    const { pathname, searchParams } = new URL(url)
-    const headers = new Headers(init.headers)
-    return breakage(
-      {
-        method: init.method ?? "GET",
-        path: pathname.slice(new URL(CONFORMANCE_BASE).pathname.length),
-        search: searchParams,
-        headers,
-        body:
-          typeof init.body === "string"
-            ? (JSON.parse(init.body) as Record<string, unknown>)
-            : {},
-      },
-      ({ search = searchParams, headers: changed = headers } = {}) => {
-        const target = new URL(url)
-        target.search = search.toString()
-        return browser(target.href, { ...init, headers: changed })
-      },
-    )
-  }
-}
-
-/** `session.expiry` чекає кілька секунд: зсув кінця сесії менший за його округлення. */
-const SCENARIO_TIMEOUT_MS = 20_000
-
 const BLOCKED_PROFILE = {
   id: "colleague",
   name: "Перевірка Колега",
@@ -571,21 +547,6 @@ const BLOCKED_PROFILE = {
   factors: [],
 }
 
-const [notes] = mockConformanceOptions.resources
-if (!notes) throw new Error("conformance.fixtures: no resources")
-
-const scenarios = [
-  ...Object.values(SERVER_GROUPS)
-    .flat<readonly (readonly Scenario[])[]>()
-    .map(({ id, run }: Scenario) => ({ id, run })),
-  ...Object.values(RESOURCE_GROUPS)
-    .flat<readonly (readonly ResourceScenario[])[]>()
-    .map(({ id, run }: ResourceScenario) => ({
-      id,
-      run: (session: ConformanceSession) => run(session.resource(notes)),
-    })),
-]
-
 const server = setupServer(...conformanceHandlers())
 beforeAll(() => {
   server.listen()
@@ -595,27 +556,6 @@ afterAll(() => {
   server.close()
 })
 
-/** Чим упав сценарій на сервері з цією вадою; `undefined` — не впав. */
-async function failureOf(
-  id: string,
-  breakage: Breakage,
-  driver?: Partial<ConformanceDriver>,
-): Promise<unknown> {
-  const scenario = scenarios.find((item) => item.id === id)
-  if (!scenario) throw new Error(`No scenario ${id}`)
-  const session = new ConformanceSession({
-    ...mockConformanceOptions,
-    open: () => openBroken(breakage),
-    ...driver,
-  })
-  try {
-    await scenario.run(session)
-    return undefined
-  } catch (error) {
-    return error
-  }
-}
-
 describe("сценарій падає на сервері, що порушує його правило", () => {
   it("назви сценаріїв не повторюються", () => {
     const ids = scenarios.map(({ id }) => id)
@@ -623,11 +563,7 @@ describe("сценарій падає на сервері, що порушує �
   })
 
   // Контроль: без вади той самий шлях зелений, тож падіння нижче — від вади, а не від чогось спільного.
-  it.each(
-    scenarios.filter(
-      ({ id }) => Object.hasOwn(FLAWS, id) && id !== "records.permanent",
-    ),
-  )(
+  it.each(scenarios.filter(({ id }) => Object.hasOwn(FLAWS, id)))(
     "$id: без вади не падає",
     { timeout: SCENARIO_TIMEOUT_MS },
     async ({ id }) => {
@@ -662,13 +598,13 @@ describe("сценарій падає на сервері, що порушує �
 
   it.each(
     Object.entries(FLAWS).flatMap(([id, flaws]) =>
-      flaws.map(([breakage, says]) => ({ id, says, breakage })),
+      flaws.map(([breakage, says, on]) => ({ id, says, breakage, on })),
     ),
   )(
     "$id: $says",
     { timeout: SCENARIO_TIMEOUT_MS },
-    async ({ id, says, breakage }) => {
-      const failure = await failureOf(id, breakage)
+    async ({ id, says, breakage, on }) => {
+      const failure = await failureOf(id, breakage, on ? { on } : {})
       expect(failure).toBeInstanceOf(ConformanceFailure)
       expect(String(failure)).toContain(says)
     },

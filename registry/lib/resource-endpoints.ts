@@ -49,7 +49,8 @@ export const RESOURCE_ENDPOINTS = {
     request: "record",
     response: "record",
     norm: "ADR-0002",
-    errors: ["forbidden", "validation"],
+    // `request_id_reused` — лише в ресурсів із ключем повтору `requestId` (ADR-0111).
+    errors: ["forbidden", "validation", "request_id_reused"],
   },
   update: {
     method: "PATCH",
@@ -71,6 +72,7 @@ export const RESOURCE_ENDPOINTS = {
     request: bulkRequestSchema,
     response: jobStartedSchema,
     norm: "ADR-0018",
+    errors: ["forbidden", "validation"],
   },
   importCheck: {
     method: "POST",
@@ -86,8 +88,18 @@ export const RESOURCE_ENDPOINTS = {
     response: jobStartedSchema,
     norm: "ADR-0049",
   },
-  pin: { method: "PUT", path: `${RECORD}/${PIN_PATH}`, norm: "ADR-0024" },
-  unpin: { method: "DELETE", path: `${RECORD}/${PIN_PATH}`, norm: "ADR-0024" },
+  pin: {
+    method: "PUT",
+    path: `${RECORD}/${PIN_PATH}`,
+    norm: "ADR-0024",
+    errors: ["forbidden", "not_found", "pin_limit"],
+  },
+  unpin: {
+    method: "DELETE",
+    path: `${RECORD}/${PIN_PATH}`,
+    norm: "ADR-0024",
+    errors: ["forbidden", "not_found"],
+  },
   editLock: {
     method: "GET",
     path: `${RECORD}/${EDIT_LOCK_PATH}`,
@@ -111,12 +123,20 @@ export const RESOURCE_ENDPOINTS = {
     request: transitionBodySchema,
     response: "record",
     norm: "ADR-0057",
+    errors: [
+      "forbidden",
+      "not_found",
+      "conflict",
+      "validation",
+      "transition_not_allowed",
+    ],
   },
   documentFlow: {
     method: "GET",
     path: `${RECORD}/${DOCUMENT_FLOW_PATH}`,
     response: documentFlowSchema,
     norm: "ADR-0061",
+    errors: ["forbidden", "not_found"],
   },
 } as const satisfies EndpointMap
 
@@ -127,6 +147,7 @@ export const JOB_ENDPOINTS = {
     path: `/${JOBS_PATH}/:id`,
     response: jobSchema,
     norm: "ADR-0018",
+    errors: ["not_found"],
   },
   retry: {
     method: "POST",

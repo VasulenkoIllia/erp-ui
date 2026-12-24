@@ -74,7 +74,7 @@ export const dealsModule = createDealsModule({
 - `GET /deals/forecast` з фільтрами списку — рядки `{ id, count, amount, weighted }`: `overdue`, шість місяців `РРРР-ММ` від поточного, `later`, `none`. Правила (лише відкриті угоди, округлення в межах рядка) — `forecast-rules.ts`, без React: сервер на TypeScript бере той самий файл.
 - Сума — у базовій валюті компанії (`baseCurrency` профілю): поля валюти немає, зміна базової валюти угод не перераховує (ADR-0116).
 - Телефон і email ліда перевіряє форма й бекенд (422 `phone: invalid`, `email: invalid`); мок — лише довжину.
-- `clientId` — запис ресурсу клієнтів компанії запиту, інакше 422 `clientId: invalid` (перевіряється нове значення: угода видаленого клієнта змінюється далі). Мок модуля клієнта не перевіряє.
+- `clientId` — запис ресурсу клієнтів компанії запиту, інакше 422 `clientId: invalid` (перевіряється нове значення: угода видаленого клієнта змінюється далі). Мок перевіряє його з опцією `clientRecords: contacts.db.organizations` (моки B1), без неї — ні.
 - Закріплення — `PUT`/`DELETE /<ресурс>/:id/pin`, розмір сторінки й згорнуті колонки дошки — `/me/list-settings/<ресурс>`. Кошик (`lib/trash`): сервер, що його веде, називає `deals` і `leads` у `GET /trash/settings`.
 
 ## Моки
@@ -90,6 +90,7 @@ setupWorker(...platformHandlers, ...deals.handlers)
 - Опції ADR-0117: `reasons` — довідник причин (`find(id, companyId)`; демо — сховище моків A6), без нього мок перевіряє лише наявність причини; `conversion` — цілі конвертації `{ contacts, clients }` з `leadConversionTarget({ resource, db, body })` (ціль, написана вручну, має й `remove(id)`: збій посередині конвертації прибирає вже створені записи), без опції адреси конвертації немає; `quotes` — `mockCreatedDocument` зі сховищем пропозицій, без опції адреси пропозиції немає. Прогноз мок віддає завжди.
 - Сценарії `success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline` — для кожного ресурсу окремо (`setScenario(scenario, "deals")`, панель розробника `DevPanel`).
 - Стрічка на картках — цілі `timelineTargetMock({ resource: "deals", db: deals.db.deals })` і `leads` у моках модуля N1.
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `dealsConformance({ clients: organizationProbe })` з `conformance.ts` — угоди й ліди для `resources` драйвера; поодинці — `dealProbeFor(clients)`, `leadProbe`. Конвертацію ліда, пропозицію з угоди, воронку й прогноз набір не перевіряє.
 
 ## Що реалізує бекенд
 

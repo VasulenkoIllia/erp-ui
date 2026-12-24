@@ -3,14 +3,19 @@
  * посібник, — окремою командою Vitest, драйвер на готових описах модулів, сервер за HTTP. Сервер — моки кіта з
  * того самого проекту (`tests/consumer/conformance/server.mjs`).
  *
- * Дані моків — ті самі, що в самоперевірці кіта (`apps/demo/src/kit/conformance.fixtures.ts`): шляхи реєстру
- * стають шляхами проекту.
+ * Дані моків — ті самі, що в самоперевірці кіта (`FIXTURES` з `apps/demo/src/kit`): шляхи реєстру стають шляхами
+ * проекту, файли лежать поруч під тими самими назвами.
  */
 import { spawn } from "node:child_process"
 import { cpSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
-const FIXTURES = "apps/demo/src/kit/conformance.fixtures.ts"
+/** Дані самоперевірки кіта, які беруть одне одного як сусідів. */
+export const FIXTURES_DIR = "apps/demo/src/kit"
+export const FIXTURES = [
+  "conformance.fixtures.ts",
+  "conformance-modules.fixtures.ts",
+]
 const SERVER_START_TIMEOUT_MS = 60_000
 /** Моки, яких немає ні в пакунку `mocks`, ні в модулях, а дані самоперевірки їх беруть. */
 export const CONFORMANCE_MOCK_ITEMS = ["lib/mock-views"]
@@ -28,7 +33,9 @@ export function toProjectPaths(source) {
     source,
   )
   if (text.includes("@/registry/"))
-    throw new Error(`${FIXTURES}: шлях реєстру, якого в проекті немає`)
+    throw new Error(
+      `${FIXTURES.join(", ")}: шлях реєстру, якого в проекті немає`,
+    )
   return text
 }
 
@@ -78,10 +85,11 @@ export async function checkConformance({ root, dir, run }) {
   )
   for (const name of ["vitest.conformance.config.ts", "server.mjs"])
     cpSync(path.join(files, name), path.join(dir, name))
-  writeFileSync(
-    path.join(target, "conformance.fixtures.ts"),
-    toProjectPaths(readFileSync(path.join(root, FIXTURES), "utf8")),
-  )
+  for (const name of FIXTURES)
+    writeFileSync(
+      path.join(target, name),
+      toProjectPaths(readFileSync(path.join(root, FIXTURES_DIR, name), "utf8")),
+    )
 
   const server = spawn("node", ["server.mjs"], {
     cwd: dir,

@@ -58,9 +58,122 @@ export const inCompany = (
   return (sent, next) => (isHere(sent) ? change(sent, next) : next())
 }
 
+/** Код біля поля інший: правило сервер має, а застосунок покаже людині не ту причину. */
+export const recode = (
+  address: string,
+  field: string,
+  code: string,
+  when: (sent: Sent) => boolean = () => true,
+): Breakage => {
+  const isHere = at(address)
+  return withBody(
+    (sent, { status }) => status === 422 && isHere(sent) && when(sent),
+    ({ fieldErrors, ...body }) => {
+      const errors = { ...(fieldErrors as Row) }
+      if (field in errors) errors[field] = code
+      return { ...body, fieldErrors: errors }
+    },
+  )
+}
+
+/** Сервер поля не перевіряє: хибне значення прийнято, ніби його виправили на `fix`. */
+export const accepting = (
+  address: string,
+  field: string,
+  fix: Row | ((body: Row) => Row),
+  when: (sent: Sent) => boolean = () => true,
+): Breakage => {
+  const isHere = at(address)
+  return async (sent, next) => {
+    const response = await next()
+    if (response.status !== 422 || !isHere(sent) || !when(sent)) return response
+    const { fieldErrors } = (await response.clone().json()) as {
+      fieldErrors?: Row
+    }
+    if (!fieldErrors || !(field in fieldErrors)) return response
+    const fixed = typeof fix === "function" ? fix(sent.body) : fix
+    return next({ body: { ...sent.body, ...fixed } })
+  }
+}
+
+/** Замість відмови з цим статусом — остання вдала відповідь на такій самій адресі: дію виконано ще раз. */
+export const repeating = (
+  address: string,
+  ...refused: readonly number[]
+): Breakage => {
+  const isHere = at(address)
+  let last: { text: string; status: number } | undefined
+  return async (sent, next) => {
+    const response = await next()
+    if (!isHere(sent)) return response
+    if (response.ok) {
+      last = { text: await response.clone().text(), status: response.status }
+      return response
+    }
+    return last && refused.includes(response.status)
+      ? new Response(last.text, { status: last.status })
+      : response
+  }
+}
+
+/** Замість відмови — остання вдала відповідь з адреси `source`: тіло правильне, а правила сервер не має. */
+export const answering = (
+  address: string,
+  source: string,
+  refused: readonly number[] = [403],
+): Breakage => {
+  const isHere = at(address)
+  const isSource = at(source)
+  let last = ""
+  return async (sent, next) => {
+    const response = await next()
+    if (isSource(sent) && response.ok) last = await response.clone().text()
+    return isHere(sent) && refused.includes(response.status)
+      ? new Response(last)
+      : response
+  }
+}
+
+/** Сервер питає ширше право замість свого: хто має `held`, той має й `implied`. */
+export const implying =
+  (held: string, implied: string): Breakage =>
+  (sent, next) => {
+    const { permissions } = sent.body
+    const isWider =
+      at("POST /roles")(sent) &&
+      Array.isArray(permissions) &&
+      permissions.includes(held) &&
+      !permissions.includes(implied)
+    return isWider
+      ? next({
+          body: {
+            ...sent.body,
+            permissions: [...(permissions as string[]), implied],
+          },
+        })
+      : next()
+  }
+
 export type Row = Record<string, unknown>
 export const rows = (value: unknown) => value as Row[]
 export const texts = (value: unknown) => value as string[]
+
+/** Задача каже, що вдалося все: невдачі зникли. */
+export const allSucceeded = (job: Row): Row => ({
+  ...job,
+  succeeded: job.processed,
+  failed: 0,
+  failures: [],
+})
+
+export const failedAs =
+  (from: string, to: string) =>
+  (job: Row): Row => ({
+    ...job,
+    failures: rows(job.failures).map((group) =>
+      group.code === from ? { ...group, code: to } : group,
+    ),
+  })
 
 export const done = () => new Response(null, { status: 204 })
 export const role = (status: number) => () =>

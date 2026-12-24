@@ -295,6 +295,17 @@ export function expectRule(
 }
 
 /**
+ * `id` нового рядка колекції тимчасовий: свій дає сервер (ADR-0028, ADR-0056). Елемент із самого `id` — не
+ * рядок, а посилання на інший запис, і воно мусить зберегтись.
+ */
+function withoutLineId(item: unknown): unknown {
+  if (typeof item !== "object" || item === null || !("id" in item)) return item
+  const { id, ...rest } = item
+  void id
+  return Object.keys(rest).length ? rest : item
+}
+
+/**
  * Чи збереглося передане: порядок ключів не важить (база може віддати інший), а зайве поле — не розбіжність
  * (рядкам колекції сервер дає `id`).
  */
@@ -303,7 +314,7 @@ export function isKept(sent: unknown, saved: unknown): boolean {
     return (
       Array.isArray(saved) &&
       saved.length === sent.length &&
-      sent.every((item, index) => isKept(item, saved[index]))
+      sent.every((item, index) => isKept(withoutLineId(item), saved[index]))
     )
   if (typeof sent !== "object" || sent === null) return Object.is(sent, saved)
   return (

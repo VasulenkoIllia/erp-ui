@@ -78,6 +78,7 @@ export function createDemoDeals({
     companyOf,
     responsibleOf,
     clientOf,
+    clientRecords: organizations,
     lostReasonOf,
     trash: { bin },
     reasons: {

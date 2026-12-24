@@ -11,12 +11,14 @@
  *   якого веде дія до нього.
  * - `documentLinesText` — рядки в журналі «назва × кількість», а не JSON.
  * - `withoutServerFields` — поля документа, які копія бере: без тих, що веде сервер.
- * - `LIFECYCLE_LINK_FIELDS` — зв'язки виправленої копії й сторно: поля сервера ресурсу документа.
+ * - `LIFECYCLE_LINK_FIELDS` — зв'язки виправленої копії й сторно; `DOCUMENT_SERVER_FIELDS` — вони ж, номер, стан і
+ *   статус: усі поля сервера ресурсу документа.
  * - `fixtureDocumentLines` — рядки засіву документа: товари по черзі, розділи й нотатка.
  * - `withLineMockValues` — значення полів розширення рядка (`lineFields`, ADR-0086) у рядках засіву.
  */
 import { z } from "zod"
 
+import { zodFieldErrors } from "@/registry/lib/api-errors"
 import type { CalendarDate } from "@/registry/lib/dates"
 import {
   documentBodySchemaFor,
@@ -50,6 +52,14 @@ export const LIFECYCLE_LINK_FIELDS = [
   "reversedBy",
 ] as const
 
+/** Що веде сервер у кожному документі: номер, стан і статус дає дія, а не тіло `POST` чи `PATCH` (ADR-0057). */
+export const DOCUMENT_SERVER_FIELDS = [
+  ...LIFECYCLE_LINK_FIELDS,
+  "number",
+  "docStatus",
+  "status",
+] as const
+
 /**
  * Новий документ (`version: 1` — створення чи виправлена копія; PATCH завжди дає версію від 2) —
  * чернетка без номера: номер, стан документа й статус ставить сервер, а не запит. Сторно (`reversalOf`)
@@ -60,16 +70,18 @@ const asServerDraft = (record: Record<string, unknown>, status: string) =>
     ? { ...record, number: null, docStatus: "draft", status }
     : record
 
-/** Помилки шапки й тіла без повторів: знижка документа є в обох схемах. */
-function uniqueIssues(issues: readonly z.core.$ZodIssue[]) {
-  const seen = new Set<string>()
-  return issues.filter((issue) => {
-    const key = `${issue.path.join(".")}:${issue.message}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
+/**
+ * Помилки шапки й тіла за полем: код рахуємо тут, поки видно, яке правило схеми спрацювало (порожня назва —
+ * `required`, задовга — `too_long`). Знижка документа є в обох схемах: помилка поля одна.
+ */
+const headerAndBodyErrors = (
+  errors: readonly (z.ZodError | undefined)[],
+  record: unknown,
+): Record<string, string> =>
+  Object.assign(
+    {},
+    ...errors.map((error) => (error ? zodFieldErrors(error, record) : {})),
+  ) as Record<string, string>
 
 /**
  * Рядкове поле, яке документ `T` справді має (без полів розширення з індексу): іншого ключа перевірка
@@ -137,35 +149,17 @@ export function storedDocumentSchema<
       : null
     const total = sums ? sums.total * (totalSign?.(record) ?? 1) : 0
     const parsed = header.safeParse({ ...record, total })
-    const issues = uniqueIssues([
-      ...(body.error?.issues ?? []),
-      ...(parsed.error?.issues ?? []),
-    ])
+    const errors = headerAndBodyErrors([parsed.error, body.error], record)
     const due: unknown = parsed.success
       ? Reflect.get(parsed.data, dueField)
       : undefined
     if (parsed.success && typeof due === "string" && due < parsed.data.date)
-      issues.push({
-        code: "custom",
-        path: [dueField],
-        message: "before_date",
-        input,
-      })
+      errors[dueField] = "before_date"
     // Тіло за схемою, а суми не склались (межа контракту): помилка рядків, а не тихий `undefined`.
-    if (body.success && !sums)
-      issues.push({
-        code: "custom",
-        path: ["lines"],
-        message: "totals_invalid",
-        input,
-      })
-    if (!parsed.success || !sums || issues.length) {
-      for (const issue of issues)
-        ctx.addIssue({
-          code: "custom",
-          path: issue.path,
-          message: issue.message,
-        })
+    if (body.success && !sums) errors.lines = "totals_invalid"
+    if (!parsed.success || !sums || Object.keys(errors).length) {
+      for (const [field, message] of Object.entries(errors))
+        ctx.addIssue({ code: "custom", path: field.split("."), message })
       return z.NEVER
     }
     // Шапка — за схемою ресурсу, рядки й підсумки — пораховані: це і є збережений документ `T`.

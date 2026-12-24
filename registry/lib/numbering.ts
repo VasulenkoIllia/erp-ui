@@ -221,12 +221,14 @@ export const NUMBERING_ENDPOINTS = {
     path: SERIES,
     response: listResultSchema(numberingSeriesSchema),
     norm: "ADR-0058",
+    errors: ["forbidden", "validation"],
   },
   seriesOne: {
     method: "GET",
     path: `${SERIES}/:id`,
     response: numberingSeriesSchema,
     norm: "ADR-0058",
+    errors: ["forbidden", "not_found"],
   },
   updateSeries: {
     method: "PATCH",
@@ -234,12 +236,14 @@ export const NUMBERING_ENDPOINTS = {
     request: numberingSeriesChangesSchema,
     response: numberingSeriesSchema,
     norm: "ADR-0058",
+    errors: ["forbidden", "not_found", "conflict", "validation"],
   },
   counters: {
     method: "GET",
     path: `/${NUMBERING_COUNTERS}`,
     response: listResultSchema(numberingCounterSchema),
     norm: "ADR-0058",
+    errors: ["forbidden", "validation"],
   },
 } as const satisfies EndpointMap
 

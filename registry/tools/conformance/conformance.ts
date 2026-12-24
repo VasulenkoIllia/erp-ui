@@ -17,8 +17,9 @@ import { afterAll, beforeAll, describe, it } from "vitest"
 import { API_ENDPOINTS } from "@/lib/api-endpoints"
 import type { EndpointMap } from "@/lib/endpoints"
 
-import type { ConformanceDriver } from "./conformance-driver"
+import type { ConformanceDriver, ResourceProbe } from "./conformance-driver"
 import {
+  DOCUMENT_GROUPS,
   RESOURCE_GROUPS,
   SERVER_GROUPS,
   type ScenarioId,
@@ -28,16 +29,26 @@ import {
   ConformanceFailure,
   ConformanceSkip,
 } from "./conformance-http"
+import { unlockLeftover } from "./conformance-periods"
 import {
   ConformanceSession,
   type ResourceScenario,
   type Scenario,
+  type Skipped,
 } from "./conformance-scenario"
 import { absentAddresses } from "./conformance-session"
 
+type CheckedSkip = Readonly<Partial<Record<ScenarioId, string>>>
+
 /** Драйвер із перевіреними назвами в `skip`: помилка в назві — помилка компіляції. */
-export interface ConformanceOptions extends Omit<ConformanceDriver, "skip"> {
-  readonly skip?: Readonly<Partial<Record<ScenarioId, string>>>
+export interface ConformanceOptions extends Omit<
+  ConformanceDriver,
+  "skip" | "resources"
+> {
+  readonly resources: readonly (Omit<ResourceProbe, "skip"> & {
+    readonly skip?: CheckedSkip
+  })[]
+  readonly skip?: CheckedSkip
 }
 
 const ENDPOINT_TOTAL = Object.values<EndpointMap>(API_ENDPOINTS).reduce(
@@ -49,8 +60,23 @@ const SIGN_IN_TIMEOUT_MS = 30_000
 /** Найдовший сценарій — близько сотні запитів пачками. */
 const SCENARIO_TIMEOUT_MS = 120_000
 
+/** Пропуски рядками: одна причина на тих самих ресурсах — один рядок, скільки б сценаріїв вона не зупинила. */
+function skippedLines(skips: readonly Skipped[]): string[] {
+  const lines = new Map<string, string[]>()
+  for (const { id, note, resources } of skips) {
+    const where = resources.size ? ` (${[...resources].join(", ")})` : ""
+    const reason = `${where}: ${note}`
+    lines.set(reason, [...(lines.get(reason) ?? []), id])
+  }
+  return [...lines].map(
+    ([reason, ids]) => `Пропущено ${ids.join(", ")}${reason}`,
+  )
+}
+
 /** Підсумок у консолі: що перевірено, чого проект не має і що пропущено з причиною. */
-function summary({ driver, calls, notes }: ConformanceSession): string {
+function summary(session: ConformanceSession): string {
+  const { driver, calls, notes, skips } = session
+  const unchecked = session.unchecked()
   const checked = checkedEndpoints(calls).length
   return [
     `Перевірка бекенду: успішну відповідь звірено на ${String(checked)} із ${String(ENDPOINT_TOTAL)} адрес кіта.`,
@@ -60,6 +86,10 @@ function summary({ driver, calls, notes }: ConformanceSession): string {
     ...(driver.without?.length
       ? [`Адрес у проекті немає: ${driver.without.join(", ")}.`]
       : []),
+    ...(unchecked.length
+      ? [`Не перевірено жодного разу: ${unchecked.join(", ")}.`]
+      : []),
+    ...skippedLines([...skips.values()]),
     ...notes,
   ].join("\n")
 }
@@ -74,22 +104,24 @@ export function describeConformance(
     { id, title, norm }: Pick<Scenario, "id" | "title" | "norm">,
     run: () => Promise<void>,
     missing?: string,
-    resource?: string,
+    probe?: ResourceProbe,
   ) => {
+    // Пропуск драйвера — для всіх ресурсів, пропуск опису — лише для свого.
     const reason = (driver.skip as Record<string, string> | undefined)?.[id]
+    const own = probe?.skip?.[id]
     it(
       `${title} [${id}, ${norm}]`,
       { timeout: SCENARIO_TIMEOUT_MS },
       async ({ skip }) => {
         const skipped = (note: string) => {
-          const where = resource && !reason ? ` (${resource})` : ""
-          session.notes.add(`Пропущено ${id}${where}: ${note}`)
+          session.skipped(id, note, reason ? undefined : probe?.resource)
           skip(note)
         }
-        const known = reason ?? missing
+        const known = reason ?? own ?? missing
         if (known) skipped(known)
         try {
           await run()
+          session.succeeded(id, probe?.resource)
         } catch (error) {
           if (!(error instanceof ConformanceSkip)) throw error
           skipped(error.message)
@@ -108,6 +140,7 @@ export function describeConformance(
       const owner = await session.as("owner")
       owner.companyId("north")
       owner.companyId("south")
+      await unlockLeftover(session)
     }, SIGN_IN_TIMEOUT_MS)
     afterAll(() => {
       console.info(summary(session))
@@ -123,8 +156,15 @@ export function describeConformance(
               scenario.missing?.(driver),
           )
       })
-    for (const probe of driver.resources)
-      for (const [title, scenarios] of Object.entries(RESOURCE_GROUPS))
+    // Групи документа без жодного документа не реєструються: пропуск хоча б видно в підсумку.
+    if (!session.driver.resources.some(({ document }) => document))
+      for (const { id } of Object.values(DOCUMENT_GROUPS).flat())
+        session.skipped(id, "жоден опис ресурсу не має `document`")
+    for (const probe of session.driver.resources)
+      for (const [title, scenarios] of Object.entries({
+        ...RESOURCE_GROUPS,
+        ...(probe.document ? DOCUMENT_GROUPS : {}),
+      }))
         describe(`${title}: ${probe.resource}`, () => {
           for (const scenario of scenarios as readonly ResourceScenario[])
             register(
@@ -132,7 +172,7 @@ export function describeConformance(
               () => scenario.run(session.resource(probe)),
               absentAddresses(driver, scenario.needs) ??
                 scenario.missing?.(probe),
-              probe.resource,
+              probe,
             )
         })
   })

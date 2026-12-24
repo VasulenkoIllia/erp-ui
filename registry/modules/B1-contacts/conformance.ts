@@ -17,6 +17,7 @@ export const contactProbe = {
   schema: contactSchemaFor(),
   textField: "name",
   responsibleField: RESPONSIBLE_ID,
+  pins: true,
   create: (name: string) => ({
     name,
     position: "Менеджер",
@@ -31,6 +32,7 @@ export const organizationProbe = {
   schema: organizationSchemaFor(),
   textField: "name",
   responsibleField: RESPONSIBLE_ID,
+  pins: true,
   create: (name: string) => ({
     name,
     type: "legal",

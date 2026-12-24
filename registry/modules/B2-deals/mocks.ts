@@ -8,7 +8,7 @@
  *   setupWorker(...platform, ...deals.handlers)
  *
  * Поля, стадії, стани й джерела розширення проекту (`DealsMockExtension`) — у схемі й у фікстурах. Клієнта угоди мок
- * не перевіряє (клієнти — інший модуль): бекенд відповідає 422 `clientId: invalid` на клієнта не своєї компанії. З
+ * перевіряє з опцією `clientRecords` (клієнти — інший модуль): клієнт не своєї компанії — 422 `clientId: invalid`. З
  * опцією `trash` (`createTrashMocks` з lib/mock-trash, ADR-0095) видалена угода чи лід іде в кошик.
  *
  * ADR-0117: угода в «Програно» потребує причини (з `reasons` — ще й виду `lostReasonKind`, активної, з коментарем,
@@ -24,7 +24,11 @@ import {
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import type { MockTrashBin, MockTrashSeed } from "@/lib/mock-trash"
 import { mockCompanyToday } from "@/lib/mock-company"
-import { mockListFields } from "@/lib/mock-records"
+import {
+  mockLinkErrors,
+  mockListFields,
+  type MockLinkTarget,
+} from "@/lib/mock-records"
 import type { MockCreatedDocument } from "@/lib/mock-transitions"
 import type { CalendarDate } from "@/lib/dates"
 import {
@@ -39,6 +43,7 @@ import {
 import { withStatusSamples } from "@/lib/statuses-core"
 
 import {
+  CLIENT_ID,
   clientExtensionField,
   DEAL_SERVER_FIELDS,
   DEALS,
@@ -91,6 +96,11 @@ export interface DealsMocksOptions extends DealsFixtureOptions {
   readonly baseUrl?: string
   /** Ресурс клієнтів, як у фабриці модуля: назва клієнта в журналі змін. */
   readonly clients?: DealsClients
+  /**
+   * Клієнти застосунку (`contacts.db.organizations` моків B1): угода з клієнтом іншої компанії — 422
+   * `clientId: invalid`. Без них мок клієнта не перевіряє.
+   */
+  readonly clientRecords?: MockLinkTarget
   /** Свої заборони проекту на записі (`deniedActions`, ADR-0037): код зі своєю причиною. */
   readonly deniedActions?: {
     readonly deals?: MockDeniedRule<Deal>
@@ -220,6 +230,7 @@ export function createDealsMocks({
   extension,
   baseUrl,
   clients,
+  clientRecords,
   deniedActions,
   trash,
   lostReasonKind = DEFAULT_LOST_REASON_KIND,
@@ -255,6 +266,9 @@ export function createDealsMocks({
         deniedActions?.deals?.(actor, deal),
       ),
     validateWrite: (next, write) =>
+      (clientRecords
+        ? mockLinkErrors(CLIENT_ID, clientRecords, next, write)
+        : undefined) ??
       lostReasonErrors(next, write, { kind: lostReasonKind, reasons }),
     afterWrite: (deal) => {
       clearStaleLostReason(deals.db, deal)
