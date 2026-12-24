@@ -118,14 +118,8 @@ const CONFORMANCE_FILE = "conformance.ts"
  * самому кроці.
  */
 const MODULES_WITHOUT_CONFORMANCE = new Set([
-  "A1-company",
   "A4-import-export",
   "A5-audit",
-  "B2-deals",
-  "B3-sales",
-  "I1-tasks",
-  "K2-invoices",
-  "K4-payments",
   "N1-timeline",
   "N5-notifications",
 ])

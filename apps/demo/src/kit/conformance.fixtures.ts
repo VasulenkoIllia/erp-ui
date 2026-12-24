@@ -7,10 +7,8 @@ import {
   saveMockUserRoles,
 } from "@/registry/lib/mock-company-roles"
 import type { MockPermissionResource } from "@/registry/lib/mock-team"
-import { createJobHandlers } from "@/registry/lib/mock-jobs"
+import { createBulkHandlers, createJobHandlers } from "@/registry/lib/mock-jobs"
 import { createListSettingsHandlers } from "@/registry/lib/mock-lists"
-import { createNumberingMocks } from "@/registry/lib/mock-numbering"
-import { createPeriodLockMocks } from "@/registry/lib/mock-period-lock"
 import { subscribeMockMessages } from "@/registry/lib/mock-server"
 import { timelineTargetMock } from "@/registry/lib/mock-timeline-store"
 import { createTrashMocks } from "@/registry/lib/mock-trash"
@@ -35,9 +33,15 @@ import type {
 } from "@/registry/tools/conformance/conformance-driver"
 import { conformanceSeed } from "@/registry/tools/conformance/conformance-seed"
 
+import {
+  moduleHandlers,
+  moduleProbes,
+  moduleRates,
+} from "./conformance-modules.fixtures"
+
 /**
  * Самоперевірка набору (ADR-0126): драйвер до моків кіта. Люди, ролі й компанії — з `conformanceSeed`, як на
- * сервері проекту; ресурс `notes` має все, що вміє опис ресурсу, модулі A2, A6 і B1 — справжні ресурси кіта.
+ * сервері проекту; ресурс `notes` має все, що вміє опис звичайного ресурсу, решта — справжні модулі кіта.
  */
 export const CONFORMANCE_BASE = "http://erp.test/api/v1"
 /** Сесія моків (lib/mock-server): те саме, що cookie браузера. */
@@ -45,6 +49,7 @@ const MOCK_SESSION_KEY = "erp-ui:mock-session"
 
 const noteSchema = recordBaseSchema.extend({
   companyId: z.string().nullable().optional(),
+  pinned: z.boolean().optional(),
   title: z.string().trim().min(1),
   amount: z.number().int(),
   comment: z.string().nullable(),
@@ -58,6 +63,8 @@ const notesProbe: ResourceProbe = {
   numberField: "amount",
   nullableField: { name: "comment", value: "є" },
   responsibleField: RESPONSIBLE_ID,
+  pins: true,
+  bulk: ["delete"],
   create: (title) => ({ title, amount: 0, comment: null }),
 }
 
@@ -65,6 +72,7 @@ const resources: readonly ResourceProbe[] = [
   notesProbe,
   ...contactsConformance,
   ...dictionariesConformance,
+  ...moduleProbes,
 ]
 const PASSWORD = "mock-password"
 const seed = conformanceSeed(
@@ -102,15 +110,33 @@ const SERVICE_ACTIONS: Readonly<Record<string, string[]>> = {
   audit: ["read"],
   webhooks: ["read", "create", "update", "delete"],
 }
-/** Каталог прав: ресурси драйвера й службові права кіта. */
+/** Дії ресурсу в каталозі прав: зміна й видалення — лише де вони є, у документа ще й дії графа. */
+const actionsOf = ({ permanent, unchangeable, document }: ResourceProbe) => [
+  "read",
+  "create",
+  ...(unchangeable ? [] : ["update"]),
+  ...(permanent ? [] : ["delete"]),
+  ...(document?.transitions ?? []).map(({ id }) => id),
+]
+/** Документи, які створюють дії графа, без свого опису в драйвері: кредит-ноти рахунку. */
+const createdResources = resources
+  .flatMap(({ document }) => document?.transitions ?? [])
+  .flatMap(({ creates }) => creates ?? [])
+/** Каталог прав: ресурси драйвера, документи на їх підставі й службові права кіта. */
 const permissionResources: Record<string, MockPermissionResource> = {
   ...Object.fromEntries(
-    resources.map(({ resource, permanent, responsibleField }) => [
+    createdResources.map((resource) => [
       resource,
+      { label: text(resource), actions: ["read", "create"] },
+    ]),
+  ),
+  ...Object.fromEntries(
+    resources.map((probe) => [
+      probe.resource,
       {
-        label: text(resource),
-        ...(permanent ? { actions: ["read", "create", "update"] } : {}),
-        ...(responsibleField ? { own: OWN_ACTIONS } : {}),
+        label: text(probe.resource),
+        actions: actionsOf(probe),
+        ...(probe.responsibleField ? { own: OWN_ACTIONS } : {}),
       },
     ]),
   ),
@@ -149,6 +175,7 @@ export function conformanceHandlers() {
     data: [],
     searchFields: ["title"],
     responsibleField: RESPONSIBLE_ID,
+    pins: true,
   })
   return [
     ...createPlatformHandlers({
@@ -160,6 +187,11 @@ export function conformanceHandlers() {
         permissions: [...permissions],
       })),
       permissionResources,
+      webhookEvents: {
+        "notes.created": { label: text("Запис створено") },
+        "contacts.created": { label: text("Контакт створено") },
+      },
+      apiResources: { notes: text("Записи") },
       // Сесія в іншому браузері: моки показують адміністраторові лише збережені, а не ті, що відкрив «браузер».
       accountSeeds: Object.fromEntries(
         ["owner", "stranger"].map((key) => [
@@ -167,6 +199,13 @@ export function conformanceHandlers() {
           { sessions: [{ ...OTHER_SESSION, id: `session-${key}` }] },
         ]),
       ),
+    }),
+    ...createBulkHandlers({
+      resource: notesProbe.resource,
+      baseUrl,
+      db: notes.db,
+      title: ({ title }) => title,
+      actions: { delete: { apply: () => ({ remove: true }) } },
     }),
     ...notes.handlers,
     ...contacts.handlers,
@@ -177,13 +216,14 @@ export function conformanceHandlers() {
     ...createSavedViewHandlers({ baseUrl }),
     ...createListSettingsHandlers({ baseUrl }),
     ...createJobHandlers({ baseUrl }),
-    ...createPeriodLockMocks({ baseUrl }).handlers,
-    ...createNumberingMocks({
+    ...moduleHandlers({
       baseUrl,
+      contacts,
+      bin: trash.bin,
       series: [
         { companyId: "north", resource: "notes", template: "Н-{YYYY}-{####}" },
       ],
-    }).handlers,
+    }),
     ...createTimelineMocks({
       baseUrl,
       targets: [
@@ -238,6 +278,7 @@ export const mockConformanceOptions: ConformanceOptions = {
   password: PASSWORD,
   resources,
   people: usersConformance,
+  rates: moduleRates,
   open: openMockBrowser,
   inviteToken: (email) => {
     const token = inviteTokens.get(email)

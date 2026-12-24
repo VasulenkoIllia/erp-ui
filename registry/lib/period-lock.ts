@@ -146,6 +146,7 @@ export const PERIOD_LOCK_ENDPOINTS = {
     path: LOCK,
     response: periodLockSchema,
     norm: "ADR-0069",
+    errors: ["forbidden"],
   },
   update: {
     method: "PATCH",
@@ -153,12 +154,14 @@ export const PERIOD_LOCK_ENDPOINTS = {
     request: periodLockChangesSchema,
     response: periodLockSchema,
     norm: "ADR-0069",
+    errors: ["forbidden", "conflict", "validation"],
   },
   exceptions: {
     method: "GET",
     path: EXCEPTIONS,
     response: listResultSchema(periodLockExceptionSchema),
     norm: "ADR-0069",
+    errors: ["forbidden", "validation"],
   },
   addException: {
     method: "POST",
@@ -166,11 +169,13 @@ export const PERIOD_LOCK_ENDPOINTS = {
     request: periodLockExceptionInputSchema,
     response: periodLockExceptionSchema,
     norm: "ADR-0069",
+    errors: ["forbidden", "validation"],
   },
   removeException: {
     method: "DELETE",
     path: `${EXCEPTIONS}/:id`,
     norm: "ADR-0069",
+    errors: ["forbidden", "not_found"],
   },
 } as const satisfies EndpointMap
 

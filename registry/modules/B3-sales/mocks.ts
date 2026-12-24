@@ -53,6 +53,7 @@ import type {
   NumberingMocks,
 } from "@/lib/mock-numbering"
 import {
+  DOCUMENT_SERVER_FIELDS,
   documentLinesText,
   LIFECYCLE_LINK_FIELDS,
   storedDocumentSchema,
@@ -62,7 +63,11 @@ import {
   type CalendarFieldOf,
 } from "@/lib/mock-documents"
 import { createBulkHandlers } from "@/lib/mock-jobs"
-import { mockListFields } from "@/lib/mock-records"
+import {
+  mockLinkErrors,
+  mockListFields,
+  type MockLinkTarget,
+} from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import {
   bulkTransitionActions,
@@ -130,6 +135,11 @@ export interface SalesMocksOptions extends SalesFixtureOptions {
     readonly quotes?: MockDeniedRule<QuoteCard>
     readonly orders?: MockDeniedRule<OrderCard>
   }
+  /**
+   * Клієнти застосунку (`contacts.db.organizations` моків B1): документ на клієнта іншої компанії — 422
+   * `clientId: invalid`. Без них мок клієнта не перевіряє.
+   */
+  readonly clientRecords?: MockLinkTarget
   /**
    * Рахунки модуля K2 (ADR-0070): «Виставити рахунок» із замовлення. Без них дії в графі замовлення
    * немає. Видалена чернетка рахунку звільняє замовлення — `releaseOrderInvoice` результату.
@@ -246,6 +256,7 @@ function createDocumentMocks<T extends SalesDocument & SalesDocumentDetail>(
     extension,
     baseUrl,
     deniedActions,
+    clientRecords,
     linkDenials,
     creates,
     afterDelete,
@@ -255,6 +266,7 @@ function createDocumentMocks<T extends SalesDocument & SalesDocumentDetail>(
     extension: MockDocumentExtension | undefined
     baseUrl: string | undefined
     deniedActions: MockDeniedRule<T> | undefined
+    clientRecords: MockLinkTarget | undefined
     /** Позначки зв'язків з іншими документами модуля (`linked`). */
     linkDenials?: (document: T) => RecordDeniedActions | undefined
     /** Дії, що створюють документ іншого ресурсу (`creates` графа). */
@@ -303,10 +315,16 @@ function createDocumentMocks<T extends SalesDocument & SalesDocumentDetail>(
       [dueField]: spec.dueLabel,
     } as Partial<Record<keyof T & string, LocalizedText>>,
     detailFields: ["lines", "totals"],
-    serverFields: [...LIFECYCLE_LINK_FIELDS, ...spec.serverFields],
+    serverFields: [...DOCUMENT_SERVER_FIELDS, ...spec.serverFields],
     auditValue: { lines: documentLinesText } as Partial<
       Record<keyof T & string, (value: never) => string[]>
     >,
+    ...(clientRecords
+      ? {
+          validateWrite: (next, write) =>
+            mockLinkErrors("clientId", clientRecords, next, write),
+        }
+      : {}),
     // Видалена виправлена копія звільняє скасований документ: його можна виправити знову (ADR-0066).
     afterDelete: (document) => {
       releaseAmendedFrom(documents.db, document)
@@ -389,6 +407,7 @@ export function createSalesMocks({
   extension,
   baseUrl,
   deniedActions,
+  clientRecords,
   invoices,
   trash,
   ...fixtureOptions
@@ -413,6 +432,7 @@ export function createSalesMocks({
       extension: extension?.orders,
       baseUrl,
       deniedActions: deniedActions?.orders,
+      clientRecords,
       ...(invoices
         ? {
             linkDenials: (order: OrderCard) =>
@@ -450,6 +470,7 @@ export function createSalesMocks({
       extension: extension?.quotes,
       baseUrl,
       deniedActions: deniedActions?.quotes,
+      clientRecords,
       trash: trash && { bin: trash.bin, deleted: trash.deleted?.quotes },
       linkDenials: (quote) => quoteOrderDenials(quote, orders.db),
       creates: {

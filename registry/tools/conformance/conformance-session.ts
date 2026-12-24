@@ -8,7 +8,7 @@ import type { Endpoint, EndpointMap } from "@/lib/endpoints"
 import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 import { BACKGROUND_HEADER, SESSION_EXPIRES_HEADER } from "@/lib/session"
 
-import type { ConformanceDriver } from "./conformance-driver"
+import type { ConformanceDriver, ResourceProbe } from "./conformance-driver"
 import {
   ConformanceFailure,
   expectError,
@@ -29,7 +29,7 @@ const EXPIRY_PAUSE_MS = 2_100
 /** Сервер, що рахує кінець як «зараз + залишок», дає різницю до секунди й без продовження. */
 const EXPIRY_ROUNDING_MS = 1_000
 
-/** Адреси, які має кожен ресурс драйвера; решта адрес ресурсу (стрічка, дії, закріплення) є не в кожного. */
+/** Адреси, які має кожен ресурс драйвера; решту адрес ресурсу (дії, закріплення) називає його опис. */
 const BASIC_RESOURCE_ENDPOINTS: ReadonlySet<Endpoint> = new Set<Endpoint>([
   RESOURCE_ENDPOINTS.list,
   RESOURCE_ENDPOINTS.one,
@@ -92,20 +92,55 @@ const pause = () =>
 interface GuestCall {
   readonly endpoint: Endpoint
   readonly resource?: string
+  /** Дія документа чи масова дія з опису. */
+  readonly action?: string
   /** `id` справжнього запису: сервер з обмеженням на вигляд `id` не відкине адреси ще до перевірки сесії. */
   readonly id: string
   /** Адреса є не в кожного ресурсу: 404 без сесії — не вада, але й не доказ. */
   readonly isOptional: boolean
 }
 
+/** Адреси, які ресурс має за своїм описом: 404 замість 401 на них — уже вада. */
+function describedEndpoints(probe: ResourceProbe): ReadonlySet<Endpoint> {
+  const { permanent, unchangeable, pins, document } = probe
+  const described = new Set(BASIC_RESOURCE_ENDPOINTS)
+  if (permanent) described.delete(RESOURCE_ENDPOINTS.remove)
+  if (unchangeable) described.delete(RESOURCE_ENDPOINTS.update)
+  if (pins) described.add(RESOURCE_ENDPOINTS.pin).add(RESOURCE_ENDPOINTS.unpin)
+  if (document) described.add(RESOURCE_ENDPOINTS.documentFlow)
+  return described
+}
+
+/** Дії з опису: на вигаданій назві й сервер, що не перевіряє сесії, відповів би 404. */
+function describedActions(
+  { document, bulk }: ResourceProbe,
+  endpoint: Endpoint,
+): readonly string[] {
+  if (endpoint === RESOURCE_ENDPOINTS.transition)
+    return document?.transitions.map(({ id }) => id) ?? []
+  return endpoint === RESOURCE_ENDPOINTS.bulk ? (bulk ?? []) : []
+}
+
+/** Запити гостя до одного запису: кожна дія опису окремо, бо маршрут на сервері в кожної може бути свій. */
+function recordCalls(
+  probe: ResourceProbe,
+  id: string,
+  endpoint: Endpoint,
+): GuestCall[] {
+  const call = { endpoint, resource: probe.resource, id }
+  const actions = describedActions(probe, endpoint)
+  if (actions.length)
+    return actions.map((action) => ({ ...call, action, isOptional: false }))
+  return [{ ...call, isOptional: !describedEndpoints(probe).has(endpoint) }]
+}
+
 /** Усі адреси проекту, що потребують сесії; адреси ресурсу — для кожного ресурсу драйвера. */
 async function guestCalls(session: ConformanceSession): Promise<GuestCall[]> {
-  const records: { resource: string; id: string; permanent: boolean }[] = []
+  const records: { probe: ResourceProbe; id: string }[] = []
   for (const probe of session.driver.resources) {
     const bench = session.resource(probe)
     const { id } = await bench.created(bench.mark())
-    const { resource, permanent = false } = probe
-    records.push({ resource, id, permanent })
+    records.push({ probe, id })
   }
   const sampleId = records[0]?.id ?? "unknown"
   return projectEndpoints(
@@ -113,14 +148,7 @@ async function guestCalls(session: ConformanceSession): Promise<GuestCall[]> {
     ({ access }) => access !== "guest",
   ).flatMap((endpoint): GuestCall[] =>
     endpoint.path.includes(RESOURCE_PARAM)
-      ? records.map(({ resource, id, permanent }) => ({
-          endpoint,
-          resource,
-          id,
-          isOptional:
-            !BASIC_RESOURCE_ENDPOINTS.has(endpoint) ||
-            (permanent && endpoint === RESOURCE_ENDPOINTS.remove),
-        }))
+      ? records.flatMap(({ probe, id }) => recordCalls(probe, id, endpoint))
       : [{ endpoint, id: sampleId, isOptional: false }],
   )
 }
@@ -188,14 +216,14 @@ export const SESSION_SCENARIOS = [
       const guest = session.guest()
       const calls = await guestCalls(session)
       const answers = await inBatches(calls, async (call) => {
-        const { endpoint, resource, id } = call
+        const { endpoint, resource, action, id } = call
+        const known: Readonly<Record<string, string>> = {
+          ...PARAM_SAMPLES,
+          ...(resource ? { resource } : {}),
+          ...(action ? { action } : {}),
+        }
         const params = Object.fromEntries(
-          paramNames(endpoint).map((name) => [
-            name,
-            name === "resource"
-              ? (resource ?? id)
-              : (PARAM_SAMPLES[name] ?? id),
-          ]),
+          paramNames(endpoint).map((name) => [name, known[name] ?? id]),
         )
         const reply = await guest.raw(endpoint, {
           params,

@@ -81,12 +81,13 @@ export const COMPANY_RESOURCE_SCENARIOS = [
       expectStatus(picked, 200)
       expectRule(picked, listOf(picked).total === 0, "порожню добірку за `id`")
       expectError(await bench.one(id, south), "not_found")
-      expectError(await bench.update(id, { version }, south), "not_found")
       // Стара версія дала б 409 із чинним записом чужої компанії.
-      expectError(
-        await bench.update(id, { version: version + 1 }, south),
-        "not_found",
-      )
+      if (!bench.probe.unchangeable)
+        for (const known of [version, version + 1])
+          expectError(
+            await bench.update(id, { version: known }, south),
+            "not_found",
+          )
       if (!bench.probe.permanent)
         expectError(await bench.remove(id, south), "not_found")
       expectStatus(await bench.one(id), 200)
@@ -97,20 +98,16 @@ export const COMPANY_RESOURCE_SCENARIOS = [
     title: "компанія, у якій людина не працює, — 403, а не її дані",
     norm: "ADR-0036",
     async run(bench) {
-      const { companyId } = await bench.session.as("owner")
       const { id, version } = await bench.created(bench.mark())
-      const foreign = {
-        person: "stranger",
-        company: "south",
-        companyId: companyId("north"),
-      } as const
+      const foreign = await bench.outsider()
       expectError(await bench.list("", foreign), "forbidden")
       expectError(
-        await bench.create(bench.probe.create(bench.mark()), foreign),
+        await bench.create(await bench.body(bench.mark()), foreign),
         "forbidden",
       )
       expectError(await bench.one(id, foreign), "forbidden")
-      expectError(await bench.update(id, { version }, foreign), "forbidden")
+      if (!bench.probe.unchangeable)
+        expectError(await bench.update(id, { version }, foreign), "forbidden")
       if (!bench.probe.permanent)
         expectError(await bench.remove(id, foreign), "forbidden")
       expectStatus(await bench.one(id), 200)
@@ -148,11 +145,9 @@ export const COMPANY_RESOURCE_SCENARIOS = [
       const { companyId } = await bench.session.as("owner")
       const text = bench.mark()
       const foreign = { id: CHOSEN_ID, companyId: companyId("south") }
-      const created = await bench.create({
-        ...bench.probe.create(text),
-        ...foreign,
-        version: 99,
-      })
+      const created = await bench.create(
+        await bench.body(text, { ...foreign, version: 99 }),
+      )
       if (!isBodyRefused(created)) {
         expectStatus(created, 201)
         const { id, version } = recordOf(created)
@@ -174,7 +169,8 @@ export const COMPANY_RESOURCE_SCENARIOS = [
         )
       }
       await inSouth(text)
-      await inSouth(await bench.changedDespite(record, foreign))
+      if (!bench.probe.unchangeable)
+        await inSouth(await bench.changedDespite(record, foreign))
       expectStatus(await bench.one(record.id), 200)
     },
   },

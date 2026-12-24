@@ -2,6 +2,7 @@
  * Права на самому записі (ADR-0037, ADR-0038, ADR-0039): «Свої» замість «Усіх», позначка `deniedActions`,
  * відповідальний і передача запису колезі.
  */
+import { denialsOf } from "./conformance-graph"
 import {
   ConformanceSkip,
   expectError,
@@ -14,6 +15,7 @@ import {
   type Reply,
 } from "./conformance-http"
 import {
+  cannotChange,
   query,
   type ResourceBench,
   type ResourceScenario,
@@ -33,7 +35,7 @@ const WRONG_VERSION = -1
  * Дії ресурсу, для яких каталог прав дає вибір «Свої / Усі»; без `needed` правило до ресурсу не
  * застосовується: бекенд може не мати «своїх» записів узагалі.
  */
-async function ownActions(
+export async function ownActions(
   { session, probe }: ResourceBench,
   needed: string,
 ): Promise<ReadonlySet<string>> {
@@ -44,13 +46,43 @@ async function ownActions(
   )
   if (!own.has(needed))
     throw new ConformanceSkip(
-      `каталог прав не дає вибору «Свої / Усі» для ${probe.resource}:${needed}`,
+      `каталог прав не дає вибору «Свої / Усі» для дії ${needed}`,
     )
   return own
 }
 
-const denialsOf = (record: AnyRecord | undefined) =>
-  (record?.deniedActions ?? {}) as Readonly<Record<string, unknown>>
+/**
+ * Право саме на цю дію (ADR-0057): «Колега» з рештою прав ресурсу отримує відмову, а з ним самим — виконує. Сервер,
+ * що замість права на дію дивиться на `update` чи відмовляє всім, інакше виглядав би правильним. `also` — права,
+ * потрібні дії поза ресурсом: на документ, який вона створює.
+ */
+export async function withActionRight(
+  { session, probe }: ResourceBench,
+  action: string,
+  attempt: (isAllowed: boolean) => Promise<void>,
+  also: readonly string[] = [],
+): Promise<void> {
+  const { resource } = probe
+  const { resources, reply } = await rolesOf(session)
+  const actions = resources.find(({ id }) => id === resource)?.actions ?? []
+  expectRule(
+    reply,
+    actions.some(({ id }) => id === action),
+    `право ${resource}:${action} у каталозі прав`,
+  )
+  const others = actions.filter(({ id }) => id !== action)
+  await withColleague(
+    session,
+    [...others.map(({ id }) => `${resource}:${id}`), ...also],
+    () => attempt(false),
+  )
+  const own = new Set(["read", "create", action])
+  await withColleague(
+    session,
+    [...[...own].map((id) => `${resource}:${id}`), ...also],
+    () => attempt(true),
+  )
+}
 
 /** Позначка на записі — та сама в рядку списку й у картці. */
 async function expectMarks(
@@ -79,11 +111,11 @@ export const RIGHT_SCENARIOS = [
     async run(bench) {
       await ownActions(bench, "read")
       const { resource } = bench.probe
-      const { permanent } = bench.probe
+      const { permanent, unchangeable } = bench.probe
       const rights = [
         "read:own",
         "create",
-        "update",
+        ...(unchangeable ? [] : ["update"]),
         ...(permanent ? [] : ["delete"]),
       ]
       await withColleague(
@@ -110,7 +142,7 @@ export const RIGHT_SCENARIOS = [
           expectStatus(await bench.one(own.id, colleague), 200)
           expectError(await bench.one(id, colleague), "not_found")
           // Стара версія дала б 409 із чужим записом у `current`.
-          for (const known of [version, WRONG_VERSION])
+          for (const known of unchangeable ? [] : [version, WRONG_VERSION])
             expectError(
               await bench.update(id, { version: known }, colleague),
               "not_found",
@@ -127,6 +159,7 @@ export const RIGHT_SCENARIOS = [
       "зміна лише «своїх»: чужий запис видно з позначкою `deniedActions`, а дія — 403 раніше за 409 і 422",
     norm: "ADR-0039",
     needs: ROLE_ADDRESSES,
+    missing: cannotChange,
     async run(bench) {
       const own = await ownActions(bench, "update")
       const { probe } = bench
@@ -168,7 +201,10 @@ export const RIGHT_SCENARIOS = [
           )
           const changed = await bench.update(
             saved.id,
-            { [probe.textField]: bench.mark(), version: saved.version },
+            {
+              ...(await bench.change(bench.mark())),
+              version: saved.version,
+            },
             colleague,
           )
           expectStatus(changed, 200)
@@ -184,8 +220,10 @@ export const RIGHT_SCENARIOS = [
       "відповідальний — автор; передати можна лише тому, хто бачить ресурс, і тоді запис уже не свій",
     norm: "ADR-0039",
     needs: ROLE_ADDRESSES,
-    missing: ({ responsibleField }) =>
-      responsibleField ? undefined : "в описі ресурсу немає `responsibleField`",
+    missing: (probe) =>
+      probe.responsibleField
+        ? cannotChange(probe)
+        : "в описі ресурсу немає `responsibleField`",
     async run(bench) {
       const { resource, responsibleField = "" } = bench.probe
       await ownActions(bench, "read")
@@ -197,7 +235,7 @@ export const RIGHT_SCENARIOS = [
         rights.map((right) => `${resource}:${right}`),
         async () => {
           const created = await bench.create(
-            bench.probe.create(bench.mark()),
+            await bench.body(bench.mark()),
             colleague,
           )
           expectStatus(created, 201)
@@ -245,15 +283,12 @@ export const RIGHT_SCENARIOS = [
     async run(bench) {
       const forged = { deniedActions: { update: "own", delete: "own" } }
       const text = bench.mark()
-      const created = await bench.create({
-        ...bench.probe.create(text),
-        ...forged,
-      })
+      const created = await bench.create(await bench.body(text, forged))
       // Відхилити зайве поле цілком сервер теж може (ADR-0112).
       const isRefused = created.status === 422
       if (!isRefused) expectStatus(created, 201)
       const record = isRefused ? await bench.created(text) : recordOf(created)
-      await bench.changedDespite(record, forged)
+      if (!bench.probe.unchangeable) await bench.changedDespite(record, forged)
       const seen = await bench.one(record.id)
       expectStatus(seen, 200)
       // Свої позначки сервер ставити може: чернетку документа, скажімо, ще не можна провести.

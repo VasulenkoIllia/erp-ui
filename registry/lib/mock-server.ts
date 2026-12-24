@@ -361,7 +361,7 @@ function readSession(): MockSession | null {
     return {
       id: session.id,
       // Сесія, засіяна в сховище без часу (`openAs` з `tools/e2e`), починається зараз, а не «колись давно».
-      startedAt: session.startedAt ?? Date.now(),
+      startedAt: session.startedAt ?? afterEnded(session.userId),
       impersonatorId: session.impersonatorId,
       impersonationCompanyId: session.impersonationCompanyId,
       userId: session.userId,

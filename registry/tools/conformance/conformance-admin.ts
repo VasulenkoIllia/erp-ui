@@ -1,12 +1,14 @@
 /**
- * Адреси керування (люди, ролі, запрошення, безпека, журнал, вебхуки, компанія): кому вони відмовляють ще до
- * того, як дивляться на ціль чи тіло (ADR-0014, ADR-0036), і яка дія просить пароль ще раз (ADR-0040).
+ * Адреси керування (люди, ролі, запрошення, безпека, журнал, вебхуки, компанія, нумерація, закритий період):
+ * кому вони відмовляють ще до того, як дивляться на ціль чи тіло (ADR-0014, ADR-0036), і яка дія просить пароль ще раз (ADR-0040).
  */
 import { AUDIT_ENDPOINTS } from "@/lib/audit"
 import { AUTH_ENDPOINTS } from "@/lib/auth-core"
 import { COMPANY_ENDPOINTS } from "@/lib/company"
 import type { Endpoint, EndpointMap } from "@/lib/endpoints"
 import { INVITATION_ENDPOINTS } from "@/lib/invitations"
+import { NUMBERING_ENDPOINTS } from "@/lib/numbering"
+import { PERIOD_LOCK_ENDPOINTS } from "@/lib/period-lock"
 import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 import { ROLE_ENDPOINTS } from "@/lib/roles"
 import {
@@ -51,11 +53,14 @@ const ADMIN_ENDPOINTS: ReadonlySet<Endpoint> = new Set(
     AUDIT_ENDPOINTS,
     WEBHOOK_ENDPOINTS,
     COMPANY_ENDPOINTS,
+    NUMBERING_ENDPOINTS,
+    PERIOD_LOCK_ENDPOINTS,
   ].flatMap((endpoints: EndpointMap) => Object.values(endpoints)),
 )
-/** Реквізити компанії бачить кожен її працівник (ADR-0014). */
+/** Реквізити компанії (ADR-0014) й дату закриття (ADR-0069) бачить кожен її працівник. */
 const OPEN_TO_ALL: ReadonlySet<Endpoint> = new Set<Endpoint>([
   COMPANY_ENDPOINTS.get,
+  PERIOD_LOCK_ENDPOINTS.one,
 ])
 
 type AdminCall = readonly [endpoint: Endpoint, options: SendOptions]

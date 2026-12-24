@@ -86,9 +86,9 @@
 | `PATCH /me` | `name?: string, position?: string, phone?: string, timezone?: string, signature?: string` | — | — | ADR-0012 |
 | `PUT /me/avatar` | форма `multipart/form-data`: `file` | `avatarUrl: string` | — | ADR-0012 |
 | `DELETE /me/avatar` | — | — | — | ADR-0012 |
-| `GET /me/api-tokens` | — | `tokens: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }[], scopes: { id, label, group }[]` | — | ADR-0012 |
-| `POST /me/api-tokens` | `name: string, scopes: string[], expiresInDays: number \| null` | `token: string, item: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }` | — | ADR-0012 |
-| `DELETE /me/api-tokens/:id` | — | — | — | ADR-0012 |
+| `GET /me/api-tokens` | — | `tokens: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }[], scopes: { id, label, group }[]` | `forbidden` | ADR-0012 |
+| `POST /me/api-tokens` | `name: string, scopes: string[], expiresInDays: number \| null` | `token: string, item: { id, name, prefix, scopes, createdAt, expiresAt, lastUsedAt? }` | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0012 |
+| `DELETE /me/api-tokens/:id` | — | — | `forbidden`, `not_found`, `impersonation_forbidden` | ADR-0012 |
 | `GET /me/notification-settings` | — | `channels: { id, label? }[], events: { id, group, label, description?, channels, required?, defaults }[], settings: Record<string, string[]>, quietHours: { enabled, from, to }` | — | ADR-0013 |
 | `PUT /me/notification-settings` | `settings: Record<string, string[]>, quietHours: { enabled, from, to }` | як відповідь `GET /me/notification-settings` | — | ADR-0013 |
 
@@ -219,19 +219,19 @@
 | --- | --- | --- | --- | --- |
 | `GET /:resource` | — | список `{ data, total }` | `forbidden`, `validation` | ADR-0002 |
 | `GET /:resource/:id` | — | запис ресурсу за схемою контракту модуля | `forbidden`, `not_found` | ADR-0002 |
-| `POST /:resource` | запис ресурсу за схемою контракту модуля | запис ресурсу за схемою контракту модуля | `forbidden`, `validation` | ADR-0002 |
+| `POST /:resource` | запис ресурсу за схемою контракту модуля | запис ресурсу за схемою контракту модуля | `forbidden`, `validation`, `request_id_reused` | ADR-0002 |
 | `PATCH /:resource/:id` | змінені поля запису й `version` | запис ресурсу за схемою контракту модуля | `forbidden`, `not_found`, `conflict`, `validation` | ADR-0002 |
 | `DELETE /:resource/:id` | — | — | `forbidden`, `not_found` | ADR-0002 |
-| `POST /:resource/bulk/:action` | `{ ids: string[], reason?: string } або { filter: Record<string, string \| number \| boolean \| null \| (string \| number \| boolean)[]>, exclude?: string[], reason?: string }` | `jobId: string` | — | ADR-0018 |
+| `POST /:resource/bulk/:action` | `{ ids: string[], reason?: string } або { filter: Record<string, string \| number \| boolean \| null \| (string \| number \| boolean)[]>, exclude?: string[], reason?: string }` | `jobId: string` | `forbidden`, `validation` | ADR-0018 |
 | `POST /:resource/import/check` | `requestId: string, fileName?: string, matchField?: string, onDuplicate?: "skip" \| "update", rows: { row, values }[]` | `rows: { row, action, errors? }[]` | — | ADR-0049 |
 | `POST /:resource/import` | як тіло `POST /:resource/import/check` | `jobId: string` | — | ADR-0049 |
-| `PUT /:resource/:id/pin` | — | — | — | ADR-0024 |
-| `DELETE /:resource/:id/pin` | — | — | — | ADR-0024 |
+| `PUT /:resource/:id/pin` | — | — | `forbidden`, `not_found`, `pin_limit` | ADR-0024 |
+| `DELETE /:resource/:id/pin` | — | — | `forbidden`, `not_found` | ADR-0024 |
 | `GET /:resource/:id/lock` | — | `holder: { id, name } \| null, expiresAt: string \| null` | — | ADR-0051 |
 | `PUT /:resource/:id/lock` | — | `holder: { id, name } \| null, expiresAt: string \| null` | — | ADR-0051 |
 | `DELETE /:resource/:id/lock` | — | — | — | ADR-0051 |
-| `POST /:resource/:id/:action` | `version: integer, reason?: string` | запис ресурсу за схемою контракту модуля | — | ADR-0057 |
-| `GET /:resource/:id/flow` | — | `documents: ({ resource, id, links?, access, number, date?, status?, docStatus?, total? } \| { resource, id, links?, access, number? })[], truncated?: boolean` | — | ADR-0061 |
+| `POST /:resource/:id/:action` | `version: integer, reason?: string` | запис ресурсу за схемою контракту модуля | `forbidden`, `not_found`, `conflict`, `validation`, `transition_not_allowed` | ADR-0057 |
+| `GET /:resource/:id/flow` | — | `documents: ({ resource, id, links?, access, number, date?, status?, docStatus?, total? } \| { resource, id, links?, access, number? })[], truncated?: boolean` | `forbidden`, `not_found` | ADR-0061 |
 
 ## Фонові задачі
 
@@ -239,7 +239,7 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /jobs/:id` | — | `id: string, resource: string, action: string, status: "queued" \| "running" \| "done" \| "failed", total: integer, processed: integer, succeeded: integer, failed: integer, failures: { code, message?, count, retryable, items }[], outcomes?: { created, updated, skipped }, error?: { code, message }` | — | ADR-0018 |
+| `GET /jobs/:id` | — | `id: string, resource: string, action: string, status: "queued" \| "running" \| "done" \| "failed", total: integer, processed: integer, succeeded: integer, failed: integer, failures: { code, message?, count, retryable, items }[], outcomes?: { created, updated, skipped }, error?: { code, message }` | `not_found` | ADR-0018 |
 | `POST /jobs/:id/retry` | — | `jobId: string` | — | ADR-0018 |
 
 ## Налаштування списку
@@ -297,11 +297,11 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /period-lock/current` | — | `id: string, version: integer, lockedThrough: string \| null, exception?: { until, reason } \| null` | — | ADR-0069 |
-| `PATCH /period-lock/current` | `lockedThrough?: string \| null, reason?: string, version: integer` | як відповідь `GET /period-lock/current` | — | ADR-0069 |
-| `GET /period-lock-exceptions` | — | `data: { id, userId, userName, until, reason, grantedBy, grantedAt }[], total: integer` | — | ADR-0069 |
-| `POST /period-lock-exceptions` | `userId: string, until: string (date-time), reason: string` | `id: string, userId: string, userName: string, until: string (date-time), reason: string, grantedBy: { id, name }, grantedAt: string (date-time)` | — | ADR-0069 |
-| `DELETE /period-lock-exceptions/:id` | — | — | — | ADR-0069 |
+| `GET /period-lock/current` | — | `id: string, version: integer, lockedThrough: string \| null, exception?: { until, reason } \| null` | `forbidden` | ADR-0069 |
+| `PATCH /period-lock/current` | `lockedThrough?: string \| null, reason?: string, version: integer` | як відповідь `GET /period-lock/current` | `forbidden`, `conflict`, `validation` | ADR-0069 |
+| `GET /period-lock-exceptions` | — | `data: { id, userId, userName, until, reason, grantedBy, grantedAt }[], total: integer` | `forbidden`, `validation` | ADR-0069 |
+| `POST /period-lock-exceptions` | `userId: string, until: string (date-time), reason: string` | `id: string, userId: string, userName: string, until: string (date-time), reason: string, grantedBy: { id, name }, grantedAt: string (date-time)` | `forbidden`, `validation` | ADR-0069 |
+| `DELETE /period-lock-exceptions/:id` | — | — | `forbidden`, `not_found` | ADR-0069 |
 
 ## Нумерація документів
 
@@ -309,10 +309,10 @@
 
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
-| `GET /numbering-series` | — | `data: { id, version, companyId?, resource, template, resetYearly, perBranch }[], total: integer` | — | ADR-0058 |
-| `GET /numbering-series/:id` | — | `id: string, version: integer, companyId?: string \| null, resource: string, template: string, resetYearly: boolean, perBranch: boolean` | — | ADR-0058 |
-| `PATCH /numbering-series/:id` | `template?: string, resetYearly?: boolean, perBranch?: boolean, version: integer` | як відповідь `GET /numbering-series/:id` | — | ADR-0058 |
-| `GET /numbering-counters` | — | `data: { id, series, branchId, year, value }[], total: integer` | — | ADR-0058 |
+| `GET /numbering-series` | — | `data: { id, version, companyId?, resource, template, resetYearly, perBranch }[], total: integer` | `forbidden`, `validation` | ADR-0058 |
+| `GET /numbering-series/:id` | — | `id: string, version: integer, companyId?: string \| null, resource: string, template: string, resetYearly: boolean, perBranch: boolean` | `forbidden`, `not_found` | ADR-0058 |
+| `PATCH /numbering-series/:id` | `template?: string, resetYearly?: boolean, perBranch?: boolean, version: integer` | як відповідь `GET /numbering-series/:id` | `forbidden`, `not_found`, `conflict`, `validation` | ADR-0058 |
+| `GET /numbering-counters` | — | `data: { id, series, branchId, year, value }[], total: integer` | `forbidden`, `validation` | ADR-0058 |
 
 ## Ресурси модулів
 

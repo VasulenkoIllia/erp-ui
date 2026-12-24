@@ -5,7 +5,9 @@
 import type { z } from "zod"
 
 import type { API_ENDPOINTS } from "@/lib/api-endpoints"
+import type { StatusTransition } from "@/lib/statuses-core"
 
+import type { AnyRecord } from "./conformance-http"
 import type { ConformancePerson } from "./conformance-seed"
 
 /** «Браузер» однієї людини: `fetch`, що пам'ятає сесію між запитами. */
@@ -34,16 +36,81 @@ export type EndpointAddress = {
 /** Вхід людини з засіву. */
 export type ConformanceLogin = ConformancePerson & { readonly password: string }
 
+/**
+ * Записи інших ресурсів, без яких тіла не скласти: клієнт рахунку, рахунок оплати. Їх створює «Власник» у
+ * компанії того запиту, для якого готується тіло.
+ */
+export interface ProbeRecords {
+  /** Новий запис за описом свого ресурсу; `extra` — поля поверх опису. */
+  readonly created: (
+    probe: ResourceProbe,
+    text: string,
+    extra?: Readonly<Record<string, unknown>>,
+  ) => Promise<AnyRecord>
+  /** Дія над документом (`submit`); повертає запис після неї. */
+  readonly run: (
+    probe: ResourceProbe,
+    record: AnyRecord,
+    action: string,
+  ) => Promise<AnyRecord>
+}
+
+/** Документ, який дія створює на підставі цього: кредит-нота з рахунку, замовлення з пропозиції. */
+export interface CreatedDocument {
+  /** Схема картки нового документа: він іншого ресурсу. */
+  readonly schema: z.ZodType
+  /** Другого такого документа з того самого не буває: повтор — 403 `linked`. */
+  readonly isOnce?: boolean
+}
+
+/** Опис документа (ADR-0057): за ним ідуть групи про дії, номери, суми й закритий період. */
+export interface DocumentProbe {
+  /** Граф переходів із контракту модуля. */
+  readonly transitions: readonly StatusTransition[]
+  /** Поле шапки із сумою документа: `total` рахунку, `amount` оплати. */
+  readonly totalField: string
+  /** Друга дата, не раніша за дату документа (`dueDate`): 422 `before_date`. */
+  readonly dueField?: string
+  /** Чернетки немає: документ проведений, щойно його створено (оплата, ADR-0073). */
+  readonly isBornSubmitted?: boolean
+  /** Рядки з цінами, знижками й податком (ADR-0056): `lines`, `totals`, знижка документа. */
+  readonly hasLines?: boolean
+  /** Обліковий документ: його тримає закритий період (ADR-0069). */
+  readonly isAccounting?: boolean
+  /** Блок `exchange` із сумою в базовій валюті (ADR-0071). */
+  readonly hasExchange?: boolean
+  /** Що створюють дії графа з `creates`: ключ — дія. */
+  readonly creates?: Readonly<Record<string, CreatedDocument>>
+  /** Документ, борг якого цей гасить (`allocations[].invoiceId`, ADR-0073): опис рахунку. */
+  readonly pays?: ResourceProbe
+}
+
 /** Опис ресурсу, на якому перевіряються правила списку й запису. */
 export interface ResourceProbe {
   /** Сегмент шляху й назва в правах: `contacts`. */
   readonly resource: string
   /** Схема запису з контракту модуля чи проекту: нею перевіряється кожна відповідь. */
   readonly schema: z.ZodType
+  /** Схема картки, коли список віддає менше за неї: шапку документа без рядків. */
+  readonly cardSchema?: z.ZodType
   /** Тіло `POST` з усіма обов'язковими полями; `text` стає значенням `textField`. */
   readonly create: (text: string) => Record<string, unknown>
+  /**
+   * Поля тіла, які залежать від інших записів: `clientId` нового рахунку. Іде поверх `create` і разом зі зміною
+   * `textField`: назву клієнта сервер може брати з його картки. `wanted` — поля, які сценарій додасть поверх:
+   * оплаті в доларах потрібен рахунок у доларах.
+   */
+  readonly prepare?: (
+    records: ProbeRecords,
+    text: string,
+    wanted: Readonly<Record<string, unknown>>,
+  ) => Promise<Record<string, unknown>>
   /** Обов'язкове текстове поле, за яким ресурс шукає (`q`), фільтрує й сортує. */
   readonly textField: string
+  /** Поле, без якого запису не створити, коли `textField` сервер заповнює сам (назва клієнта за `clientId`). */
+  readonly requiredField?: string
+  /** Поле тіла, якого у відповіді немає: ключ повтору `requestId` (ADR-0111). */
+  readonly requestField?: string
   /** Числове поле: приймає 9, 20 і 100, перевіряє `_gte`, `_lt` і суму. */
   readonly numberField?: string
   /** Поле, що буває порожнім (`null`), і непорожнє значення для нього: порядок порожніх у сортуванні. */
@@ -52,6 +119,25 @@ export interface ResourceProbe {
   readonly responsibleField?: string
   /** Записи не видаляють, `DELETE` немає: значення довідника лише вимикають (ADR-0047). */
   readonly permanent?: boolean
+  /** Запису не змінюють, `PATCH` немає: помилку в оплаті виправляють дією (ADR-0073). */
+  readonly unchangeable?: boolean
+  /** Поля з `id` запису іншого ресурсу і його опис: запису чужої компанії сервер не бере (ADR-0036). */
+  readonly links?: Readonly<Record<string, ResourceProbe>>
+  /** Записи закріплюють угорі списку (ADR-0024). */
+  readonly pins?: boolean
+  /** Масові дії ресурсу (ADR-0018, ADR-0066): `submit`, `delete`. */
+  readonly bulk?: readonly string[]
+  readonly document?: DocumentProbe
+  /** Сценарії, які цей ресурс свідомо не виконує: `id` → причина. Для решти ресурсів вони йдуть. */
+  readonly skip?: Readonly<Record<string, string>>
+}
+
+type TableProbe = Pick<ResourceProbe, "resource" | "schema">
+
+/** Валюти й курси компанії (модуль A1, ADR-0043): опис для сценаріїв курсу. */
+export interface RatesProbe {
+  readonly currencies: TableProbe
+  readonly rates: TableProbe
 }
 
 /** Опис людей компанії (`GET /users`, модуль A2): повний запис і запис довідника. */
@@ -77,6 +163,8 @@ export interface ConformanceDriver {
     browser: ConformanceFetch,
     login: ConformanceLogin,
   ) => Promise<void>
+  /** Валюти й курси: опис модуля A1 (`ratesConformance`). Без нього курсів і сум у базовій валюті не перевірено. */
+  readonly rates?: RatesProbe
   /** Люди компанії: опис модуля A2 (`usersConformance`). Без нього список людей не перевірено. */
   readonly people?: PeopleProbe
   /** Свій спосіб підтвердити, що це та сама людина (ADR-0010). Без нього — `POST /auth/reauth` з паролем. */
@@ -89,6 +177,11 @@ export interface ConformanceDriver {
    * прийняття запрошення й вилучення з компанії не перевірено.
    */
   readonly inviteToken?: (email: string) => Promise<string>
+  /**
+   * Адреса тестового приймача вебхуків. Типова — вигадана, у домені `.example`: сервер, що перевіряє, куди вона
+   * вказує (ADR-0113), її не прийме, і без цього поля вебхуки буде пропущено.
+   */
+  readonly webhookUrl?: string
   /** Групи (`push`) й адреси (`POST /me/export`), яких проект не має: їх не перевірено, у підсумку названо. */
   readonly without?: readonly (EndpointGroupName | EndpointAddress)[]
   /** Сценарії, які цей бекенд свідомо не виконує: `id` → причина. Причину видно у звіті. */

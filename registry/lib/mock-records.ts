@@ -200,6 +200,35 @@ export function sortMockRecords<T extends MockRecord>(
   })
 }
 
+/** Сховище ресурсу, на запис якого посилається поле: `createResourceHandlers(...).db`. */
+export interface MockLinkTarget {
+  readonly select: (
+    filter: Record<string, FilterValue>,
+    companyId: string | null,
+  ) => readonly unknown[]
+}
+
+/**
+ * Поле з `id` запису іншого ресурсу (клієнт рахунку, ADR-0036): запис компанії запиту, інакше `invalid` біля
+ * поля. Перевіряється лише нове значення: документ видаленого клієнта змінюють далі. Порожнє — справа схеми.
+ */
+export function mockLinkErrors(
+  field: string,
+  target: MockLinkTarget,
+  next: Readonly<Record<string, unknown>>,
+  write: {
+    readonly companyId: string | null
+    readonly previous?: Readonly<Record<string, unknown>>
+  },
+): Record<string, string> | undefined {
+  const id = next[field]
+  if (typeof id !== "string" || !id || write.previous?.[field] === id)
+    return undefined
+  return target.select({ id }, write.companyId).length
+    ? undefined
+    : { [field]: "invalid" }
+}
+
 /** Помилки схеми кодами переліку (ADR-0111); `input` — тіло, яке вона розбирала. */
 export const fieldErrors = zodFieldErrors
 

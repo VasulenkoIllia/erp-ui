@@ -75,6 +75,9 @@ export function createCompanyMocks({
       active: { uk: "Активна", en: "Active" },
     },
     unique: ["code"],
+    // Вимкнена валюта лишається в старих документах; останній курс рахує сервер.
+    permanent: true,
+    serverFields: ["latestRate", "latestRateDate"],
   })
 
   const rates = createResourceHandlers<ExchangeRate>({
@@ -91,6 +94,7 @@ export function createCompanyMocks({
       rate: { uk: "Курс", en: "Rate" },
     },
     unique: [["currency", "date"]],
+    serverFields: ["source"],
     deniedActions: (_actor, rate) =>
       rate.source === MANUAL_RATE_SOURCE
         ? undefined

@@ -290,11 +290,12 @@ const inList =
 const RIGHT_FLAWS = {
   "records.permanent": [
     // Ресурс без цього правила: запис справді видаляється.
-    [(_sent, next) => next(), "на значення посилаються старі документи"],
+    [(_sent, next) => next(), "на запис посилаються інші документи", "notes"],
     // Каже «немає такої адреси», а запис зник.
     [
       swap("DELETE /notes/*", 204, () => refusal(404, "not_found")),
       "очікували 200",
+      "notes",
     ],
   ],
   "rights.own-read": [

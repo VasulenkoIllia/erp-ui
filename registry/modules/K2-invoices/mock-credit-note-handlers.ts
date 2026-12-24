@@ -24,6 +24,7 @@ import {
   type DocumentFlowMockSource,
 } from "@/lib/mock-document-flow"
 import {
+  DOCUMENT_SERVER_FIELDS,
   documentLinesText,
   LIFECYCLE_LINK_FIELDS,
   withoutServerFields,
@@ -270,7 +271,7 @@ export function createCreditNoteHandlers({
     },
     // Рахунок, клієнта, сторони, валюту й знижку чернетка бере з рахунку: з тіла запиту — лише дата й рядки.
     serverFields: [
-      ...LIFECYCLE_LINK_FIELDS,
+      ...DOCUMENT_SERVER_FIELDS,
       "invoiceId",
       "invoiceNumber",
       "invoiceDate",

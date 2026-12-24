@@ -69,6 +69,7 @@ setupWorker(...platformHandlers, ...tasks.handlers)
 - Повтор: закриття задачі з повтором створює наступну (сьогодні — день компанії запиту) і пише `nextTaskId` окремою зміною з журналом; правило поза підмножиною кіта мок не розгортає.
 - Сценарії `success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline` — для кожного ресурсу окремо (`setScenario(scenario, "tasks")`, панель розробника `DevPanel`).
 - Стрічка на картках — цілі `timelineTargetMock({ resource: "tasks", db: tasks.db.tasks })` і `projects` у моках модуля N1.
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `tasksConformance` з `conformance.ts` — проекти й задачі для `resources` драйвера; поодинці — `projectProbe`, `taskProbe`, а для розширеного проекту — `taskProbeFor(свій опис проекту)`. Задача в наборі завжди в проекті; особисті задачі й повтор він не перевіряє.
 
 ## Що реалізує бекенд
 

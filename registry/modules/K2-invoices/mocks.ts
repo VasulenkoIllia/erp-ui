@@ -41,6 +41,7 @@ import type { PartyDetails } from "@/lib/document-parties"
 import { extensionShape, withMockValues } from "@/lib/extension-fields"
 import { mockCompanyToday } from "@/lib/mock-company"
 import {
+  DOCUMENT_SERVER_FIELDS,
   documentLinesText,
   LIFECYCLE_LINK_FIELDS,
   storedDocumentSchema,
@@ -55,7 +56,11 @@ import type {
   NumberingMocks,
 } from "@/lib/mock-numbering"
 import type { createPeriodLockMocks } from "@/lib/mock-period-lock"
-import { mockListFields } from "@/lib/mock-records"
+import {
+  mockLinkErrors,
+  mockListFields,
+  type MockLinkTarget,
+} from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import {
   bulkTransitionActions,
@@ -138,6 +143,11 @@ export interface InvoicesMocksOptions extends InvoiceFixtureOptions {
   readonly baseUrl?: string
   /** Свої заборони проекту на записі (`deniedActions`, ADR-0037): зводяться з позначками життєвого циклу. */
   readonly deniedActions?: MockDeniedRule<InvoiceCard>
+  /**
+   * Клієнти застосунку (`contacts.db.organizations` моків B1): рахунок на клієнта іншої компанії — 422
+   * `clientId: invalid` (ADR-0036). Без них мок клієнта не перевіряє.
+   */
+  readonly clientRecords?: MockLinkTarget
   /** Закриті періоди (PF13): без них рахунки не знають про закриття. */
   readonly periodLock?: PeriodLockMocks
   /** Видалили чернетку рахунку з замовлення: моки B3 звільняють замовлення (`releaseOrderInvoice`). */
@@ -250,6 +260,7 @@ export function createInvoicesMocks({
   extension,
   baseUrl,
   deniedActions,
+  clientRecords,
   periodLock,
   releaseOrder,
   trash,
@@ -331,7 +342,7 @@ export function createInvoicesMocks({
         : {}),
     }),
     serverFields: [
-      ...LIFECYCLE_LINK_FIELDS,
+      ...DOCUMENT_SERVER_FIELDS,
       "orderId",
       "exchange",
       "creditedTotal",
@@ -383,9 +394,11 @@ export function createInvoicesMocks({
       }
       return Object.keys(denied).length ? denied : undefined
     },
-    ...(lock
-      ? { validateWrite: lock.validateWrite, afterWrite: lock.afterWrite }
-      : {}),
+    validateWrite: (next, write) =>
+      (clientRecords
+        ? mockLinkErrors("clientId", clientRecords, next, write)
+        : undefined) ?? lock?.validateWrite(next, write),
+    ...(lock ? { afterWrite: lock.afterWrite } : {}),
   })
   const creditNotes = createCreditNoteHandlers({
     invoices: invoices.db,

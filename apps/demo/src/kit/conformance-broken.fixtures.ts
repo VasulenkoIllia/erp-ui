@@ -3,7 +3,7 @@ import type { ScenarioId } from "@/registry/tools/conformance/conformance-groups
 
 /**
  * Вади сервера для перевірки самої перевірки (ADR-0126): кожна стоїть між «браузером» і моками й міняє запит чи
- * відповідь. Набори вад — у `conformance-broken.test.ts`, `conformance-broken-team.fixtures.ts` і `conformance-broken-people.fixtures.ts`.
+ * відповідь. Набори вад — у `conformance-broken.test.ts` і файлах `conformance-broken-*.fixtures.ts`.
  */
 export interface Sent {
   readonly method: string
@@ -15,11 +15,15 @@ export interface Sent {
 export type Next = (change?: {
   search?: URLSearchParams
   headers?: Headers
+  body?: Record<string, unknown>
 }) => Promise<Response>
 export type Breakage = (sent: Sent, next: Next) => Promise<Response>
 
-/** Вада сервера й частина тексту відмови, яка доводить, що сценарій упав саме на ній. */
-export type Flaw = readonly [breakage: Breakage, says: string]
+/**
+ * Вада сервера й частина тексту відмови, яка доводить, що сценарій упав саме на ній. `on` — ресурс, на якому її
+ * видно; без нього — перший, для якого сценарій іде.
+ */
+export type Flaw = readonly [breakage: Breakage, says: string, on?: string]
 /** Хоч одна вада на сценарій: порожній перелік не довів би нічого. */
 export type Flaws = readonly [Flaw, ...Flaw[]]
 

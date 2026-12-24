@@ -12,6 +12,7 @@ import {
   type ConformanceFetch,
   type ResourceProbe,
 } from "./conformance-driver"
+import { reachableProbe } from "./conformance-graph"
 import {
   ConformanceClient,
   ConformanceFailure,
@@ -24,6 +25,7 @@ import {
   type Reply,
   type SendOptions,
 } from "./conformance-http"
+import { DOCUMENT_BODY } from "./conformance-lines"
 import {
   CONFORMANCE_COMPANIES,
   CONFORMANCE_PEOPLE,
@@ -51,6 +53,12 @@ export interface ResourceScenario extends Omit<Scenario, "run" | "missing"> {
   readonly run: (resource: ResourceBench) => Promise<void>
 }
 
+/** Правило про зміну: ресурс без `PATCH` його не має. */
+export const cannotChange = ({
+  unchangeable,
+}: ResourceProbe): string | undefined =>
+  unchangeable ? "запису не змінюють (`unchangeable`)" : undefined
+
 const MARK_LENGTH = 8
 
 /** Унікальний текст: записи, ролі й запрошення сценарію знаходяться за ним серед решти. */
@@ -67,16 +75,48 @@ export interface SignedIn {
   readonly companyId: (key: ConformanceCompanyKey) => string
 }
 
+export interface Skipped {
+  readonly id: string
+  readonly note: string
+  readonly resources: Set<string>
+}
+
 /** Один запуск перевірки: драйвер, входи людей (раз на людину) і журнал адрес. */
 export class ConformanceSession {
   readonly driver: ConformanceDriver
   readonly calls: CallLog = new Map()
   /** Що сценарії не змогли перевірити: рядки підсумку. */
   readonly notes = new Set<string>()
+  /** Пропущені сценарії: `id` і причина → ресурси, для яких їх пропущено (порожньо — для всіх). */
+  readonly skips = new Map<string, Skipped>()
+  /** Сценарії, які пройшли, і ресурси, на яких (порожньо — сценарій сервера). */
+  readonly passed = new Map<string, Set<string>>()
   private readonly signedIn = new Map<ConformancePersonKey, Promise<SignedIn>>()
 
   constructor(driver: ConformanceDriver) {
-    this.driver = driver
+    const resources = driver.resources.map(reachableProbe)
+    this.driver = { ...driver, resources }
+  }
+
+  /** Сценарій пропущено: одна причина в кількох ресурсів — один рядок підсумку. */
+  skipped(id: string, note: string, resource?: string): void {
+    const key = `${id}: ${note}`
+    const known = this.skips.get(key) ?? { id, note, resources: new Set() }
+    if (resource) known.resources.add(resource)
+    this.skips.set(key, known)
+  }
+
+  /** Сценарій пройшов — на сервері загалом чи на цьому ресурсі. */
+  succeeded(id: string, resource?: string): void {
+    const resources = this.passed.get(id) ?? new Set()
+    if (resource) resources.add(resource)
+    this.passed.set(id, resources)
+  }
+
+  /** Сценарії, що не йшли жодного разу: норму, яку вони стережуть, на цьому сервері не перевірено зовсім. */
+  unchecked(): readonly string[] {
+    const ids = new Set([...this.skips.values()].map(({ id }) => id))
+    return [...ids].filter((id) => !this.passed.has(id)).sort()
   }
 
   /** Звідки браузер шле запити: застосунок на тому самому домені, що й API, або `appOrigin` драйвера. */
@@ -169,11 +209,15 @@ export class ConformanceSession {
 }
 
 /** Де й від кого запит: типово — власник у «Північ». */
-export interface Where extends Omit<SendOptions, "params" | "record"> {
+export interface Where extends Omit<SendOptions, "params"> {
   readonly person?: ConformancePersonKey
   readonly company?: ConformanceCompanyKey
   readonly id?: string
+  /** Дія над записом чи над вибором (`:action` у шляху). */
+  readonly action?: string
 }
+
+type Fields = Readonly<Record<string, unknown>>
 
 /** Запити до одного ресурсу короткою формою. */
 export class ResourceBench {
@@ -187,17 +231,31 @@ export class ResourceBench {
 
   mark = uniqueMark
 
+  /** Людина іншої компанії називає «Північ»: членства немає, хоч у своїй вона може все. */
+  async outsider(): Promise<Where> {
+    const { companyId } = await this.session.as("owner")
+    return {
+      person: "stranger",
+      company: "south",
+      companyId: companyId("north"),
+    }
+  }
+
   async send(
     endpoint: Endpoint,
-    { person = "owner", company = "north", id, ...options }: Where = {},
+    { person = "owner", company = "north", id, action, ...options }: Where = {},
   ): Promise<Reply> {
     const { client, companyId } = await this.session.as(person)
-    const { resource, schema } = this.probe
+    const { resource, schema, cardSchema = schema } = this.probe
     return client.send(endpoint, {
       companyId: companyId(company),
+      record: endpoint.response === "list" ? schema : cardSchema,
       ...options,
-      params: { resource, ...(id === undefined ? {} : { id }) },
-      record: schema,
+      params: {
+        resource,
+        ...(id === undefined ? {} : { id }),
+        ...(action === undefined ? {} : { action }),
+      },
     })
   }
 
@@ -212,17 +270,88 @@ export class ResourceBench {
   remove = (id: string, where?: Where) =>
     this.send(RESOURCE_ENDPOINTS.remove, { ...where, id })
 
+  /** Поля, які готує `prepare` опису: пов'язані записи тієї самої компанії створює «Власник». */
+  private async prepared(
+    text: string,
+    wanted: Fields = {},
+    company: ConformanceCompanyKey = "north",
+  ): Promise<Fields> {
+    const { session, probe } = this
+    const inCompany = { company } as const
+    return (
+      (await probe.prepare?.(
+        {
+          created: (other, title, extra) =>
+            session.resource(other).created(title, extra, inCompany),
+          run: async (other, record, action) =>
+            session.resource(other).ran(record, action, {}, inCompany),
+        },
+        text,
+        wanted,
+      )) ?? {}
+    )
+  }
+
+  /** Тіло нового запису для компанії; `extra` — поля сценарію поверх опису. */
+  body = async (
+    text: string,
+    extra: Fields = {},
+    company?: ConformanceCompanyKey,
+  ): Promise<Fields> => ({
+    ...(this.probe.document?.hasLines ? DOCUMENT_BODY : {}),
+    ...this.probe.create(text),
+    ...(await this.prepared(text, extra, company)),
+    ...extra,
+  })
+
+  /** Зміна `textField` разом із полями, від яких він залежить: назва клієнта — з його `clientId`. */
+  change = async (text: string): Promise<Fields> => ({
+    ...(await this.prepared(text)),
+    [this.probe.textField]: text,
+  })
+
   /** Створений запис: 201 і тіло з `id` та `version`. */
   async created(
     text: string,
-    extra: Record<string, unknown> = {},
+    extra: Fields = {},
+    where: Where = {},
+  ): Promise<AnyRecord> {
+    const body = await this.body(text, extra, where.company)
+    const reply = await this.create(body, where)
+    expectStatus(reply, 201)
+    return recordOf(reply)
+  }
+
+  /** Дія над записом: `POST /<ресурс>/:id/<дія>` з версією запису. */
+  act = (
+    { id, version }: AnyRecord,
+    action: string,
+    body: Fields = {},
+    where: Where = {},
+  ) =>
+    this.send(RESOURCE_ENDPOINTS.transition, {
+      ...where,
+      id,
+      action,
+      body: { version, ...body },
+    })
+
+  /** Запис після дії, яка мусить пройти. */
+  async ran(
+    record: AnyRecord,
+    action: string,
+    body?: Fields,
     where?: Where,
   ): Promise<AnyRecord> {
-    const reply = await this.create(
-      { ...this.probe.create(text), ...extra },
-      where,
-    )
-    expectStatus(reply, 201)
+    const reply = await this.act(record, action, body, where)
+    expectSaved(reply)
+    return recordOf(reply)
+  }
+
+  /** Запис, яким він є на сервері зараз. */
+  async read(id: string, where?: Where): Promise<AnyRecord> {
+    const reply = await this.one(id, where)
+    expectStatus(reply, 200)
     return recordOf(reply)
   }
 
@@ -232,10 +361,10 @@ export class ResourceBench {
    */
   async changedDespite(
     { id, version }: AnyRecord,
-    forged: Record<string, unknown>,
+    forged: Fields,
   ): Promise<string> {
     const text = this.mark()
-    const change = { [this.probe.textField]: text, version }
+    const change = { ...(await this.change(text)), version }
     const reply = await this.update(id, { ...change, ...forged })
     expectStatus(
       reply.status === 422 ? await this.update(id, change) : reply,

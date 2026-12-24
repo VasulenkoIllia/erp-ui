@@ -524,6 +524,7 @@ const salesInvoices = createInvoicesMocks({
   ...invoiceFixtures,
   numbering,
   extension: invoicesMockExtension,
+  clientRecords: contacts.db.organizations,
   periodLock,
   releaseOrder: (removed) => {
     sales.releaseOrderInvoice(removed)
@@ -558,6 +559,7 @@ const sales = createSalesMocks({
   ...salesFixtures,
   numbering,
   extension: salesMockExtension,
+  clientRecords: contacts.db.organizations,
   invoices: {
     create: salesInvoices.fromOrder,
     hasActive: salesInvoices.hasActive,

@@ -106,7 +106,7 @@ export const salesModule = createSalesModule({
 
 - `GET /sales-invoices` — шапки без рядків: `number` (`null` у чернетки), `date`, `dueDate`, `clientId`, `clientName`, `currency`, `discountPercent`, `discountAmount`, `total` (у сторно — з мінусом), `exchange`, `supplier`, `buyer` (`PartyDetails`, ADR-0068), `orderId`, `status`, `docStatus` і зв'язки життєвого циклу. Фільтри списку — ще й `currency` («одне з», ADR-0084). `GET /sales-invoices/:id` — ще й `lines` і `totals`.
 - Рахунок у валюті (ADR-0071): `exchange` веде сервер — `baseCurrency`, `rate` (скільки базової за 1 одиницю валюти рахунку), `rateDate` (дата курсу в таблиці: дата рахунку чи остання перед нею), `baseTotal` (`total × rate`, половина від нуля до мінорної одиниці базової валюти). Курсу немає — три останні `null`. Рахунок у базовій валюті — `exchange: null`. Чернетка — свіжий курс, `submit` закріплює; сторно бере курс першого, `baseTotal` з мінусом. Клієнт `exchange` не надсилає.
-- `POST /sales-invoices` — шапка, сторони, рядки, знижка документа й валюта; `PATCH /sales-invoices/:id` — змінені поля з `version` (валюта — лише в чернетці), рядки й сторона — цілим значенням. Суми рахує сервер. Помилки — 422 `fieldErrors`: `dueDate: before_date`, `date: period_locked`, рядки — `lines.<індекс>.<поле>`, сторони — `buyer.<поле>`. Конфлікт — 409 з `current`.
+- `POST /sales-invoices` — шапка, сторони, рядки, знижка документа й валюта; `PATCH /sales-invoices/:id` — змінені поля з `version` (валюта — лише в чернетці), рядки й сторона — цілим значенням. Суми рахує сервер. Помилки — 422 `fieldErrors`: `dueDate: before_date`, `date: period_locked`, `clientId: invalid` (клієнта немає в компанії запиту; перевіряється нове значення: рахунок видаленого клієнта змінюють далі), рядки — `lines.<індекс>.<поле>`, сторони — `buyer.<поле>`. Конфлікт — 409 з `current`.
 - Дії — `POST /sales-invoices/:id/<дія>` з `version` і `reason` (ADR-0057): номер на `submit` (ADR-0058); `cancel` і `reverse` — з причиною; `amend` — нова чернетка з `amendedFrom`; `reverse` — новий проведений рахунок зі статусом `reversal`, `reversalOf` і датою сьогодні (перший відкритий день), перший — `reversed` з `reversedBy`.
 - Закритий період (ADR-0069): у рахунку з датою в закритому періоді `deniedActions` з `period_locked` на всі дії, крім `reverse`; створення й зміна з такою датою — 422 `period_locked` біля `date`.
 - Видалення — `DELETE /sales-invoices/:id`, лише чернетка; видалена виправлена копія знімає `amendedBy` зі скасованого, видалена чернетка з замовлення знімає `invoiceId` із замовлення. Кошик (`lib/trash`, SPEC §17): відновлення ставить їх знову; зайнято — 409 `restore_conflict`.
@@ -133,7 +133,9 @@ import { createPeriodLockMocks } from "@/lib/mock-period-lock"
 import { createInvoicesMocks, invoicesNumberingSeeds } from "@/modules/K2-invoices/mocks"
 import { createSalesMocks, salesNumberingSeeds } from "@/modules/B3-sales/mocks"
 import { createCompanyMocks } from "@/modules/A1-company/mocks"
+import { createContactsMocks } from "@/modules/B1-contacts/mocks"
 
+const contacts = createContactsMocks()
 const options = { companies: ["company-a"], locale: "uk" } as const
 const invoiceSeeds = invoicesNumberingSeeds(options)
 const salesSeeds = salesNumberingSeeds(options)
@@ -151,6 +153,8 @@ const invoices = createInvoicesMocks({
   rates: { baseCurrency: () => "UAH", rateOn: company.rateOn },
   // Моки B3 створюються нижче: виклик — лише на запит.
   releaseOrder: (removed) => sales.releaseOrderInvoice(removed),
+  // Клієнти моків B1: рахунок на клієнта іншої компанії — 422. Без них мок клієнта не перевіряє.
+  clientRecords: contacts.db.organizations,
 })
 const sales = createSalesMocks({
   ...options,
@@ -159,7 +163,7 @@ const sales = createSalesMocks({
 })
 const flow = createDocumentFlowHandlers({ sources: [...sales.flowSources, ...invoices.flowSources] })
 setupWorker(...platformHandlers, ...numbering.handlers, ...periodLock.handlers, ...createJobHandlers(), ...flow,
-  ...sales.handlers, ...invoices.handlers)
+  ...contacts.handlers, ...sales.handlers, ...invoices.handlers)
 ```
 
 - Фікстури — українською чи англійською (`locale`), дати від сьогодні (`today` у тестах): чернетки (одна на 14 рядків із розділами), виставлені (свіжий, прострочений, зі знижкою, давній), скасований із виправленою копією, сторнований зі сторно; у кінці — рахунки у валюті (чернетка в доларах, виставлений сьогодні в євро, чернетка в злотих на дату без курсу) і другий рахунок клієнта простроченого (для оплати на два рахунки, ADR-0073). Суму в базовій валюті вони мають лише з `rates`; «сервер» моків рахує курс чернетки на кожен запис, а не на читання. `clients` (з реквізитами `party`), `supplier` і `dictionaries` — клієнти, реквізити компанії й знімки довідників проекту; без них — свої модуля з правильними тестовими кодами й IBAN.
@@ -167,6 +171,7 @@ setupWorker(...platformHandlers, ...numbering.handlers, ...periodLock.handlers, 
 - Оплати модуля K4 (ADR-0073, ADR-0083): `payments: { paidTotal: (invoiceId) => payments.paidTotal(invoiceId), refundedTotal: (invoiceId) => payments.refundedTotal(invoiceId) }` — оплачене й повернене за рахунком із моків K4; моки K4 беруть рахунки з `invoices.forPayments`, а засів серії оплат — від `invoicePaymentSeed(options)` (README модуля K4). Без `payments` рахунок не має `paidTotal` і статусу «Оплачено». З `payments` моки відповідають і на `GET /sales-invoices/aging` (старіння боргу, ADR-0084; дата — `today` фікстур).
 - Сценарії `success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline` — ресурсів `sales-invoices` і `sales-credit-notes`. У `conflict` колега переносить «Сплатити до» рахунку на тиждень, дату кредит-ноти — на день.
 - Моки беруть лише дані розширення без компонентів (`InvoicesMockExtension`).
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `invoicesConformance({ clients: organizationProbe })` з `conformance.ts` — рахунок для `resources` драйвера, разом із кредит-нотою на його підставі; самий опис — `invoiceProbeFor(clients)`, його ж бере модуль K4. Схему з розширенням і його обов'язкові поля проект додає поверх опису.
 - Кошик: `createInvoicesMocks({ …, trash: { bin: trash.bin }, orderSlot })`, де `trash = createTrashMocks()` з `@/lib/mock-trash`, а `orderSlot` — `orderInvoiceSlot` моків B3 (моки B3 нижче, тож обгорткою на запит: `{ isFree: (r) => sales.orderInvoiceSlot.isFree(r), claim: (r) => { sales.orderInvoiceSlot.claim(r) } }`).
 
 ## Оновлення

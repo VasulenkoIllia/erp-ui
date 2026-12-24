@@ -83,7 +83,7 @@ export const salesModule = createSalesModule({
 - Замовлення з пропозиції — `POST /quotes/:id/order` з `version` з прийнятої → 201 нове замовлення-чернетка (клієнт, рядки, знижка, `quoteId`); пропозиція отримує `orderId`. Повторно — 403 з `deniedActions.order = "linked"`; поки є нескасоване замовлення — `deniedActions.cancel = "linked"`. Видалена чернетка замовлення знімає `orderId`. Виправлена копія скасованого замовлення лишається з `quoteId`. `quoteId` і `orderId` веде сервер, клієнт їх не надсилає.
 - Рахунок із замовлення — `POST /orders/:id/invoice` з `version` з підтвердженого чи виконаного → 201 рахунок-чернетка модуля K2 з `orderId`; замовлення отримує `invoiceId`. Повторно — 403 `deniedActions.invoice = "linked"`; поки рахунок діє — `deniedActions.cancel = "linked"`. Видалена чернетка рахунку знімає `invoiceId`.
 - Потік документів — `GET /quotes/:id/flow` і `GET /orders/:id/flow` (`lib/document-links`, ADR-0061): пропозиції, потім замовлення; зв'язок замовлення з пропозицією — `basedOn`.
-- Клієнт — знімок назви `clientName` разом із `clientId` (ADR-0056); сервер може перевірити й перезаписати знімок.
+- Клієнт — знімок назви `clientName` разом із `clientId` (ADR-0056); сервер може перезаписати знімок. Клієнта немає в компанії запиту — 422 `clientId: invalid`; перевіряється нове значення: документ видаленого клієнта змінюють далі. Мок перевіряє його з опцією `clientRecords: contacts.db.organizations` (моки B1), без неї — ні.
 - Замовлення — так само під `/orders`: шапка з `dueDate` замість `validUntil` (422 `dueDate: before_date`), дії `submit`, `complete`, `cancel`, `amend`, масові `submit`, `complete`, `cancel` і `delete`.
 - Поля й статуси розширення входять у схему через `quoteSchemaFor(extension)` і `orderSchemaFor(extension)`, детальний запис — `quoteCardSchemaFor(extension)` і `orderCardSchemaFor(extension)`.
 
@@ -111,6 +111,7 @@ setupWorker(...platformHandlers, ...numbering.handlers, ...createJobHandlers(), 
 - Фікстури — українською чи англійською (`locale`), дати від сьогодні (`today` у тестах): усі статуси, надіслана з минулим строком, скасована з виправленою копією, чернетка на 14 рядків із розділами; замовлення всіх статусів, прострочене, скасоване з виправленою копією й підтверджене на 13 рядків із розділами; одне виконане замовлення створено з прийнятої пропозиції (друга прийнята — без замовлення). `sales.db` — `{ quotes, orders }`. `clients` і `dictionaries` — клієнти й знімки довідників компанії проекту; без них — свої назви модуля.
 - Сценарії `success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline` — ресурсів `quotes` і `orders` (панель розробника). У `conflict` колега продовжує строк на тиждень перед дією.
 - Моки беруть лише дані розширення без компонентів (`SalesMockExtension`).
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `salesConformance({ clients: organizationProbe })` з `conformance.ts` — пропозиції й замовлення для `resources` драйвера; коли в проекті є модуль K2, ще й `invoiceCard: invoiceCardSchemaFor()` — рахунок із замовлення. Поодинці — `quoteProbeFor(clients)`, `orderProbeFor(clients, invoiceCard)`.
 - Кошик: `createSalesMocks({ …, trash: { bin: trash.bin } })`, де `trash = createTrashMocks()` з `@/lib/mock-trash` — один на застосунок; `orderInvoiceSlot` результату — у `createInvoicesMocks({ orderSlot })` (README модуля K2).
 
 ## Оновлення

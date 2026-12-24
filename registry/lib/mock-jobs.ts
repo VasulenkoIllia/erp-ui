@@ -15,7 +15,7 @@
  * - Обсяг дії — на кожен запис (ADR-0039): дія лише над своїми запускається, чужий запис — невдача
  *   `forbidden`, невидимий (`read:own`) — `not_found`, вибір «усе, крім» — лише видимі записи.
  * - Заборона станом документа (позначка `deniedActions` з кодом життєвого циклу: `submitted`,
- *   `cancelled`, `linked`, `amended`, `reversed`) — невдача з цим кодом, решта заборон — `forbidden`
+ *   `cancelled`, `linked`, `amended`, `reversed`, `period_locked`) — невдача з цим кодом, решта заборон — `forbidden`
  *   (ADR-0066): «надіслану не видаляють» — не те саме, що «немає прав».
  * - Причина дії (`reason` у тілі, ADR-0066): дія з `reason: "required"` без неї — 422 до запуску;
  *   причина йде в `apply` і окремою подією журналу кожного зміненого запису, як у дії над одним.
@@ -88,6 +88,7 @@ const DOCUMENT_DENIALS: ReadonlySet<string> = new Set([
   RECORD_DENIAL_REASONS.linked,
   RECORD_DENIAL_REASONS.amended,
   RECORD_DENIAL_REASONS.reversed,
+  RECORD_DENIAL_REASONS.periodLocked,
 ])
 
 type Failure = JobFailureGroup & { ids: string[] }

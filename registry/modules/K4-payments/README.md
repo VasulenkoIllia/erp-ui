@@ -132,6 +132,7 @@ setupWorker(...platformHandlers, ...numbering.handlers, ...periodLock.handlers, 
 - Фікстури — українською чи англійською (`locale`), дати від сьогодні (`today` у тестах), від рахунків засіву K2: у кожній компанії оплата на два рахунки того самого клієнта (новіший сплачено — він «Оплачено», старший прострочений — наполовину), половина боргу рахунку з кредит-нотою карткою, частина рахунку в євро, сторнована оплата найстаршого рахунку зі сторно сьогодні й скасована оплата. Повернення: половина переплати рахунку, сплаченого повністю, на який потім виставили кредит-ноту (засів кредит-нот K2).
 - Сценарії `success`, `error`, `empty`, `slow`, `conflict`, `forbidden`, `offline` — ресурсів `sales-payments` і `sales-refunds`. У `conflict` колега дописує призначення.
 - Моки беруть лише дані розширення без компонентів (`PaymentsMockExtension`, з `refunds`).
+- Перевірка бекенду (`tools/conformance`, ADR-0126): `paymentsConformance({ invoices })` з `conformance.ts`, де `invoices = invoiceProbeFor(organizationProbe)` з модуля K2, — оплати для `resources` драйвера; самий опис — `paymentProbeFor(invoices)`. Повернень набір не перевіряє.
 - `paidTotal(invoiceId)` і `refundedTotal(invoiceId)` — суми оплат і повернень, що діють, для моків K2; `refundsDb` — сховище повернень.
 
 ## Оновлення
