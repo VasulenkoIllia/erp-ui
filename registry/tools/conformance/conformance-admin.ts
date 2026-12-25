@@ -2,6 +2,7 @@
  * Адреси керування (люди, ролі, запрошення, безпека, журнал, вебхуки, компанія, нумерація, закритий період):
  * кому вони відмовляють ще до того, як дивляться на ціль чи тіло (ADR-0014, ADR-0036), і яка дія просить пароль ще раз (ADR-0040).
  */
+import { ACCOUNT_ENDPOINTS } from "@/lib/account"
 import { AUDIT_ENDPOINTS } from "@/lib/audit"
 import { AUTH_ENDPOINTS } from "@/lib/auth-core"
 import { COMPANY_ENDPOINTS } from "@/lib/company"
@@ -26,6 +27,7 @@ import {
   expectStatus,
   inBatches,
   replyText,
+  type ConformanceClient,
   type Reply,
   type SendOptions,
 } from "./conformance-http"
@@ -34,15 +36,17 @@ import {
   uniqueMark,
   type ConformanceSession,
   type Scenario,
-  type SignedIn,
 } from "./conformance-scenario"
 import { projectEndpoints } from "./conformance-session"
 import {
   askTeam,
   personId,
   restoreAccess,
+  ROLE_ADDRESSES,
+  rolesOf,
   seededRole,
   withCleanup,
+  withColleague,
 } from "./conformance-team"
 
 const ADMIN_ENDPOINTS: ReadonlySet<Endpoint> = new Set(
@@ -69,7 +73,7 @@ type AdminCall = readonly [endpoint: Endpoint, options: SendOptions]
  * Запити на адреси керування з ціллю, якої немає, і порожнім тілом: відмова через право чи компанію приходить
  * раніше за 404 і 422, а сервер із вадою нікого із засіву не вилучить.
  */
-function adminCalls(
+export function adminCalls(
   { driver }: ConformanceSession,
   isChecked: (endpoint: Endpoint) => boolean,
 ): AdminCall[] {
@@ -87,9 +91,9 @@ function adminCalls(
 }
 
 /** Кожен запит — 403 `forbidden`; у звіті всі, де інакше, а не перший. */
-async function expectAllForbidden(
+export async function expectAllForbidden(
   calls: readonly AdminCall[],
-  { client }: SignedIn,
+  client: ConformanceClient,
   companyId: string,
   who: string,
 ): Promise<void> {
@@ -122,11 +126,62 @@ async function guardedActions(
     [blockUser, target],
     [unblockUser, { params: { id } }],
     [resetFactors, target],
+    [
+      AUTH_ENDPOINTS.impersonate,
+      { body: { userId: id, reason: uniqueMark() } },
+    ],
+    // Сервер із вадою лише надішле код на вигадану адресу: email без нього не зміниться.
+    [AUTH_ENDPOINTS.changeEmail, { body: { email: newAddress() } }],
   ]
-  const present = projectEndpoints(session.driver, (endpoint) =>
-    actions.some(([action]) => action === endpoint),
+  return presentOf(session, actions)
+}
+
+/** Дії з цього переліку, які проект має. */
+function presentOf<Call extends readonly [Endpoint, ...unknown[]]>(
+  { driver }: ConformanceSession,
+  calls: readonly Call[],
+): Call[] {
+  const present = projectEndpoints(driver, (endpoint) =>
+    calls.some(([action]) => action === endpoint),
   )
-  return actions.filter(([endpoint]) => present.includes(endpoint))
+  return calls.filter(([endpoint]) => present.includes(endpoint))
+}
+
+/** Дія з паролем, поле, якого в тілі бракує, і решта запиту. */
+type IncompleteCall = readonly [
+  endpoint: Endpoint,
+  field: string,
+  options: SendOptions,
+]
+
+/** Ті самі дії з порожнім обов'язковим полем: права на них «Власник» має, а виконати їх не можна. */
+async function incompleteActions(
+  session: ConformanceSession,
+): Promise<IncompleteCall[]> {
+  const id = await personId(session, "colleague")
+  const { blockUser, resetFactors } = SECURITY_ENDPOINTS
+  const target = { params: { id }, body: { reason: "" } }
+  const actions: IncompleteCall[] = [
+    [blockUser, "reason", target],
+    [resetFactors, "reason", target],
+    [
+      AUTH_ENDPOINTS.impersonate,
+      "reason",
+      { body: { userId: id, reason: "" } },
+    ],
+    [INVITATION_ENDPOINTS.create, "email", { body: { email: "", roles: [] } }],
+    [
+      ACCOUNT_ENDPOINTS.createApiToken,
+      "name",
+      { body: { name: "", scopes: [], expiresInDays: 30 } },
+    ],
+    [
+      WEBHOOK_ENDPOINTS.create,
+      "url",
+      { body: { url: "", events: [], active: true } },
+    ],
+  ]
+  return presentOf(session, actions)
 }
 
 export const ADMIN_SCENARIOS = [
@@ -134,7 +189,7 @@ export const ADMIN_SCENARIOS = [
     id: "admin.rights",
     title:
       "роль без права на людей, ролі, компанію й журнал — 403 на кожній їхній адресі",
-    norm: "ADR-0014",
+    norm: "RIGHTS-1.2",
     async run(session) {
       const calls = adminCalls(
         session,
@@ -144,7 +199,7 @@ export const ADMIN_SCENARIOS = [
       const viewer = await session.as("viewer")
       await expectAllForbidden(
         calls,
-        viewer,
+        viewer.client,
         viewer.companyId("north"),
         "Без права",
       )
@@ -154,7 +209,7 @@ export const ADMIN_SCENARIOS = [
     id: "admin.membership",
     title:
       "компанія, у якій людина не працює, — 403 на кожній адресі керування, хоч у своїй вона може все",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.2",
     async run(session) {
       const calls = adminCalls(session, () => true)
       const people: AdminCall[] = session.driver.people
@@ -174,7 +229,7 @@ export const ADMIN_SCENARIOS = [
       const { companyId } = await session.as("owner")
       await expectAllForbidden(
         [...calls, ...people],
-        await session.as("stranger"),
+        (await session.as("stranger")).client,
         companyId("north"),
         "Чужа компанія",
       )
@@ -184,7 +239,7 @@ export const ADMIN_SCENARIOS = [
     id: "admin.policy",
     title:
       "політика безпеки одна на застосунок: керівник компанії її лише бачить",
-    norm: "ADR-0036",
+    norm: "RIGHTS-12.4",
     needs: [SECURITY_ENDPOINTS.policy, SECURITY_ENDPOINTS.updatePolicy],
     async run(session) {
       const seen = await askTeam(session, SECURITY_ENDPOINTS.policy)
@@ -203,10 +258,61 @@ export const ADMIN_SCENARIOS = [
     },
   },
   {
+    id: "admin.policy-read",
+    title: "хто має право змінювати політику безпеки, той її й бачить",
+    norm: "RIGHTS-12.4",
+    needs: [SECURITY_ENDPOINTS.policy, ...ROLE_ADDRESSES],
+    async run(session) {
+      const { resources } = await rolesOf(session)
+      const isListed = resources.some(
+        ({ id, actions }) =>
+          id === "security" && actions.some((action) => action.id === "update"),
+      )
+      if (!isListed)
+        throw new ConformanceSkip("права `security:update` каталог не має")
+      const call = { person: "colleague" } as const
+      await withColleague(session, ["security:update"], async () => {
+        const seen = await askTeam(session, SECURITY_ENDPOINTS.policy, call)
+        expectStatus(seen, 200)
+      })
+      expectError(
+        await askTeam(session, SECURITY_ENDPOINTS.policy, call),
+        "forbidden",
+      )
+    },
+  },
+  {
+    id: "admin.reauth-last",
+    title:
+      "пароль просять останнім: незаповнене поле — 422 одразу, без підтвердження",
+    norm: "RIGHTS-4.2",
+    needs: [SECURITY_ENDPOINTS.userAccess, SECURITY_ENDPOINTS.unblockUser],
+    async run(session) {
+      const actions = await incompleteActions(session)
+      if (!actions.length)
+        throw new ConformanceSkip("дій із паролем і полями в проекті немає")
+      const id = await personId(session, "colleague")
+      const actor = await session.signIn("owner")
+      await withCleanup(
+        session,
+        async () => {
+          for (const [endpoint, field, options] of actions)
+            expectFieldError(
+              await askTeam(session, endpoint, { ...options, actor }),
+              field,
+              "required",
+            )
+        },
+        // Сервер із вадою заблокував би й без причини.
+        () => restoreAccess(session, "colleague", id),
+      )
+    },
+  },
+  {
     id: "admin.reauth",
     title:
-      "запросити, заблокувати, розблокувати й скинути другий крок — лише з паролем ще раз; хибний пароль нічого не відкриває",
-    norm: "ADR-0040",
+      "запросити, заблокувати, розблокувати, скинути другий крок, «Увійти як…» і змінити свій email — лише з паролем ще раз; хибний пароль нічого не відкриває",
+    norm: "RIGHTS-4.3",
     needs: [
       ROLE_ENDPOINTS.list,
       SECURITY_ENDPOINTS.userAccess,

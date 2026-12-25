@@ -15,6 +15,8 @@ export const ukWebhooks = {
     urlLabel: "Адреса",
     urlHint: "HTTPS-адреса, що прийматиме запити POST.",
     urlInsecure: "Лише https://, бо дані компанії не надсилаємо відкрито",
+    urlInternal:
+      "Адреса веде у внутрішню мережу. Вкажіть адресу, доступну з інтернету",
     urlInvalid: "Перевірте адресу",
     descriptionLabel: "Опис (необов'язково)",
     descriptionHint: "Для чого: «Синхронізація з 1С».",

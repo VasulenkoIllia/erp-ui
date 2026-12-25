@@ -231,7 +231,7 @@ export const BULK_SCENARIOS = [
     id: "bulk.rights",
     title:
       "кожна масова дія без права чи членства — 403, порожній вибір — 422, задача іншої людини чи компанії — 404",
-    norm: "ADR-0018",
+    norm: "RIGHTS-11.7",
     needs: needsBulk,
     missing: withoutBulk("delete"),
     async run(bench) {
@@ -257,7 +257,7 @@ export const BULK_SCENARIOS = [
     id: "bulk.action-right",
     title:
       "масову дію відкриває саме її право, а задачі іншої людини не видно й тому, хто таке право має",
-    norm: "ADR-0018",
+    norm: "RIGHTS-11.7",
     needs: [...needsBulk, ...ROLE_ADDRESSES],
     missing: ({ bulk }) =>
       bulk?.length ? undefined : "масових дій в описі ресурсу немає (`bulk`)",
@@ -293,7 +293,7 @@ export const BULK_SCENARIOS = [
     id: "bulk.own",
     title:
       "право лише на «свої» діє й над вибором: чужий запис лишається — і названий, і знайдений фільтром",
-    norm: "ADR-0039",
+    norm: "RIGHTS-11.4",
     needs: [...needsBulk, ...ROLE_ADDRESSES],
     missing: withoutBulk("delete"),
     async run(bench) {

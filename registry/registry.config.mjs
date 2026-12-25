@@ -2212,6 +2212,14 @@ export const CODE_ITEMS = {
     demo: "users",
     spec: ["A2", "§17"],
   },
+  "lib/mock-last-owner": {
+    title: "Останній власник у моках",
+    description:
+      "409 last_owner: дія, після якої в компанії не лишилось би незаблокованої людини з усіма правами (ADR-0127), — видалення свого акаунта й права ролі.",
+    status: "beta",
+    demo: "users",
+    spec: ["A2", "§17"],
+  },
   "lib/mock-company-roles": {
     title: "Ролі компанії в моках",
     description:
@@ -2283,6 +2291,22 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "security",
     spec: ["PF01", "§17"],
+  },
+  "lib/mock-api-token": {
+    title: "Запит токеном API в моках",
+    description:
+      "Authorization: Bearer замість сесії (ADR-0012, ADR-0127): лише записи за правами токена в його компанії, перетин із поточними правами власника, 401 на недійсний токен і 403 на решту адрес.",
+    status: "beta",
+    demo: "security",
+    spec: ["PF17", "§17"],
+  },
+  "lib/mock-webhook-address": {
+    title: "Адреса вебхука в моках",
+    description:
+      "422 internal на адресу внутрішньої мережі, самого сервера чи метаданих хмари (ADR-0113): перевірка сервера поверх webhookUrlIssue.",
+    status: "beta",
+    demo: "security",
+    spec: ["PF17", "§17"],
   },
   "lib/mock-impersonation": {
     title: "Мок «Увійти як…»",
@@ -4657,6 +4681,10 @@ const CLAUDE_FILES = [
   { path: "docs/CATALOG.md", target: "~/docs/erp-ui/CATALOG.md" },
   // У `registry/`, а не в `docs/`: команда кіта старших версій бере з локальної копії лише свій перелік шляхів.
   { path: "registry/docs/API.md", target: "~/docs/erp-ui/API.md" },
+  {
+    path: "registry/docs/norm/rights.md",
+    target: "~/docs/erp-ui/norm/rights.md",
+  },
 ]
 
 /** Команда кіта в проекті (ADR-0029): оновлення однією командою й перевірка файлів кіта. */
@@ -4709,6 +4737,7 @@ const CONFORMANCE_FILES = [
   "conformance-graph",
   "conformance-groups",
   "conformance-http",
+  "conformance-impersonation",
   "conformance-integrations",
   "conformance-invitations",
   "conformance-joining",
@@ -4718,11 +4747,14 @@ const CONFORMANCE_FILES = [
   "conformance-lists",
   "conformance-locked-documents",
   "conformance-numbering",
+  "conformance-owner",
   "conformance-people",
   "conformance-periods",
   "conformance-pins",
   "conformance-platform",
   "conformance-profile",
+  "conformance-program",
+  "conformance-closed",
   "conformance-rates",
   "conformance-records",
   "conformance-rights",
@@ -4732,6 +4764,7 @@ const CONFORMANCE_FILES = [
   "conformance-session",
   "conformance-settlements",
   "conformance-team",
+  "conformance-tokens",
   "conformance-totals",
 ].map((name) => ({
   path: `registry/tools/conformance/${name}.ts`,

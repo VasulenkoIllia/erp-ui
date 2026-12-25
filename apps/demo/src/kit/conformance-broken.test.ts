@@ -26,6 +26,7 @@ import {
 } from "./conformance-broken.fixtures"
 import { swap } from "./conformance-broken-answers.fixtures"
 import { MODULE_FLAWS } from "./conformance-broken-modules.fixtures"
+import { OWNER_AND_OUTSIDE_FLAWS } from "./conformance-broken-owner.fixtures"
 import { PEOPLE_AND_ACCESS_FLAWS } from "./conformance-broken-people.fixtures"
 import {
   failureOf,
@@ -79,6 +80,7 @@ const FLAWS: Record<
 > = {
   ...TEAM_FLAWS,
   ...PEOPLE_AND_ACCESS_FLAWS,
+  ...OWNER_AND_OUTSIDE_FLAWS,
   "session.login": [
     [
       withBody(

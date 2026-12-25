@@ -12,21 +12,6 @@ import {
   segmentSchema,
 } from "./contract"
 
-export const contactProbe = {
-  resource: CONTACTS,
-  schema: contactSchemaFor(),
-  textField: "name",
-  responsibleField: RESPONSIBLE_ID,
-  pins: true,
-  create: (name: string) => ({
-    name,
-    position: "Менеджер",
-    organizationId: null,
-    phone: "+380441234567",
-    email: "conformance@erp-ui.example",
-  }),
-}
-
 export const organizationProbe = {
   resource: ORGANIZATIONS,
   schema: organizationSchemaFor(),
@@ -40,6 +25,22 @@ export const organizationProbe = {
     phone: "+380441234567",
     email: "conformance@erp-ui.example",
     city: "Київ",
+  }),
+}
+
+export const contactProbe = {
+  resource: CONTACTS,
+  schema: contactSchemaFor(),
+  textField: "name",
+  responsibleField: RESPONSIBLE_ID,
+  links: { organizationId: organizationProbe },
+  pins: true,
+  create: (name: string) => ({
+    name,
+    position: "Менеджер",
+    organizationId: null,
+    phone: "+380441234567",
+    email: "conformance@erp-ui.example",
   }),
 }
 

@@ -37,7 +37,7 @@ export interface Scenario {
   /** Стала назва для `skip` драйвера: `records.conflict`. */
   readonly id: string
   readonly title: string
-  /** Рішення, що описує правило: `ADR-0002`. */
+  /** Де описано правило: рішення кіта (`ADR-0002`) чи пункт норми прав (`RIGHTS-5.3`, `norm/rights.md`). */
   readonly norm: string
   /** Адреси, без яких правила не перевірити: проект назвав котрусь у `without` — сценарій пропущено. */
   readonly needs?: readonly Endpoint[]

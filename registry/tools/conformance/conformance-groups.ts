@@ -17,12 +17,14 @@ import { CREDIT_SCENARIOS } from "./conformance-credits"
 import { DOCUMENT_SCENARIOS } from "./conformance-documents"
 import { EXCHANGE_SCENARIOS } from "./conformance-exchange"
 import { INTEGRATION_SCENARIOS } from "./conformance-integrations"
+import { IMPERSONATION_SCENARIOS } from "./conformance-impersonation"
 import { INVITATION_SCENARIOS } from "./conformance-invitations"
 import { JOINING_SCENARIOS } from "./conformance-joining"
 import { AUDIT_SCENARIOS } from "./conformance-journal"
 import { LINK_SCENARIOS, RESOURCE_LINK_SCENARIOS } from "./conformance-links"
 import { LIST_SCENARIOS } from "./conformance-lists"
 import { NUMBERING_SCENARIOS } from "./conformance-numbering"
+import { OWNER_SCENARIOS } from "./conformance-owner"
 import { PEOPLE_SCENARIOS } from "./conformance-people"
 import { DOCUMENT_PERIOD_SCENARIOS } from "./conformance-locked-documents"
 import { PERIOD_SCENARIOS } from "./conformance-periods"
@@ -36,6 +38,7 @@ import { ROLE_SCENARIOS } from "./conformance-roles"
 import type { ResourceScenario, Scenario } from "./conformance-scenario"
 import { SESSION_SCENARIOS } from "./conformance-session"
 import { SETTLEMENT_SCENARIOS } from "./conformance-settlements"
+import { TOKEN_SCENARIOS } from "./conformance-tokens"
 import { TOTAL_SCENARIOS } from "./conformance-totals"
 
 /** Сценарії, що йдуть раз на сервер. */
@@ -52,7 +55,10 @@ export const SERVER_GROUPS = {
   "Доступ людини": ACCESS_SCENARIOS,
   Запрошення: INVITATION_SCENARIOS,
   "Прийняття запрошення": JOINING_SCENARIOS,
-  "Вебхуки й токени": INTEGRATION_SCENARIOS,
+  "Останній власник": OWNER_SCENARIOS,
+  "«Увійти як…»": IMPERSONATION_SCENARIOS,
+  Вебхуки: INTEGRATION_SCENARIOS,
+  "Токени API": TOKEN_SCENARIOS,
   "Валюти й курси": RATE_SCENARIOS,
   "Закритий період": PERIOD_SCENARIOS,
 } as const satisfies Record<string, readonly Scenario[]>

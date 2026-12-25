@@ -30,7 +30,7 @@ export const COMPANY_SCENARIOS = [
   {
     id: "company.permissions",
     title: "права в профілі — компанії запиту, а не першої компанії людини",
-    norm: "ADR-0034",
+    norm: "RIGHTS-2.3",
     async run(session) {
       const { client, companyId } = await session.as("viewer")
       const inCompany = async (key: "north" | "south") => {
@@ -68,7 +68,7 @@ export const COMPANY_RESOURCE_SCENARIOS = [
   {
     id: "company.isolation",
     title: "запису іншої компанії немає ні в списку, ні за адресою (404)",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.4",
     async run(bench) {
       const text = bench.mark()
       const { id, version } = await bench.created(text)
@@ -96,7 +96,7 @@ export const COMPANY_RESOURCE_SCENARIOS = [
   {
     id: "company.membership",
     title: "компанія, у якій людина не працює, — 403, а не її дані",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.2",
     async run(bench) {
       const { id, version } = await bench.created(bench.mark())
       const foreign = await bench.outsider()
@@ -116,7 +116,7 @@ export const COMPANY_RESOURCE_SCENARIOS = [
   {
     id: "company.default",
     title: "без заголовка компанії — типова компанія людини",
-    norm: "ADR-0002",
+    norm: "RIGHTS-2.1",
     async run(bench) {
       const text = bench.mark()
       const { id } = await bench.created(text)
@@ -140,7 +140,7 @@ export const COMPANY_RESOURCE_SCENARIOS = [
   {
     id: "company.server-fields",
     title: "`id`, `version` і компанію запису ставить сервер, а не тіло запиту",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.5",
     async run(bench) {
       const { companyId } = await bench.session.as("owner")
       const text = bench.mark()

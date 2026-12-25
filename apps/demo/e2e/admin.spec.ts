@@ -271,8 +271,8 @@ test.describe("політики безпеки (ADR-0012)", () => {
       page.getByText("Рядок 2 («10.0.0.300»): не адреса й не мережа"),
     ).toBeVisible()
     await ips.fill("198.51.100.0/24")
+    // Поля сервер перевіряє раніше за пароль (ADR-0127): з такою помилкою його не просять.
     await save.click()
-    await confirmWithPassword(page)
     await expect(
       page.getByText(
         "Список відріже вашу адресу 192.0.2.24. Додайте її, щоб не втратити доступ",
@@ -282,6 +282,7 @@ test.describe("політики безпеки (ADR-0012)", () => {
     await expect(ips).toHaveValue("198.51.100.0/24\n192.0.2.24")
     await expectNoA11yViolations(page)
     await save.click()
+    await confirmWithPassword(page)
     await expect(toast(page, "Політику збережено")).toBeVisible()
 
     // Менеджер без другого кроку: після пароля — налаштування, потім вхід.

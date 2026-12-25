@@ -34,7 +34,7 @@ import { impersonationBlock } from "@/registry/lib/roles"
 
 export interface ImpersonationMockOptions {
   baseUrl: string
-  /** Повторне підтвердження (`lib/mock-account-state`, `accountChangeGuard`). */
+  /** Повторне підтвердження (`lib/mock-sign-in-flow`). */
   reauthRequired: () => Response | null
 }
 
@@ -91,10 +91,10 @@ export function createImpersonationHandlers({
           message: "Cannot impersonate an administrator or a stronger user",
         })
       }
-      const reauth = reauthRequired()
-      if (reauth) return reauth
       const reason = body.reason?.trim() ?? ""
       if (!reason) return validation({ reason: "required" })
+      const reauth = reauthRequired()
+      if (reauth) return reauth
       writeMockSession({
         ...session,
         userId: target.id,
@@ -102,6 +102,8 @@ export function createImpersonationHandlers({
         // «Стелю» перевірили лише тут: інша компанія людини — 403 (`mockRequestCompany`).
         impersonationCompanyId: access.companyId ?? undefined,
         reauthUntil: undefined,
+        // Нова адреса, що чекає на код, — адміністратора, а не людини, від імені якої він працює.
+        pendingEmail: undefined,
       })
       recordSignIn(target, {
         result: "success",

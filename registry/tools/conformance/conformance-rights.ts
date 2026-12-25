@@ -106,7 +106,7 @@ export const RIGHT_SCENARIOS = [
     id: "rights.own-read",
     title:
       "перегляд лише «своїх»: чужого запису немає ні в списку, ні за адресою (404), і змінити його не можна",
-    norm: "ADR-0039",
+    norm: "RIGHTS-11.3",
     needs: ROLE_ADDRESSES,
     async run(bench) {
       await ownActions(bench, "read")
@@ -157,7 +157,7 @@ export const RIGHT_SCENARIOS = [
     id: "rights.own-change",
     title:
       "зміна лише «своїх»: чужий запис видно з позначкою `deniedActions`, а дія — 403 раніше за 409 і 422",
-    norm: "ADR-0039",
+    norm: "RIGHTS-11.4",
     needs: ROLE_ADDRESSES,
     missing: cannotChange,
     async run(bench) {
@@ -218,7 +218,7 @@ export const RIGHT_SCENARIOS = [
     id: "rights.own-transfer",
     title:
       "відповідальний — автор; передати можна лише тому, хто бачить ресурс, і тоді запис уже не свій",
-    norm: "ADR-0039",
+    norm: "RIGHTS-11.5",
     needs: ROLE_ADDRESSES,
     missing: (probe) =>
       probe.responsibleField
@@ -279,7 +279,7 @@ export const RIGHT_SCENARIOS = [
     id: "rights.server-marks",
     title:
       "`deniedActions` ставить сервер: із тіла запиту позначка не береться",
-    norm: "ADR-0037",
+    norm: "RIGHTS-11.1",
     async run(bench) {
       const forged = { deniedActions: { update: "own", delete: "own" } }
       const text = bench.mark()

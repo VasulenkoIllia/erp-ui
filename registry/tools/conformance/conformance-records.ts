@@ -275,7 +275,7 @@ export const RECORD_SCENARIOS = [
     id: "records.permissions",
     title:
       "роль без права — 403 раніше за 404, 409 і 422; роль — компанії запиту",
-    norm: "ADR-0126",
+    norm: "RIGHTS-11.2",
     async run(bench) {
       const viewer = { person: "viewer" } as const
       const { id } = await bench.created(bench.mark())

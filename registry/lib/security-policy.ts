@@ -196,7 +196,7 @@ export const SECURITY_ENDPOINTS = {
     method: "DELETE",
     path: "/recovery-requests/:id",
     norm: POLICY_NORM,
-    errors: ["forbidden", "not_found"],
+    errors: ["forbidden", "impersonation_forbidden", "not_found"],
   },
   resetFactors: {
     method: "POST",

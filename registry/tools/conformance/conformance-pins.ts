@@ -77,7 +77,7 @@ export const PIN_SCENARIOS = [
     id: "pins.company",
     title:
       "запису іншої компанії не закріпити й не відкріпити: 404, а без права чи членства — 403",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.4",
     needs,
     missing,
     async run(bench) {

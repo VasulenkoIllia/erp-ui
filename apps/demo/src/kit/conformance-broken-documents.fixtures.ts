@@ -1,5 +1,6 @@
 import {
   accepting,
+  anyLink,
   answering,
   at,
   done,
@@ -371,18 +372,12 @@ const LINK_FLAWS = {
     ],
   ],
   "company.links": [
-    [
-      accepting("POST /tasks", "projectId", { projectId: null }),
-      'POST /tasks: очікували 422 validation, fieldErrors: { "projectId": "invalid" }',
-    ],
-    [
-      accepting("PATCH /tasks/*", "projectId", { projectId: undefined }),
-      '"projectId": "invalid"',
-    ],
     [anyClient("POST /deals"), '"clientId": "invalid"', "deals"],
     [anyClient("POST /quotes"), '"clientId": "invalid"', "quotes"],
     [anyClient("POST /orders"), '"clientId": "invalid"', "orders"],
     [anyClient(`POST /${INVOICES}`), '"clientId": "invalid"', INVOICES],
+    ...anyLink("contacts", "organizationId"),
+    ...anyLink("tasks", "projectId"),
   ],
   "records.fixed": [
     [

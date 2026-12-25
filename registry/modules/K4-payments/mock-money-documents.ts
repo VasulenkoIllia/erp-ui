@@ -19,7 +19,7 @@ import type { LocalizedText } from "@/lib/localized-text"
 import { addDays, type CalendarDate } from "@/lib/dates"
 import { validation } from "@/lib/mock-account-state"
 import { mockCompanyToday } from "@/lib/mock-company"
-import { mockRequestPermissions } from "@/lib/mock-company-roles"
+import { mockRequestAccess } from "@/lib/mock-api-token"
 import {
   LIFECYCLE_LINK_FIELDS,
   withoutServerFields,
@@ -36,13 +36,7 @@ import {
   withMockDeniedActions,
   type MockDeniedRule,
 } from "@/lib/mock-scope"
-import {
-  applyScenario,
-  currentMockUser,
-  errorResponse,
-  json,
-  unauthenticated,
-} from "@/lib/mock-server"
+import { applyScenario, errorResponse, json } from "@/lib/mock-server"
 import {
   createTransitionHandlers,
   documentDeniedActions,
@@ -207,17 +201,16 @@ export function createMoneyDocumentMocks(
   async function guard(request: Request, action: string) {
     const early = await applyScenario(scenarioFor(kind.resource))
     if (early) return early
-    const user = currentMockUser()
-    if (!user) return unauthenticated()
-    const access = mockRequestPermissions(request, user)
+    const access = mockRequestAccess(request)
     if (access instanceof Response) return access
+    const { user, companyId } = access
     const rules = documents.db.accessOf(user, access.permissions)
     if (!mockGrantsRecords(rules, action))
       return errorResponse(403, {
         code: "forbidden",
         message: `Missing permission ${kind.resource}:${action}`,
       })
-    return { user, companyId: access.companyId, rules }
+    return { user, companyId, rules }
   }
 
   const register = mockEndpoint(

@@ -62,18 +62,21 @@ export const PUSH_ENDPOINTS = {
     method: "POST",
     path: "/me/push/subscriptions",
     request: devicePushSubscriptionSchema,
+    errors: ["validation", "impersonation_forbidden"],
     norm: PUSH_NORM,
   },
   remove: {
     method: "POST",
     path: "/me/push/subscriptions/remove",
     request: pushEndpointSchema,
+    errors: ["impersonation_forbidden"],
     norm: PUSH_NORM,
   },
   sendTest: {
     method: "POST",
     path: "/me/push/test",
     request: pushEndpointSchema,
+    errors: ["not_found", "impersonation_forbidden"],
     norm: PUSH_NORM,
   },
 } as const satisfies EndpointMap

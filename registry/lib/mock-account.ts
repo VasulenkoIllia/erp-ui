@@ -30,7 +30,8 @@ import {
   type LocalizedText,
 } from "@/registry/lib/localized-text"
 import {
-  accountChangeGuard,
+  accountChanger,
+  accountReauth,
   actorOf,
   languageOf,
   loadState,
@@ -49,7 +50,8 @@ import {
   type MockSignInSeed,
   type MockTrustedDeviceSeed,
 } from "@/registry/lib/mock-account-state"
-import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { mockTokenGate } from "@/registry/lib/mock-api-token"
+import { mockEndpoint, setMockRequestGate } from "@/registry/lib/mock-endpoint"
 import { createFactorHandlers } from "@/registry/lib/mock-factors"
 import { createImpersonationHandlers } from "@/registry/lib/mock-impersonation"
 import {
@@ -70,7 +72,7 @@ import {
 import { invalidListParams } from "@/registry/lib/mock-records"
 import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
 import { ownedByMockCompany, withoutMockScope } from "@/registry/lib/mock-scope"
-import { permissionScope } from "@/registry/lib/roles"
+import { permissionScope, SERVICE_RESOURCES } from "@/registry/lib/roles"
 
 // erp-ui: окремі import + export, бо shadcn CLI хибно переписує шляхи в `export … from`.
 export { CURRENT_IP, mockUserSessions, recordSignIn, setMockAccountSeeds }
@@ -281,19 +283,20 @@ export function createAccountHandlers({
   reauthRequired,
   apiResources = {},
 }: AccountMockOptions): HttpHandler[] {
+  // Токени видають ці обробники, тож вони й закривають решту адрес від запиту з токеном.
+  setMockRequestGate(mockTokenGate)
   const issuer = () => issuerOf?.() ?? "erp-ui"
-  const guardChange = () => accountChangeGuard(reauthRequired)
 
   /**
    * Права для токенів: з прав користувача в компанії запиту (A2c1), лише відомі ресурси
-   * (`apiResources`).
+   * (`apiResources`) і лише записи: службового права токен не отримує (ADR-0127).
    */
   const tokenScopes = (permissions: readonly string[], language: string) =>
     Object.entries(apiResources).flatMap(([resource, label]) =>
       // Токен не ширший за людину: на «Свої» — лише записи, де вона відповідальна (ADR-0039).
       TOKEN_ACTIONS.flatMap(({ action, label: actionLabel }) => {
         const scope = permissionScope(permissions, resource, action)
-        if (!scope) return []
+        if (!scope || SERVICE_RESOURCES.has(resource)) return []
         const group = localizedText(label, language) ?? resource
         const name = localizedText(actionLabel, language) ?? action
         return scope === "all"
@@ -537,7 +540,7 @@ export function createAccountHandlers({
         // Компанія — до пароля: не просити підтвердження, щоб потім відмовити (ADR-0036).
         const access = mockRequestPermissions(request, user)
         if (access instanceof Response) return access
-        const guard = guardChange()
+        const guard = accountChanger()
         if (guard instanceof Response) return guard
         const body = (await request.json()) as {
           name?: string
@@ -561,6 +564,8 @@ export function createAccountHandlers({
         )
           fields.expiresInDays = "invalid"
         if (Object.keys(fields).length) return validation(fields)
+        const reauth = accountReauth(reauthRequired)
+        if (reauth) return reauth
         const secret = `erp_${randomToken()}${randomToken()}`
         const item: MockApiToken = {
           id: `tok-${randomToken().slice(0, 8)}`,

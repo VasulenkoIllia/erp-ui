@@ -242,12 +242,6 @@ const JOURNAL_FLAWS = {
   "webhooks.company": [
     [inCompany("GET /webhooks", "south", "north"), "в іншій компанії"],
     [
-      accepting("POST /webhooks", "url", {
-        url: "https://hooks.erp-ui.example/",
-      }),
-      '"url": "insecure"',
-    ],
-    [
       inCompany("POST /webhooks/*/test", "south", "north"),
       "очікували 404 not_found",
     ],
@@ -290,7 +284,26 @@ const JOURNAL_FLAWS = {
   ],
   "tokens.scopes": [
     // Права типової компанії: у ній «Глядач» може все.
-    [inCompany(TOKENS, "north", "south"), "у переліку «Глядача» лише права"],
+    [inCompany(TOKENS, "north", "south"), "у переліку «Глядача» права"],
+    // Токени — лише для власника: перелік інших порожній.
+    [
+      edit(TOKENS, (list) =>
+        rows(list.scopes).some(({ id }) => id === "notes:delete")
+          ? list
+          : { ...list, scopes: [] },
+      ),
+      "у переліку «Глядача» права",
+    ],
+    [
+      edit(TOKENS, (list) => ({
+        ...list,
+        scopes: [
+          ...rows(list.scopes),
+          { id: "users:read", label: "Люди: перегляд", group: "Люди" },
+        ],
+      })),
+      "у переліку прав токена «users:read»",
+    ],
     [
       accepting("POST /me/api-tokens", "scopes", { scopes: ["notes:read"] }),
       '"scopes": "invalid"',

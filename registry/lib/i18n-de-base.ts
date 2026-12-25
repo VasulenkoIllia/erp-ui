@@ -206,6 +206,8 @@ export const deBase = {
     password_change_required: "Legen Sie zuerst ein neues Passwort fest",
     factor_required:
       "Ihr Unternehmen verlangt die Zwei-Faktor-Authentifizierung. Fügen Sie zuerst eine andere Methode hinzu",
+    last_owner:
+      "Im Unternehmen bliebe niemand mit vollen Rechten. Geben Sie zuerst einer anderen Person volle Rechte",
     impersonation_forbidden:
       "Nicht verfügbar, solange Sie im Namen eines anderen Benutzers arbeiten",
     factor_setup_required:

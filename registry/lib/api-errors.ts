@@ -45,6 +45,7 @@ export const API_ERROR_STATUS = {
   token_expired: 410,
   reauth_required: 403,
   factor_required: 409,
+  last_owner: 409,
   impersonation_forbidden: 403,
   ip_not_allowed: 403,
   account_blocked: 403,

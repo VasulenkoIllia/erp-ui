@@ -115,6 +115,20 @@ function withRequestCheck(
   }
 }
 
+/** Перевірка до обробника адреси: відповідь-відмова чи `null` — далі вирішує обробник. */
+type MockRequestGate = (
+  request: Request,
+  endpoint: Endpoint,
+  resource: string | undefined,
+) => Response | null
+
+let requestGate: MockRequestGate | undefined
+
+/** Правило, спільне для всіх адрес моків: куди не можна з токеном API (`lib/mock-api-token`). */
+export function setMockRequestGate(gate: MockRequestGate): void {
+  requestGate = gate
+}
+
 /**
  * `fixed` — параметри шляху, відомі наперед: `mockEndpoint(baseUrl, RESOURCE_ENDPOINTS.pin, resolver,
  * { resource: "invoices" })` → `PUT <baseUrl>/invoices/:id/pin`. `bodyFields` — поля, які ресурс приймає в
@@ -127,8 +141,10 @@ export function mockEndpoint(
   fixed?: Readonly<Record<string, string>>,
   bodyFields?: ReadonlySet<string> | null,
 ): HttpHandler {
+  const checked = withRequestCheck(endpoint, resolver, bodyFields)
   return HANDLERS[endpoint.method](
     `${baseUrl}${endpointRoute(endpoint, fixed)}`,
-    withRequestCheck(endpoint, resolver, bodyFields),
+    (info) =>
+      requestGate?.(info.request, endpoint, fixed?.resource) ?? checked(info),
   )
 }

@@ -674,7 +674,6 @@ export const handlers = [
       projects: { uk: "Проекти", en: "Projects" },
       deals: { uk: "Угоди", en: "Deals" },
       leads: { uk: "Ліди", en: "Leads" },
-      users: { uk: "Користувачі", en: "Users" },
       currencies: { uk: "Валюти", en: "Currencies" },
       "exchange-rates": { uk: "Курси валют", en: "Exchange rates" },
       taxes: { uk: "Податки", en: "Taxes" },
@@ -688,15 +687,6 @@ export const handlers = [
       "sales-invoices": { uk: "Рахунки клієнтам", en: "Customer invoices" },
       "sales-credit-notes": { uk: "Кредит-ноти", en: "Credit notes" },
       "sales-payments": { uk: "Оплати", en: "Payments" },
-      "numbering-series": {
-        uk: "Нумерація документів",
-        en: "Document numbering",
-      },
-      "period-lock": { uk: "Закриті періоди", en: "Closed periods" },
-      "period-lock-exceptions": {
-        uk: "Винятки закритого періоду",
-        en: "Closed period exceptions",
-      },
     },
     auditSeeds: [...AUDIT_SEEDS, ...audit.seeds],
     webhookEvents: WEBHOOK_EVENTS,

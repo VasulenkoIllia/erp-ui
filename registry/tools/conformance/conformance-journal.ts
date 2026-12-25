@@ -24,7 +24,7 @@ export const AUDIT_SCENARIOS = [
     id: "audit.company",
     title:
       "зміна запису — в журналі його компанії; іншій компанії й без права її не видно ні за записом, ні в стрічці",
-    norm: "ADR-0036",
+    norm: "RIGHTS-12.1",
     needs: [AUDIT_ENDPOINTS.events],
     async run(bench) {
       const { session, probe } = bench
@@ -71,7 +71,7 @@ export const AUDIT_SCENARIOS = [
   {
     id: "audit.export",
     title: "вивантаження журналу — подій своєї компанії, а не іншої",
-    norm: "ADR-0036",
+    norm: "RIGHTS-12.1",
     needs: [AUDIT_ENDPOINTS.export],
     async run(bench) {
       const { session, probe } = bench

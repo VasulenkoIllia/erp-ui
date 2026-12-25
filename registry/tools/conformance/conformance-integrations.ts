@@ -1,10 +1,7 @@
 /**
- * Вебхуки й токени API (ADR-0012, ADR-0013, ADR-0036): підписка й токен однієї компанії для іншої не існують, хоч би
- * та сама людина керувала обома; чужого токена не видно й у своїй. Секрет сервер показує раз.
+ * Вебхуки (ADR-0013, ADR-0036, ADR-0113): підписка однієї компанії для іншої не існує, хоч би та сама людина керувала
+ * обома, а адреса веде лише назовні. Секрет сервер показує раз.
  */
-import { ACCOUNT_ENDPOINTS, type ApiTokens } from "@/lib/account"
-import { FIELD_ERROR_CODES } from "@/lib/api-errors"
-import { AUTH_ENDPOINTS, type Me } from "@/lib/auth-core"
 import {
   WEBHOOK_ENDPOINTS,
   type WebhookCreated,
@@ -31,6 +28,7 @@ import {
 import {
   askTeam,
   changeTeam,
+  missingReauth,
   withCleanup,
   type TeamCall,
 } from "./conformance-team"
@@ -47,13 +45,34 @@ async function webhooksOf(session: ConformanceSession, call?: TeamCall) {
   return { reply, ...(reply.body as Webhooks) }
 }
 
-/** Секрет у списку прочитав би кожен, хто має право на перегляд. Відмова — без тіла: воно й містить секрет. */
-function expectNoSecret({ address, body }: Reply, secret: string): void {
+/** Секрет чи токен у списку прочитав би кожен, хто має право на перегляд. Відмова — без тіла: воно й містить секрет. */
+export function expectNoSecret({ address, body }: Reply, secret: string): void {
   if (JSON.stringify(body).includes(secret))
     throw new ConformanceFailure(
       `${address}: очікували відповідь без секрету — його показують один раз, після створення`,
     )
 }
+
+/** Куди сервер не має слати: метадані хмари, приватні мережі, він сам. */
+const INTERNAL_HOSTS = [
+  "169.254.169.254",
+  "10.0.0.1",
+  "[fd00::1]",
+  "127.0.0.1",
+  "localhost",
+]
+
+/** Подій немає — вада, а не пропуск: адреси вебхуків проект назвав своїми. */
+async function firstEvent(session: ConformanceSession): Promise<string> {
+  const { reply, events } = await webhooksOf(session)
+  const [event] = events
+  expectRule(reply, event !== undefined, "події, на які можна підписатись")
+  return event?.id ?? ""
+}
+
+const testUrl = ({ driver }: ConformanceSession) =>
+  driver.webhookUrl ??
+  `https://hooks.erp-ui.example/${encodeURIComponent(uniqueMark())}`
 
 const removeWebhook = async (session: ConformanceSession, id: string) => {
   const params = { id }
@@ -63,19 +82,27 @@ const removeWebhook = async (session: ConformanceSession, id: string) => {
   )
 }
 
+/** Прийняту з вади підписку видаляємо, інакше сервер далі слав би туди події. */
+async function removeAccepted(session: ConformanceSession, reply: Reply) {
+  if (reply.status < 400)
+    await removeWebhook(session, (reply.body as WebhookCreated).webhook.id)
+}
+
 /** Підписка «Північ» на час сценарію. */
 async function withWebhook(
   session: ConformanceSession,
   events: readonly string[],
   run: (created: WebhookCreated) => Promise<void>,
 ): Promise<void> {
-  const { webhookUrl } = session.driver
-  const invented = `https://hooks.erp-ui.example/${encodeURIComponent(uniqueMark())}`
   const reply = await changeTeam(session, WEBHOOK_ENDPOINTS.create, {
-    body: { url: webhookUrl ?? invented, events, active: true },
+    body: { url: testUrl(session), events, active: true },
   })
   const { fieldErrors = {} } = reply.body as { fieldErrors?: object }
-  if (!webhookUrl && reply.status === 422 && "url" in fieldErrors)
+  if (
+    !session.driver.webhookUrl &&
+    reply.status === 422 &&
+    "url" in fieldErrors
+  )
     throw new ConformanceSkip(
       "вигаданої адреси вебхука сервер не прийняв: задайте `webhookUrl` тестового приймача",
     )
@@ -108,21 +135,20 @@ function isAbout({ request }: WebhookDelivery, { id, text }: SentRecord) {
   }
 }
 
-/** Підписка з адресою без TLS: прийняту з вади видаляємо, інакше сервер далі слав би на неї події. */
-async function expectInsecureRefused(
+/** Адреса, якої сервер не має прийняти. */
+async function expectAddressRefused(
   session: ConformanceSession,
   events: readonly string[],
+  url: string,
+  code: string,
 ): Promise<void> {
   const reply = await changeTeam(session, WEBHOOK_ENDPOINTS.create, {
-    body: { url: "http://hooks.erp-ui.example/", events, active: true },
+    body: { url, events, active: true },
   })
   await withCleanup(
     session,
-    () => Promise.resolve(expectFieldError(reply, "url", "insecure")),
-    async () => {
-      if (reply.status < 400)
-        await removeWebhook(session, (reply.body as WebhookCreated).webhook.id)
-    },
+    () => Promise.resolve(expectFieldError(reply, "url", code)),
+    () => removeAccepted(session, reply),
   )
 }
 
@@ -150,64 +176,97 @@ async function deliveriesWith(
   }
 }
 
-const TOKEN_ADDRESSES = [
-  ACCOUNT_ENDPOINTS.apiTokens,
-  ACCOUNT_ENDPOINTS.createApiToken,
-  ACCOUNT_ENDPOINTS.revokeApiToken,
-] as const
-const TOKEN_DAYS = 30
-
-interface CreatedToken {
-  readonly token: string
-  readonly item: { readonly id: string }
-}
-
-async function tokensOf(session: ConformanceSession, call?: TeamCall) {
-  const reply = await askTeam(session, ACCOUNT_ENDPOINTS.apiTokens, call)
-  expectStatus(reply, 200)
-  return { reply, ...(reply.body as ApiTokens) }
-}
-
-const createToken = (
-  session: ConformanceSession,
-  scope: string,
-  call?: TeamCall,
-) =>
-  changeTeam(session, ACCOUNT_ENDPOINTS.createApiToken, {
-    ...call,
-    body: { name: uniqueMark(), scopes: [scope], expiresInDays: TOKEN_DAYS },
-  })
-
-const revokeToken = async (
-  session: ConformanceSession,
-  id: string,
-  call?: TeamCall,
-) => {
-  expectStatus(
-    await changeTeam(session, ACCOUNT_ENDPOINTS.revokeApiToken, {
-      ...call,
-      params: { id },
-    }),
-    204,
-  )
-}
-
 export const INTEGRATION_SCENARIOS = [
+  {
+    id: "webhooks.address",
+    title:
+      "адреса вебхука — лише https і лише назовні: внутрішня мережа й метадані хмари — 422",
+    norm: "RIGHTS-13.7",
+    needs: Object.values(WEBHOOK_ENDPOINTS),
+    async run(session) {
+      const events = [await firstEvent(session)]
+      const insecure = "http://hooks.erp-ui.example/"
+      await expectAddressRefused(session, events, insecure, "insecure")
+      for (const host of INTERNAL_HOSTS)
+        await expectAddressRefused(
+          session,
+          events,
+          `https://${host}/hook`,
+          "internal",
+        )
+    },
+  },
+  {
+    id: "webhooks.address-change",
+    title: "наявну підписку на внутрішню адресу теж не переведеш: 422",
+    norm: "RIGHTS-13.7",
+    needs: Object.values(WEBHOOK_ENDPOINTS),
+    async run(session) {
+      const events = [await firstEvent(session)]
+      await withWebhook(session, events, async ({ webhook: { id } }) => {
+        const [host = ""] = INTERNAL_HOSTS
+        expectFieldError(
+          await changeTeam(session, WEBHOOK_ENDPOINTS.update, {
+            params: { id },
+            body: { url: `https://${host}/hook` },
+          }),
+          "url",
+          "internal",
+        )
+      })
+    },
+  },
+  {
+    id: "webhooks.reauth",
+    title:
+      "нова підписка, інша її адреса й новий секрет — лише з паролем ще раз: 403 `reauth_required`",
+    norm: "RIGHTS-4.3",
+    needs: Object.values(WEBHOOK_ENDPOINTS),
+    missing: missingReauth,
+    async run(session) {
+      const events = [await firstEvent(session)]
+      await withWebhook(session, events, async ({ webhook: { id } }) => {
+        // Новий вхід: пароля в цій сесії ще не вводили.
+        const actor = await session.signIn("owner")
+        // Та сама адреса пароля не потребує, а друга така підписка — ще й повтор: тестовий приймач у драйвері один.
+        const another = new URL(testUrl(session))
+        another.searchParams.set("check", uniqueMark())
+        const body = { url: another.href, events, active: true }
+        const params = { id }
+        const created = await askTeam(session, WEBHOOK_ENDPOINTS.create, {
+          actor,
+          body,
+        })
+        await withCleanup(
+          session,
+          () => {
+            expectError(created, "reauth_required")
+          },
+          () => removeAccepted(session, created),
+        )
+        for (const [endpoint, options] of [
+          [WEBHOOK_ENDPOINTS.update, { params, body: { url: another.href } }],
+          [WEBHOOK_ENDPOINTS.rotateSecret, { params }],
+        ] as const)
+          expectError(
+            await askTeam(session, endpoint, { ...options, actor }),
+            "reauth_required",
+          )
+      })
+    },
+  },
   {
     id: "webhooks.company",
     title: "підписка іншої компанії — як невідома: у списку немає, дії — 404",
-    norm: "ADR-0036",
+    norm: "RIGHTS-13.5",
     needs: Object.values(WEBHOOK_ENDPOINTS),
     async run(session) {
-      const { events } = await webhooksOf(session)
-      const [event] = events
-      if (!event) throw new ConformanceSkip("подій для підписки сервер не має")
+      const event = await firstEvent(session)
       expectError(
         await askTeam(session, WEBHOOK_ENDPOINTS.list, viewer),
         "forbidden",
       )
-      await expectInsecureRefused(session, [event.id])
-      await withWebhook(session, [event.id], async ({ webhook, secret }) => {
+      await withWebhook(session, [event], async ({ webhook, secret }) => {
         const { id } = webhook
         const inNorth = await webhooksOf(session)
         expectRule(
@@ -250,7 +309,7 @@ export const INTEGRATION_SCENARIOS = [
   {
     id: "webhooks.events",
     title: "підписка отримує події записів своєї компанії, а не іншої",
-    norm: "ADR-0036",
+    norm: "RIGHTS-13.6",
     needs: Object.values(WEBHOOK_ENDPOINTS),
     async run(session) {
       const { events } = await webhooksOf(session)
@@ -283,91 +342,6 @@ export const INTEGRATION_SCENARIOS = [
           `жодної доставки про запис ${foreign.id} іншої компанії`,
         )
       })
-    },
-  },
-  {
-    id: "tokens.scopes",
-    title:
-      "прав понад свої в компанії запиту токен не має: їх немає в переліку, а запит на них — 422",
-    norm: "ADR-0036",
-    needs: TOKEN_ADDRESSES,
-    async run(session) {
-      const { scopes } = await tokensOf(session)
-      const profile = await askTeam(session, AUTH_ENDPOINTS.me, viewer)
-      expectStatus(profile, 200)
-      const own = new Set((profile.body as Me).permissions)
-      const beyond = scopes.find(({ id }) => !own.has(id))
-      if (!beyond)
-        throw new ConformanceSkip(
-          "прав для токенів, яких немає в «Глядача», сервер не має",
-        )
-      // У «Південь» «Глядач» може все: перелік за типовою компанією чи за всіма разом видасть зайве.
-      const limited = await tokensOf(session, viewer)
-      expectRule(
-        limited.reply,
-        limited.scopes.every(({ id }) => own.has(id)),
-        "у переліку «Глядача» лише права, які він має в цій компанії",
-      )
-      const reply = await createToken(session, beyond.id, viewer)
-      const { invalid } = FIELD_ERROR_CODES
-      await withCleanup(
-        session,
-        () => Promise.resolve(expectFieldError(reply, "scopes", invalid)),
-        async () => {
-          if (reply.status >= 400) return
-          const { item } = reply.body as CreatedToken
-          await revokeToken(session, item.id, viewer)
-        },
-      )
-    },
-  },
-  {
-    id: "tokens.company",
-    title:
-      "токен API — свій і своєї компанії: іншій людині й іншій компанії його не видно й не відкликати",
-    norm: "ADR-0036",
-    needs: TOKEN_ADDRESSES,
-    async run(session) {
-      const [scope] = (await tokensOf(session)).scopes
-      if (!scope) throw new ConformanceSkip("прав для токенів сервер не має")
-      const { companyId } = await session.as("owner")
-      const outsider = {
-        person: "stranger",
-        companyId: companyId("north"),
-      } as const
-      expectError(await createToken(session, scope.id, outsider), "forbidden")
-      const reply = await createToken(session, scope.id)
-      expectSaved(reply)
-      const { token, item } = reply.body as CreatedToken
-      const isListed = ({ tokens }: ApiTokens) =>
-        tokens.some(({ id }) => id === item.id)
-      await withCleanup(
-        session,
-        async () => {
-          const own = await tokensOf(session)
-          expectRule(own.reply, isListed(own), `токен ${item.id} у списку`)
-          expectNoSecret(own.reply, token)
-          for (const [call, whose] of [
-            [south, "в іншій компанії"],
-            [viewer, "в іншої людини"],
-          ] as const) {
-            const other = await tokensOf(session, call)
-            expectRule(
-              other.reply,
-              !isListed(other),
-              `жодного токена ${item.id} ${whose}`,
-            )
-            expectError(
-              await askTeam(session, ACCOUNT_ENDPOINTS.revokeApiToken, {
-                ...call,
-                params: { id: item.id },
-              }),
-              "not_found",
-            )
-          }
-        },
-        () => revokeToken(session, item.id),
-      )
     },
   },
 ] as const satisfies readonly Scenario[]

@@ -263,12 +263,14 @@ export const ACCOUNT_ENDPOINTS = {
     path: "/me/security",
     request: z.object({ newSignInAlerts: z.boolean() }),
     norm: SECURITY_NORM,
+    errors: ["validation", "impersonation_forbidden"],
   },
   startTotp: {
     method: "POST",
     path: "/me/factors/totp",
     response: totpSetupSchema,
     norm: SECURITY_NORM,
+    errors: ["forbidden", "reauth_required", "impersonation_forbidden"],
   },
   verifyTotp: {
     method: "POST",
@@ -276,6 +278,12 @@ export const ACCOUNT_ENDPOINTS = {
     request: z.object({ setupId: z.string(), code: z.string() }),
     response: factorEnrolledSchema,
     norm: SECURITY_NORM,
+    errors: [
+      "token_expired",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   startSms: {
     method: "POST",
@@ -283,6 +291,12 @@ export const ACCOUNT_ENDPOINTS = {
     request: z.object({ phone: z.string() }),
     response: smsSetupSchema,
     norm: SECURITY_NORM,
+    errors: [
+      "forbidden",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   verifySms: {
     method: "POST",
@@ -290,18 +304,31 @@ export const ACCOUNT_ENDPOINTS = {
     request: z.object({ setupId: z.string(), code: z.string() }),
     response: factorEnrolledSchema,
     norm: SECURITY_NORM,
+    errors: [
+      "token_expired",
+      "validation",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   enableEmail: {
     method: "POST",
     path: "/me/factors/email",
     response: factorEnrolledSchema,
     norm: SECURITY_NORM,
+    errors: [
+      "forbidden",
+      "conflict",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   passkeyOptions: {
     method: "POST",
     path: "/me/factors/passkey/options",
     response: passkeyCreationSchema,
     norm: SECURITY_NORM,
+    errors: ["forbidden", "reauth_required", "impersonation_forbidden"],
   },
   addPasskey: {
     method: "POST",
@@ -310,6 +337,7 @@ export const ACCOUNT_ENDPOINTS = {
     request: z.object({ name: z.string(), credential: z.unknown() }),
     response: factorEnrolledSchema,
     norm: SECURITY_NORM,
+    errors: ["validation", "reauth_required", "impersonation_forbidden"],
   },
   renameFactor: {
     method: "PATCH",
@@ -317,17 +345,25 @@ export const ACCOUNT_ENDPOINTS = {
     request: z.object({ name: z.string() }),
     response: factorSchema,
     norm: SECURITY_NORM,
+    errors: ["not_found", "validation", "impersonation_forbidden"],
   },
   removeFactor: {
     method: "DELETE",
     path: "/me/factors/:id",
     norm: SECURITY_NORM,
+    errors: [
+      "not_found",
+      "factor_required",
+      "reauth_required",
+      "impersonation_forbidden",
+    ],
   },
   regenerateBackupCodes: {
     method: "POST",
     path: "/me/backup-codes",
     response: backupCodesSchema,
     norm: SECURITY_NORM,
+    errors: ["factor_required", "reauth_required", "impersonation_forbidden"],
   },
   sessions: {
     method: "GET",
@@ -339,11 +375,13 @@ export const ACCOUNT_ENDPOINTS = {
     method: "DELETE",
     path: "/me/sessions/:id",
     norm: SECURITY_NORM,
+    errors: ["not_found", "impersonation_forbidden"],
   },
   endOtherSessions: {
     method: "DELETE",
     path: "/me/sessions",
     norm: SECURITY_NORM,
+    errors: ["impersonation_forbidden"],
   },
   trustedDevices: {
     method: "GET",
@@ -355,11 +393,13 @@ export const ACCOUNT_ENDPOINTS = {
     method: "DELETE",
     path: "/me/trusted-devices/:id",
     norm: SECURITY_NORM,
+    errors: ["not_found", "impersonation_forbidden"],
   },
   forgetAllDevices: {
     method: "DELETE",
     path: "/me/trusted-devices",
     norm: SECURITY_NORM,
+    errors: ["impersonation_forbidden"],
   },
   signIns: {
     method: "GET",

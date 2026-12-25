@@ -240,6 +240,8 @@ export const en = {
     password_change_required: "Set a new password first",
     factor_required:
       "Your company requires two-step verification. Add another method first",
+    last_owner:
+      "No one with full access would be left in the company. Give full access to someone else first",
     impersonation_forbidden: "Not available while you act as another user",
     factor_setup_required: "Set up two-step verification first",
     ip_not_allowed:
@@ -927,6 +929,8 @@ export const en = {
     urlHint: "An HTTPS URL that accepts POST requests.",
     urlInsecure:
       "https:// only, because company data is never sent unencrypted",
+    urlInternal:
+      "This URL points to an internal network. Enter one reachable from the internet",
     urlInvalid: "Check the URL",
     descriptionLabel: "Description (optional)",
     descriptionHint: "What it's for: “Accounting sync”.",

@@ -257,7 +257,7 @@ export const SETTLEMENT_SCENARIOS = [
     id: "payments.company",
     title:
       "оплата не гасить рахунку іншої компанії, а ключ повтору діє в межах своєї",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.4",
     missing: missingPays,
     async run(bench) {
       const south = await fullPayment(bench, "south")

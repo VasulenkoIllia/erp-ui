@@ -13,7 +13,8 @@ import {
   type SetupFactor,
 } from "@/registry/lib/account"
 import {
-  accountChangeGuard,
+  accountChanger,
+  accountReauth,
   actorOf,
   BACKUP_TOTAL,
   loadState,
@@ -82,7 +83,7 @@ export function createFactorHandlers({
   reauthRequired,
 }: FactorMockOptions): HttpHandler[] {
   const setups = new Map<string, PendingSetup>()
-  const guardChange = () => accountChangeGuard(reauthRequired)
+  const confirmed = () => accountReauth(reauthRequired)
 
   /** Політика організації може заборонити тип фактора. */
   const notAllowed = (type: SetupFactor) =>
@@ -132,7 +133,7 @@ export function createFactorHandlers({
     request: Request,
     type: PendingSetup["type"],
   ): Promise<{ user: MockUser; setup: PendingSetup } | Response> => {
-    const guard = guardChange()
+    const guard = accountChanger()
     if (guard instanceof Response) return guard
     const body = (await request.json()) as { setupId?: string; code?: string }
     const setup = body.setupId ? setups.get(body.setupId) : undefined
@@ -143,6 +144,8 @@ export function createFactorHandlers({
       })
     if (body.code?.replace(/\s/g, "") !== sentCode)
       return validation({ code: "invalid" })
+    const reauth = confirmed()
+    if (reauth) return reauth
     if (body.setupId) setups.delete(body.setupId)
     return { user: guard, setup }
   }
@@ -184,10 +187,12 @@ export function createFactorHandlers({
     ),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.startTotp, () => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("totp")
       if (disabled) return disabled
+      const reauth = confirmed()
+      if (reauth) return reauth
       const secret = base32Secret()
       const setupId = randomToken()
       setups.set(setupId, { userId: guard.id, type: "totp" })
@@ -207,7 +212,7 @@ export function createFactorHandlers({
     }),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.startSms, async ({ request }) => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("sms")
       if (disabled) return disabled
@@ -215,6 +220,8 @@ export function createFactorHandlers({
       const digits = phone?.replace(/\D/g, "") ?? ""
       if (!phone) return validation({ phone: "required" })
       if (digits.length < 10) return validation({ phone: "invalid" })
+      const reauth = confirmed()
+      if (reauth) return reauth
       const setupId = randomToken()
       setups.set(setupId, {
         userId: guard.id,
@@ -250,7 +257,7 @@ export function createFactorHandlers({
     }),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.enableEmail, () => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("email")
       if (disabled) return disabled
@@ -259,6 +266,8 @@ export function createFactorHandlers({
           code: "conflict",
           message: "Already enabled",
         })
+      const reauth = confirmed()
+      if (reauth) return reauth
       return enroll(
         guard,
         newFactor("email", { destination: maskEmail(guard.email) }),
@@ -266,10 +275,12 @@ export function createFactorHandlers({
     }),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.passkeyOptions, ({ request }) => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const disabled = notAllowed("passkey")
       if (disabled) return disabled
+      const reauth = confirmed()
+      if (reauth) return reauth
       return json({
         publicKey: {
           challenge: base64Url(
@@ -296,7 +307,7 @@ export function createFactorHandlers({
     }),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.addPasskey, async ({ request }) => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const body = (await request.json()) as {
         name?: string
@@ -306,6 +317,8 @@ export function createFactorHandlers({
       if (!name) return validation({ name: "required" })
       if (name.length > NAME_MAX) return validation({ name: "too_long" })
       if (!body.credential?.id) return validation({ credential: "invalid" })
+      const reauth = confirmed()
+      if (reauth) return reauth
       return enroll(guard, newFactor("passkey", { name }))
     }),
 
@@ -332,7 +345,7 @@ export function createFactorHandlers({
     ),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.removeFactor, ({ params }) => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       const state = loadState(guard)
       if (!state.factors.some((f) => f.id === params.id)) return notFound()
@@ -341,6 +354,8 @@ export function createFactorHandlers({
           code: "factor_required",
           message: "Two-step verification is required",
         })
+      const reauth = confirmed()
+      if (reauth) return reauth
       const removed = state.factors.find((f) => f.id === params.id)
       update(guard, (s) => {
         s.factors = s.factors.filter((f) => f.id !== params.id)
@@ -358,13 +373,15 @@ export function createFactorHandlers({
     }),
 
     mockEndpoint(baseUrl, ACCOUNT_ENDPOINTS.regenerateBackupCodes, () => {
-      const guard = guardChange()
+      const guard = accountChanger()
       if (guard instanceof Response) return guard
       if (!loadState(guard).factors.length)
         return errorResponse(409, {
           code: "factor_required",
           message: "Add a sign-in method first",
         })
+      const reauth = confirmed()
+      if (reauth) return reauth
       const codes = backupCodes()
       update(guard, (s) => {
         s.backupCodes = codes
