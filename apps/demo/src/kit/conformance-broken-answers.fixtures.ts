@@ -8,6 +8,7 @@ import {
   withBody,
   withCompany,
   type Breakage,
+  type Flaw,
   type Sent,
 } from "./conformance-broken.fixtures"
 
@@ -94,6 +95,19 @@ export const accepting = (
     const fixed = typeof fix === "function" ? fix(sent.body) : fix
     return next({ body: { ...sent.body, ...fixed } })
   }
+}
+
+/** Посилання на запис іншої компанії сервер прийняв: у новому записі, а потім у зміні. */
+export function anyLink(resource: string, field: string): Flaw[] {
+  const accepted = (address: string, value: null | undefined): Flaw => [
+    accepting(address, field, { [field]: value }),
+    `"${field}": "invalid"`,
+    resource,
+  ]
+  return [
+    accepted(`POST /${resource}`, null),
+    accepted(`PATCH /${resource}/*`, undefined),
+  ]
 }
 
 /** Замість відмови з цим статусом — остання вдала відповідь на такій самій адресі: дію виконано ще раз. */

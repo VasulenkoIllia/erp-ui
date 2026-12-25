@@ -61,6 +61,7 @@ export const contactsModule = createContactsModule({ basePath: "/crm", extension
 - `iban` організації веде сервер (основний рахунок із `bankAccounts`): форма його не надсилає.
 - Адреси й рахунки — `PATCH /organizations/:id` з усією колекцією (`addresses` чи `bankAccounts`) і `version` (ADR-0028): колекція замінюється цілком, чужа зміна дає 409 з `current` — детальним записом. Новий елемент — без `id`, його дає сервер. Основний рахунок — рівно один, якщо рахунки є (лишається перший позначений, а коли жодного — перший). Помилки елемента — 422 зі шляхом `bankAccounts.<індекс>.iban`: `invalid`, `duplicate`. Схема картки з колекціями — `organizationCardSchemaFor(extension)`, тип — `OrganizationCard`.
 - Поля й статуси розширення входять у схему через `organizationSchemaFor(extension)` і `contactSchemaFor(extension)`.
+- `organizationId` — організація компанії запиту: інша чи невідома — 422 `organizationId: invalid` (`RIGHTS-2.6` норми прав). Звіряється нове значення: контакт видаленої організації змінюють далі.
 - Видалення — `DELETE /organizations/:id`, `DELETE /contacts/:id`. Кошик (`lib/trash`, SPEC §17): сервер, що його веде, називає `organizations` і `contacts` у `GET /trash/settings`; видалена організація лишає контакти з її `organizationId`, відновлення (`POST /trash/organizations/<id>/restore`) повертає її з новою версією.
 
 ## Моки

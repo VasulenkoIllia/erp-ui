@@ -279,7 +279,7 @@ export const RESOURCE_LINK_SCENARIOS = [
     id: "company.links",
     title:
       "поле з `id` чужого запису: посилання на запис іншої компанії — 422 `invalid`",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.6",
     missing: ({ links }) => (links ? undefined : "опис ресурсу не має `links`"),
     async run(bench) {
       const { probe, session } = bench

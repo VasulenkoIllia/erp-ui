@@ -7,6 +7,7 @@ import type { Endpoint } from "@/lib/endpoints"
 import { ROLE_ENDPOINTS, roleSchema, type Role, type Roles } from "@/lib/roles"
 import { SECURITY_ENDPOINTS, userAccessSchema } from "@/lib/security-policy"
 
+import type { ConformanceDriver } from "./conformance-driver"
 import {
   expectRule,
   expectSaved,
@@ -75,10 +76,19 @@ export async function changeTeam(
   return askTeam(session, endpoint, call)
 }
 
+/**
+ * Чи просить сервер пароль у новій сесії, доводить `admin.reauth`. Проект його пропустив (наприклад, щойно зроблений вхід
+ * сервер вважає підтвердженням) — сценарії, що на це спираються, теж не йдуть.
+ */
+export const missingReauth = ({ skip }: ConformanceDriver) =>
+  skip?.["admin.reauth"]
+    ? "чи просить сервер пароль у новій сесії, не доведено: `admin.reauth` у `skip`"
+    : undefined
+
 /** Прибрати за собою й після вади: збій прибирання не затуляє її, а йде рядком у підсумок. */
 export async function withCleanup(
   session: ConformanceSession,
-  run: () => Promise<void>,
+  run: () => Promise<void> | void,
   cleanup: () => Promise<void>,
 ): Promise<void> {
   try {

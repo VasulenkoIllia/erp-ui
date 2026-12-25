@@ -21,6 +21,7 @@ import {
 import {
   currentMockUser,
   errorResponse,
+  impersonationForbidden,
   json,
   noContent,
   randomToken,
@@ -90,6 +91,8 @@ export function createPushHandlers({
       if (early) return early
       const user = currentMockUser()
       if (!user) return unauthenticated()
+      const denied = impersonationForbidden()
+      if (denied) return denied
       const { endpoint } = (await request.json()) as { endpoint?: string }
       if (!endpoint?.startsWith("https://"))
         return errorResponse(422, {
@@ -107,6 +110,8 @@ export function createPushHandlers({
       if (early) return early
       const user = currentMockUser()
       if (!user) return unauthenticated()
+      const denied = impersonationForbidden()
+      if (denied) return denied
       const { endpoint } = (await request.json()) as { endpoint?: string }
       writeEndpoints(
         user.id,
@@ -120,6 +125,8 @@ export function createPushHandlers({
       if (early) return early
       const user = currentMockUser()
       if (!user) return unauthenticated()
+      const denied = impersonationForbidden()
+      if (denied) return denied
       const { endpoint } = (await request.json()) as { endpoint?: string }
       if (!endpoint || !readEndpoints(user.id).includes(endpoint))
         return errorResponse(404, { code: "not_found", message: "Not found" })

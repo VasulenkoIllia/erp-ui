@@ -82,7 +82,7 @@ export const PEOPLE_SCENARIOS = [
   {
     id: "people.company",
     title: "серед людей — лише свої, з ролями компанії запиту",
-    norm: "ADR-0033",
+    norm: "RIGHTS-6.2",
     needs: [ROLE_ENDPOINTS.list],
     missing: missingPeople,
     async run(session) {
@@ -123,7 +123,7 @@ export const PEOPLE_SCENARIOS = [
     id: "people.directory",
     title:
       "без права на людей — лише довідник: ім'я й адреса, без ролей, входів і пошуку за ними",
-    norm: "ADR-0031",
+    norm: "RIGHTS-6.1",
     missing: missingPeople,
     async run(session) {
       const { people } = session.driver
@@ -168,7 +168,7 @@ export const PEOPLE_SCENARIOS = [
   {
     id: "people.version",
     title: "зміна ролей людини піднімає `version` її запису",
-    norm: "ADR-0031",
+    norm: "RIGHTS-6.3",
     needs: ROLE_ADDRESSES,
     missing: missingPeople,
     async run(session) {

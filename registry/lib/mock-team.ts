@@ -47,6 +47,7 @@ import {
 } from "@/registry/lib/mock-company-roles"
 import { beyondCeiling } from "@/registry/lib/mock-account-state"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { lastOwnerOfRole } from "@/registry/lib/mock-last-owner"
 import { warnOutsideMockCatalog } from "@/registry/lib/mock-catalog-check"
 import {
   acceptMockInvitation,
@@ -80,6 +81,7 @@ import {
   isCatalogPermission,
   permissionsOfRoles,
   ROLE_ENDPOINTS,
+  SERVICE_RESOURCES,
   type Role,
 } from "@/registry/lib/roles"
 
@@ -135,18 +137,6 @@ const ACTION_LABELS: Record<string, LocalizedText> = {
   quote: { uk: "Створення пропозиції", en: "Create quote" },
 }
 const CRUD = ["read", "create", "update", "delete"]
-/**
- * Ресурси кіта без «Свої / Усі» (ADR-0038): їхні дії — службові, «своїх» записів немає, тож `own` у
- * каталозі проекту для них не діє.
- */
-const KIT_RESOURCES_WITHOUT_OWN = new Set([
-  "users",
-  "roles",
-  "security",
-  "audit",
-  "webhooks",
-  "company",
-])
 /** Ресурс сценаріїв моків для `/roles` (панель розробника). */
 const ROLES_RESOURCE = "roles"
 
@@ -247,7 +237,7 @@ export function createTeamHandlers({
             resource.actionLabels?.[action] ?? ACTION_LABELS[action],
             language,
           ) ?? action,
-        ...(resource.own?.includes(action) && !KIT_RESOURCES_WITHOUT_OWN.has(id)
+        ...(resource.own?.includes(action) && !SERVICE_RESOURCES.has(id)
           ? { own: true }
           : {}),
       })),
@@ -456,7 +446,14 @@ export function createTeamHandlers({
           )
         )
           return beyondCeiling(attempted)
-        const conflict = conflictFor(companyId, current.id)
+        const conflict =
+          conflictFor(companyId, current.id) ??
+          (body.permissions
+            ? lastOwnerOfRole(companyId, {
+                ...current,
+                permissions: body.permissions,
+              })
+            : null)
         if (conflict) return conflict
         // Нові права ролі одразу діють на всіх її людей: пароль ще раз, як під час призначення ролі
         // (ADR-0040). Останньою перевіркою: кому відмовлять, пароль не просять.

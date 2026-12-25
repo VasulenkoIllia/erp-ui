@@ -459,10 +459,11 @@ export function mockRequestPermissions(
 ): { companyId: string | null; permissions: string[] } | Response {
   const companyId = mockCompanyOrForbidden(request, user)
   if (companyId instanceof Response) return companyId
-  return { companyId, permissions: requestPermissionsIn(user, companyId) }
+  return { companyId, permissions: mockActorPermissions(user, companyId) }
 }
 
-function requestPermissionsIn(
+/** Права в цій компанії того, хто діє: людини за сесією чи власника токена API (`lib/mock-api-token`). */
+export function mockActorPermissions(
   user: MockUser,
   companyId: string | null,
 ): string[] {

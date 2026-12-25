@@ -148,7 +148,7 @@ export const ACCESS_SCENARIOS = [
   {
     id: "access.company",
     title: "людини іншої компанії немає: стан і кожна дія — 404",
-    norm: "ADR-0032",
+    norm: "RIGHTS-6.2",
     needs: [SECURITY_ENDPOINTS.userAccess],
     async run(session) {
       const id = await personId(session, "stranger")
@@ -170,7 +170,7 @@ export const ACCESS_SCENARIOS = [
   {
     id: "access.self",
     title: "себе не заблокувати й не вилучити: 422 `userId: invalid`",
-    norm: "ADR-0041",
+    norm: "RIGHTS-8.2",
     needs: [SECURITY_ENDPOINTS.userAccess, blockUser, unblockUser],
     async run(session) {
       // Не «Власник»: вада, що заблокує його, зупинила б решту перевірки.
@@ -194,7 +194,7 @@ export const ACCESS_SCENARIOS = [
     id: "access.ceiling",
     title:
       "сильнішої людини не заблокувати й не вилучити, а запису з іншої компанії не чіпати (403)",
-    norm: "ADR-0040",
+    norm: "RIGHTS-8.1",
     needs: [SECURITY_ENDPOINTS.userAccess, blockUser, unblockUser],
     async run(session) {
       const manager = { person: "manager" } as const
@@ -233,7 +233,7 @@ export const ACCESS_SCENARIOS = [
     id: "access.block",
     title:
       "блокування — з причиною; сесії людини закінчуються, вхід — 403, після розблокування знову працює",
-    norm: "ADR-0013",
+    norm: "RIGHTS-8.3",
     needs: [SECURITY_ENDPOINTS.userAccess, blockUser, unblockUser],
     async run(session) {
       const id = await personId(session, "colleague")
@@ -274,7 +274,7 @@ export const ACCESS_SCENARIOS = [
   {
     id: "access.sign-out",
     title: "«Вийти на всіх пристроях» завершує кожну сесію людини",
-    norm: "ADR-0013",
+    norm: "RIGHTS-8.4",
     needs: [signOutUser],
     async run(session) {
       const id = await personId(session, "colleague")
@@ -295,7 +295,7 @@ export const ACCESS_SCENARIOS = [
     id: "access.sessions",
     title:
       "сесії — лише людей своєї компанії: чужої не завершити (404), сильнішого за себе — теж (403)",
-    norm: "ADR-0034",
+    norm: "RIGHTS-8.5",
     needs: [listSessions, endSession],
     async run(session) {
       const end = (id: string, call?: TeamCall) =>
@@ -328,7 +328,7 @@ export const ACCESS_SCENARIOS = [
     id: "access.remove",
     title:
       "вилучена людина втрачає компанію: її немає серед людей, а записи компанії для неї — 403",
-    norm: "ADR-0041",
+    norm: "RIGHTS-8.8",
     needs: [SECURITY_ENDPOINTS.userAccess, removeFromCompany, ...ACCEPTING],
     missing: missingMail,
     async run(session) {

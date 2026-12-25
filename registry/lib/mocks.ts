@@ -30,6 +30,7 @@ import {
 import type { Endpoint } from "@/registry/lib/endpoints"
 import type { LocalizedText } from "@/registry/lib/localized-text"
 import type { MockAccountSeed } from "@/registry/lib/mock-account"
+import { mockRequestAccess } from "@/registry/lib/mock-api-token"
 import type { MockAuditEvent } from "@/registry/lib/mock-audit"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
 import { createPinHandlers, mockPinStore } from "@/registry/lib/mock-lists"
@@ -390,15 +391,9 @@ export function createResourceHandlers<T extends MockRecord>({
   > {
     const early = await applyScenario(scenarioFor(resource))
     if (early) return early
-    const user = currentMockUser(request)
-    if (!user) {
-      return errorResponse(401, {
-        code: "unauthenticated",
-        message: "Not signed in",
-      })
-    }
-    const access = mockRequestPermissions(request, user)
+    const access = mockRequestAccess(request)
     if (access instanceof Response) return access
+    const { user, companyId } = access
     const rules = accessOf(user, access.permissions)
     if (!mockGrantsRecords(rules, action)) {
       return errorResponse(403, {
@@ -406,7 +401,7 @@ export function createResourceHandlers<T extends MockRecord>({
         message: `Missing permission ${resource}:${action}`,
       })
     }
-    return { user, companyId: access.companyId, rules }
+    return { user, companyId, rules }
   }
 
   /** Запис компанії запиту (чи без компанії) за id; іншої компанії й чужий на `read:own` — як невідомий. */

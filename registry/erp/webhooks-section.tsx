@@ -445,14 +445,13 @@ function WebhookDialog({
   const [busy, setBusy] = React.useState(false)
   const groups = [...new Set(events.map((event) => event.group ?? ""))]
 
+  const urlMessages: Readonly<Record<string, string>> = {
+    insecure: t("webhooks.urlInsecure"),
+    internal: t("webhooks.urlInternal"),
+    required: t("auth.fieldErrors.required"),
+  }
   const urlMessage = (issue: string | null) =>
-    issue === "insecure"
-      ? t("webhooks.urlInsecure")
-      : issue === "required"
-        ? t("auth.fieldErrors.required")
-        : issue
-          ? t("webhooks.urlInvalid")
-          : undefined
+    issue ? (urlMessages[issue] ?? t("webhooks.urlInvalid")) : undefined
 
   return (
     <Dialog

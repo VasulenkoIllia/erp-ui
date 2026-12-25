@@ -58,9 +58,13 @@ function inTurn(task) {
 const refusal = (status, code) =>
   Response.json({ code, message: code }, { status })
 
-/** Зміна даних не зі свого застосунку (ADR-0113): `Sec-Fetch-Site`, а без нього — `Origin`. */
+/**
+ * Зміна даних не зі свого застосунку (ADR-0113): `Sec-Fetch-Site`, а без нього — `Origin`. Запит із токеном API
+ * cookie не читає (моки: `erp_…`), тож чужий сайт ним не скористається; решта `Bearer` — ні, бо діє сесія.
+ */
 function isForeign({ method, headers }, origin) {
-  if (method === "GET") return false
+  if (method === "GET" || headers.authorization?.startsWith("Bearer erp_"))
+    return false
   const site = headers["sec-fetch-site"]
   return (
     (site !== undefined && site !== "same-origin") || headers.origin !== origin

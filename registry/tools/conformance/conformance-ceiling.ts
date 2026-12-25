@@ -75,7 +75,7 @@ export const CEILING_SCENARIOS = [
     id: "roles.ceiling",
     title:
       "«стеля»: сильнішої за себе ролі не створити, не змінити, не видалити, не дати й не забрати (403)",
-    norm: "ADR-0032",
+    norm: "RIGHTS-5.3",
     needs: ROLE_ADDRESSES,
     async run(session) {
       const manager = { person: "manager" } as const
@@ -138,7 +138,7 @@ export const CEILING_SCENARIOS = [
     id: "roles.ceiling-own",
     title:
       "хто має дію лише на «свої» записи, той дає лише «Свої»: «Усі» не дати й не забрати (403)",
-    norm: "ADR-0038",
+    norm: "RIGHTS-5.4",
     needs: ROLE_ADDRESSES,
     async run(session) {
       const change = await ownChange(session)

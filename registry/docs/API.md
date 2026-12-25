@@ -39,13 +39,13 @@
 | `POST /auth/reauth` | `{ password: string } або { method: "totp" \| "backup_code" \| "sms" \| "email" \| "passkey", code: string }` | `grantedUntil: string` | `validation`, `impersonation_forbidden` | ADR-0010 |
 | `POST /auth/session/extend` | — | `expiresAt: string` | — | ADR-0010 |
 | `POST /auth/logout` (без входу) | — | — | — | ADR-0003 |
-| `POST /me/password` | `currentPassword: string, newPassword: string` | — | — | ADR-0010 |
-| `POST /me/email` | `email: string` | як відповідь `POST /auth/challenge/send` | — | ADR-0010 |
-| `POST /me/email/verify` | `code: string` | — | — | ADR-0010 |
-| `POST /me/export` | — | — | — | ADR-0010 |
-| `DELETE /me` | — | — | — | ADR-0010 |
-| `POST /auth/impersonation` | `userId: string, reason: string` | — | — | ADR-0011 |
-| `DELETE /auth/impersonation` | — | — | — | ADR-0011 |
+| `POST /me/password` | `currentPassword: string, newPassword: string` | — | `validation`, `impersonation_forbidden` | ADR-0010 |
+| `POST /me/email` | `email: string` | як відповідь `POST /auth/challenge/send` | `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0010 |
+| `POST /me/email/verify` | `code: string` | — | `validation`, `impersonation_forbidden` | ADR-0010 |
+| `POST /me/export` | — | — | `impersonation_forbidden` | ADR-0010 |
+| `DELETE /me` | — | — | `last_owner`, `reauth_required`, `impersonation_forbidden` | ADR-0010 |
+| `POST /auth/impersonation` | `userId: string, reason: string` | — | `forbidden`, `not_found`, `validation`, `conflict`, `reauth_required` | ADR-0011 |
+| `DELETE /auth/impersonation` | — | — | `conflict` | ADR-0011 |
 | `POST /auth/factor-setup/complete` (між кроками входу) | — | як відповідь `POST /auth/login` | — | ADR-0012 |
 | `POST /auth/recovery-request` (між кроками входу) | `comment: string` | — | — | ADR-0012 |
 
@@ -65,23 +65,23 @@
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
 | `GET /me/security` | — | `factors: { id, type, name?, destination?, createdAt, lastUsedAt? }[], available: ("totp" \| "sms" \| "email" \| "passkey")[], backupCodes: { remaining, total } \| null, twoFactorRequired: boolean, newSignInAlerts: boolean, passwordChangedAt?: string \| null` | — | ADR-0011 |
-| `PATCH /me/security` | `newSignInAlerts: boolean` | — | — | ADR-0011 |
-| `POST /me/factors/totp` | — | `setupId: string, secret: string, uri: string` | — | ADR-0011 |
-| `POST /me/factors/totp/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | — | ADR-0011 |
-| `POST /me/factors/sms` | `phone: string` | `setupId: string, destination: string, resendIn?: integer, codeLength?: integer` | — | ADR-0011 |
-| `POST /me/factors/sms/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | — | ADR-0011 |
-| `POST /me/factors/email` | — | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | — | ADR-0011 |
-| `POST /me/factors/passkey/options` | — | `publicKey: any` | — | ADR-0011 |
-| `POST /me/factors/passkey` | `name: string, credential: any` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | — | ADR-0011 |
-| `PATCH /me/factors/:id` | `name: string` | `id: string, type: "totp" \| "sms" \| "email" \| "passkey", name?: string, destination?: string, createdAt: string, lastUsedAt?: string \| null` | — | ADR-0011 |
-| `DELETE /me/factors/:id` | — | — | — | ADR-0011 |
-| `POST /me/backup-codes` | — | `codes: string[]` | — | ADR-0011 |
+| `PATCH /me/security` | `newSignInAlerts: boolean` | — | `validation`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/totp` | — | `setupId: string, secret: string, uri: string` | `forbidden`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/totp/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | `token_expired`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/sms` | `phone: string` | `setupId: string, destination: string, resendIn?: integer, codeLength?: integer` | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/sms/verify` | `setupId: string, code: string` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | `token_expired`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/email` | — | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | `forbidden`, `conflict`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/passkey/options` | — | `publicKey: any` | `forbidden`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/factors/passkey` | `name: string, credential: any` | `factor: { id, type, name?, destination?, createdAt, lastUsedAt? }, backupCodes?: string[]` | `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `PATCH /me/factors/:id` | `name: string` | `id: string, type: "totp" \| "sms" \| "email" \| "passkey", name?: string, destination?: string, createdAt: string, lastUsedAt?: string \| null` | `not_found`, `validation`, `impersonation_forbidden` | ADR-0011 |
+| `DELETE /me/factors/:id` | — | — | `not_found`, `factor_required`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
+| `POST /me/backup-codes` | — | `codes: string[]` | `factor_required`, `reauth_required`, `impersonation_forbidden` | ADR-0011 |
 | `GET /me/sessions` | — | `{ id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy? }[]` | — | ADR-0011 |
-| `DELETE /me/sessions/:id` | — | — | — | ADR-0011 |
-| `DELETE /me/sessions` | — | — | — | ADR-0011 |
+| `DELETE /me/sessions/:id` | — | — | `not_found`, `impersonation_forbidden` | ADR-0011 |
+| `DELETE /me/sessions` | — | — | `impersonation_forbidden` | ADR-0011 |
 | `GET /me/trusted-devices` | — | `{ id, current, device, location?, createdAt, expiresAt }[]` | — | ADR-0011 |
-| `DELETE /me/trusted-devices/:id` | — | — | — | ADR-0011 |
-| `DELETE /me/trusted-devices` | — | — | — | ADR-0011 |
+| `DELETE /me/trusted-devices/:id` | — | — | `not_found`, `impersonation_forbidden` | ADR-0011 |
+| `DELETE /me/trusted-devices` | — | — | `impersonation_forbidden` | ADR-0011 |
 | `GET /me/sign-ins` | — | `data: { id, at, result, method, provider?, device, ip?, location?, newDevice?, impersonatedBy? }[], total: integer` | — | ADR-0011 |
 | `PATCH /me` | `name?: string, position?: string, phone?: string, timezone?: string, signature?: string` | — | — | ADR-0012 |
 | `PUT /me/avatar` | форма `multipart/form-data`: `file` | `avatarUrl: string` | — | ADR-0012 |
@@ -123,7 +123,7 @@
 | --- | --- | --- | --- | --- |
 | `GET /roles` | — | `roles: { id, name, description?, system, permissions, usersCount }[], resources: { id, label, group?, actions }[]` | `forbidden` | ADR-0014 |
 | `POST /roles` | `name: string, description?: string, permissions: string[]` | `id: string, name: string, description?: string, system: boolean, permissions: string[], usersCount: integer` | `forbidden`, `validation`, `impersonation_forbidden` | ADR-0014 |
-| `PATCH /roles/:id` | `name?: string, description?: string, permissions?: string[]` | як відповідь `POST /roles` | `forbidden`, `not_found`, `validation`, `conflict`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
+| `PATCH /roles/:id` | `name?: string, description?: string, permissions?: string[]` | як відповідь `POST /roles` | `forbidden`, `not_found`, `validation`, `conflict`, `last_owner`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
 | `DELETE /roles/:id` | — | — | `forbidden`, `not_found`, `conflict`, `impersonation_forbidden` | ADR-0014 |
 | `PUT /users/:id/roles` | `roles: string[]` | — | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0014 |
 
@@ -147,7 +147,7 @@
 | `GET /security-policy` | — | `policy: { twoFactor, twoFactorRoles, allowedFactors, passwordless, ssoProviders, password, sessionMinutes, idleTimeoutMinutes, trustedDeviceDays, ipAllowlist }, options: { roles, providers, currentIp? }, canUpdate?: boolean` | `forbidden` | ADR-0012 |
 | `PUT /security-policy` | `twoFactor: "off" \| "roles" \| "all", twoFactorRoles: string[], allowedFactors: ("totp" \| "sms" \| "email" \| "passkey")[], passwordless: ("email" \| "sms" \| "passkey")[], ssoProviders: string[], password: { minLength, expiryDays, preventReuse }, sessionMinutes: integer, idleTimeoutMinutes: integer \| null, trustedDeviceDays: integer, ipAllowlist: string[]` | ті самі поля, що в тілі запиту | `forbidden`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0012 |
 | `GET /recovery-requests` | — | `{ id, userId, userName, email, requestedAt, comment? }[]` | `forbidden` | ADR-0012 |
-| `DELETE /recovery-requests/:id` | — | — | `forbidden`, `not_found` | ADR-0012 |
+| `DELETE /recovery-requests/:id` | — | — | `forbidden`, `impersonation_forbidden`, `not_found` | ADR-0012 |
 | `POST /users/:id/reset-factors` | `reason: string` | — | `forbidden`, `not_found`, `validation`, `reauth_required`, `impersonation_forbidden` | ADR-0012 |
 | `GET /users/:id/access` | — | `userId: string, status: "active" \| "blocked", blocked: { at, by, reason } \| null, roles: string[], canManage?: boolean, canRemove?: boolean, factors: ("totp" \| "sms" \| "email" \| "passkey")[], lastSignInAt: string \| null, sessions: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[]` | `forbidden`, `not_found` | ADR-0013 |
 | `GET /sessions` | — | `data: { id, current, device, ip?, location?, createdAt, lastActiveAt, impersonatedBy?, user }[], total: integer` | `forbidden`, `validation` | ADR-0013 |
@@ -184,9 +184,9 @@
 | Адреса | Тіло запиту | Відповідь | Помилки | Норма |
 | --- | --- | --- | --- | --- |
 | `GET /me/push/public-key` | — | `publicKey: string` | — | ADR-0046 |
-| `POST /me/push/subscriptions` | `endpoint: string, expirationTime: number \| null, keys: { p256dh, auth }` | — | — | ADR-0046 |
-| `POST /me/push/subscriptions/remove` | `endpoint: string` | — | — | ADR-0046 |
-| `POST /me/push/test` | `endpoint: string` | — | — | ADR-0046 |
+| `POST /me/push/subscriptions` | `endpoint: string, expirationTime: number \| null, keys: { p256dh, auth }` | — | `validation`, `impersonation_forbidden` | ADR-0046 |
+| `POST /me/push/subscriptions/remove` | `endpoint: string` | — | `impersonation_forbidden` | ADR-0046 |
+| `POST /me/push/test` | `endpoint: string` | — | `not_found`, `impersonation_forbidden` | ADR-0046 |
 
 ## Вебхуки
 
@@ -453,6 +453,7 @@ HTTP-статусом (ADR-0002). Перелік кодів — `lib/api-errors`
 | `token_expired` | 410 |
 | `reauth_required` | 403 |
 | `factor_required` | 409 |
+| `last_owner` | 409 |
 | `impersonation_forbidden` | 403 |
 | `ip_not_allowed` | 403 |
 | `account_blocked` | 403 |

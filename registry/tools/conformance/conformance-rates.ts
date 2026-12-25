@@ -206,7 +206,7 @@ export const RATE_SCENARIOS = [
     id: "rates.rights",
     title:
       "курс і валюту змінює лише людина з правом і у своїй компанії: інакше 403, а курсу іншої компанії немає — 404",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.4",
     missing: missingRates,
     async run(session) {
       const { currencies, rates } = tablesOf(session)

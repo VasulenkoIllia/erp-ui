@@ -16,7 +16,7 @@
 import { z } from "zod"
 
 import { extensionAuditOptions, withMockValues } from "@/lib/extension-fields"
-import { mockListFields } from "@/lib/mock-records"
+import { mockLinkErrors, mockListFields } from "@/lib/mock-records"
 import type { MockDeniedRule } from "@/lib/mock-scope"
 import type { MockTrashBin, MockTrashSeed } from "@/lib/mock-trash"
 import { createResourceHandlers, mockRecordTitle } from "@/lib/mocks"
@@ -272,6 +272,9 @@ export function createContactsMocks({
     pins: true,
     responsibleField: RESPONSIBLE_ID,
     deniedActions: deniedActions?.contacts,
+    // Організація контакту — запис тієї самої компанії (ADR-0036).
+    validateWrite: (next, write) =>
+      mockLinkErrors("organizationId", organizations.db, next, write),
     ...(trash
       ? { trash: { bin: trash.bin, deleted: trash.deleted?.contacts } }
       : {}),

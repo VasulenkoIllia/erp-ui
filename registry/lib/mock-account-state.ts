@@ -41,6 +41,7 @@ import {
   randomToken,
   sendMockMessage,
   unauthenticated,
+  type MockSession,
   type MockUser,
 } from "@/registry/lib/mock-server"
 
@@ -223,22 +224,28 @@ export function localize<T extends { location?: LocalizedText }>(
   return text ? { ...rest, location: text } : rest
 }
 
+/** Крок входу «налаштуйте другий крок» (політика, ADR-0012): пароль щойно перевірено. */
+const isFactorSetup = (session: MockSession | null): session is MockSession =>
+  session?.stage === "factor_setup" && session.expiresAt > Date.now()
+
 /**
- * Зміна безпеки: увійшов, не «Увійти як…», свіже повторне підтвердження. На кроці входу
- * «налаштуйте другий крок» (політика, ADR-0012) пароль щойно перевірено — без підтвердження.
+ * Хто змінює безпеку свого акаунта: увійшов і не під «Увійти як…». Пароль дія просить сама, останньою
+ * перевіркою (`accountReauth`, ADR-0127).
  */
-export function accountChangeGuard(
-  reauthRequired: () => Response | null,
-): MockUser | Response {
+export function accountChanger(): MockUser | Response {
   const session = getMockSession()
-  if (session?.stage === "factor_setup" && session.expiresAt > Date.now())
+  if (isFactorSetup(session))
     return (
       mockUsersList().find((u) => u.id === session.userId) ?? unauthenticated()
     )
   const user = currentMockUser()
   if (!user) return unauthenticated()
-  return impersonationForbidden() ?? reauthRequired() ?? user
+  return impersonationForbidden() ?? user
 }
+
+/** Свіже повторне підтвердження зміни безпеки; на кроці входу `factor_setup` — не потрібне. */
+export const accountReauth = (reauthRequired: () => Response | null) =>
+  isFactorSetup(getMockSession()) ? null : reauthRequired()
 
 /* ------------------------------- Сесії й входи ------------------------------- */
 

@@ -111,6 +111,16 @@ const ADMIN_FLAWS = {
       swap("POST /users/*/reset-factors", 403, done),
       "/reset-factors: очікували 403 reauth_required",
     ],
+    [
+      swap("POST /auth/impersonation", 403, done),
+      "/auth/impersonation: очікували 403 reauth_required",
+    ],
+    [
+      swap("POST /me/email", 403, () =>
+        json({ methods: ["email"], method: "email", secondFactor: false }),
+      ),
+      "POST /me/email: очікували 403 reauth_required",
+    ],
     // Приймає будь-який пароль.
     [
       swap("POST /auth/reauth", 422, () =>

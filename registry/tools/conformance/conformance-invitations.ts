@@ -101,7 +101,7 @@ export const INVITATION_SCENARIOS = [
   {
     id: "invitations.validate",
     title: "хибна адреса, своя людина, повтор і невідома роль — 422 біля поля",
-    norm: "ADR-0014",
+    norm: "RIGHTS-7.1",
     needs: INVITING,
     async run(session) {
       const { id: role } = await seededRole(session, "empty")
@@ -128,7 +128,7 @@ export const INVITATION_SCENARIOS = [
     id: "invitations.ceiling",
     title:
       "запрошення із сильнішою роллю слабший не надішле, не повторить і не відкличе (403)",
-    norm: "ADR-0032",
+    norm: "RIGHTS-7.2",
     needs: INVITING,
     async run(session) {
       const manager = { person: "manager" } as const
@@ -162,7 +162,7 @@ export const INVITATION_SCENARIOS = [
     id: "invitations.company",
     title:
       "запрошення — своє в компанії, а людина з іншої компанії запрошується, як нова",
-    norm: "ADR-0040",
+    norm: "RIGHTS-7.3",
     needs: INVITING,
     async run(session) {
       const { email } = CONFORMANCE_PEOPLE.stranger
@@ -201,7 +201,7 @@ export const INVITATION_SCENARIOS = [
   {
     id: "invitations.resend",
     title: "повтор листа — не частіше ніж раз на хвилину (429)",
-    norm: "ADR-0014",
+    norm: "RIGHTS-7.4",
     needs: INVITING,
     async run(session) {
       const { id: role } = await seededRole(session, "empty")

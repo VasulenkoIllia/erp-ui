@@ -196,7 +196,7 @@ export const JOINING_SCENARIOS = [
     id: "invitations.accept",
     title:
       "за посиланням нова людина входить у компанію з ролями запрошення; вдруге й після відкликання воно не діє (410)",
-    norm: "ADR-0014",
+    norm: "RIGHTS-7.5",
     needs: ACCEPTING,
     missing: missingMail,
     async run(session) {
@@ -251,7 +251,7 @@ export const JOINING_SCENARIOS = [
     id: "invitations.account",
     title:
       "запрошення на чинний обліковий запис приймає лише його власник: ні гість, ні інша людина, з паролем чи без (409)",
-    norm: "ADR-0040",
+    norm: "RIGHTS-7.7",
     needs: OPENING,
     missing: missingMail,
     async run(session) {
@@ -282,7 +282,7 @@ export const JOINING_SCENARIOS = [
     id: "invitations.inviter",
     title:
       "той, хто запросив, втратив права, заблокований чи роль стала сильнішою за нього — запрошення не діє (410)",
-    norm: "ADR-0035",
+    norm: "RIGHTS-7.6",
     needs: [
       ...ACCEPTING,
       SECURITY_ENDPOINTS.userAccess,

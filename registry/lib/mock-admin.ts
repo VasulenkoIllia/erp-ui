@@ -305,7 +305,13 @@ export function createAdminHandlers({
     if (!user) return unauthenticated()
     const access = mockRequestPermissions(request, user)
     if (access instanceof Response) return access
-    if (!mockGrantsService(access.permissions, resource, action))
+    // Хто може змінити, той і бачить: політику безпеки відкриває й саме `security:update` (ADR-0036).
+    const actions = action === "read" ? [action, "update"] : [action]
+    if (
+      !actions.some((item) =>
+        mockGrantsService(access.permissions, resource, item),
+      )
+    )
       return forbidden(`Missing ${resource}:${action}`)
     const actor = { user, ...access }
     if (level === "read") return actor
@@ -318,28 +324,20 @@ export function createAdminHandlers({
 
   /**
    * Людина компанії запиту (404), не сам адміністратор, коли так не можна (422), у межах «стелі»
-   * (403), потім — повторне підтвердження, якщо потрібне: слабшого не просять пароль, щоб відмовити.
+   * (403). Далі дія перевіряє своє тіло й лише тоді просить пароль (ADR-0127).
    */
   const accessTarget = (
     request: Request,
     actor: AdminActor,
     id: unknown,
-    {
-      self,
-      confirm,
-      attempted,
-    }: { self: boolean; confirm: boolean; attempted: AccessAction },
+    { self, attempted }: { self: boolean; attempted: AccessAction },
   ): MockUser | Response => {
     const target = mockCompanyTarget(request, actor.user, id)
     if (target instanceof Response) return target
     const own = target.id === actor.user.id
     if (own && !self) return validation({ userId: "invalid" })
     // Дія над собою своїх прав не підвищує: «стеля» — лише для інших.
-    return (
-      (own ? null : withinCeiling(actor, target, attempted)) ??
-      (confirm ? reauthRequired() : null) ??
-      target
-    )
+    return (own ? null : withinCeiling(actor, target, attempted)) ?? target
   }
   const asTarget = (user: MockUser) => ({
     type: "users",
@@ -379,8 +377,6 @@ export function createAdminHandlers({
         // Одна політика на застосунок: адміністратора компанії не просять пароль, щоб відмовити.
         if (!canUpdatePolicy(actor))
           return forbidden("Only a platform administrator changes the policy")
-        const reauth = reauthRequired()
-        if (reauth) return reauth
         const parsed = securityPolicySchema.safeParse(await request.json())
         if (!parsed.success)
           return validation(
@@ -408,6 +404,8 @@ export function createAdminHandlers({
         )
           fields.ipAllowlist = "excludes_current"
         if (Object.keys(fields).length) return validation(fields)
+        const reauth = reauthRequired()
+        if (reauth) return reauth
         const before = getMockPolicy()
         write(POLICY_KEY, policy)
         setSessionMinutes(policy.sessionMinutes)
@@ -496,7 +494,7 @@ export function createAdminHandlers({
       baseUrl,
       SECURITY_ENDPOINTS.declineRecoveryRequest,
       ({ params, request }) => {
-        const actor = admin(request, "users", "update")
+        const actor = admin(request, "users", "update", "change")
         if (actor instanceof Response) return actor
         // Уже розібраний запит — 204, як і раніше (ідемпотентно); запит людини іншої компанії — 404.
         // «Стелі» в компанії запиту немає: розібраний запит доступу не змінює (ADR-0034). Але запит
@@ -527,12 +525,13 @@ export function createAdminHandlers({
         }
         const target = accessTarget(request, actor, params.id, {
           self: false,
-          confirm: true,
           attempted,
         })
         if (target instanceof Response) return target
         const { reason } = (await request.json()) as { reason?: string }
         if (!reason?.trim()) return validation({ reason: "required" })
+        const reauth = reauthRequired()
+        if (reauth) return reauth
         resetMockFactors(target)
         recordAudit({
           ...attempted,
@@ -666,7 +665,6 @@ export function createAdminHandlers({
         const attempted = { action: "users.signed_out", category: "users" }
         const target = accessTarget(request, actor, params.id, {
           self: true,
-          confirm: false,
           attempted,
         })
         if (target instanceof Response) return target
@@ -689,12 +687,13 @@ export function createAdminHandlers({
         const attempted = { action: "users.blocked", category: "users" }
         const target = accessTarget(request, actor, params.id, {
           self: false,
-          confirm: true,
           attempted,
         })
         if (target instanceof Response) return target
         const { reason } = (await request.json()) as { reason?: string }
         if (!reason?.trim()) return validation({ reason: "required" })
+        const reauth = reauthRequired()
+        if (reauth) return reauth
         setMockBlocked(target, { by: actor.user.name, reason: reason.trim() })
         recordAudit({
           ...attempted,
@@ -720,10 +719,11 @@ export function createAdminHandlers({
         const attempted = { action: "users.unblocked", category: "users" }
         const target = accessTarget(request, actor, params.id, {
           self: true,
-          confirm: true,
           attempted,
         })
         if (target instanceof Response) return target
+        const reauth = reauthRequired()
+        if (reauth) return reauth
         setMockBlocked(target, null)
         recordAudit({
           ...attempted,

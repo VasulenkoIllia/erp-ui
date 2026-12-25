@@ -39,6 +39,7 @@ import {
 } from "@/registry/lib/mock-server"
 import { invalidListParams } from "@/registry/lib/mock-records"
 import { FEED_MAX_PER_PAGE } from "@/registry/lib/list-params"
+import { mockWebhookUrlIssue } from "@/registry/lib/mock-webhook-address"
 import {
   inMockScope,
   mockGrantsService,
@@ -47,7 +48,6 @@ import {
 } from "@/registry/lib/mock-scope"
 import {
   WEBHOOK_ENDPOINTS,
-  webhookUrlIssue,
   type Webhook,
   type WebhookDelivery,
 } from "@/registry/lib/webhooks"
@@ -350,7 +350,7 @@ export function createWebhookHandlers({
   }) => {
     const fields: Record<string, string> = {}
     if (body.url !== undefined) {
-      const issue = webhookUrlIssue(
+      const issue = mockWebhookUrlIssue(
         typeof body.url === "string" ? body.url : "",
       )
       if (issue) fields.url = issue
@@ -395,8 +395,6 @@ export function createWebhookHandlers({
     mockEndpoint(baseUrl, WEBHOOK_ENDPOINTS.create, async ({ request }) => {
       const access = await allowed(request, "update")
       if (access instanceof Response) return access
-      const reauth = reauthRequired()
-      if (reauth) return reauth
       const body = (await request.json()) as {
         url?: string
         description?: string
@@ -409,6 +407,8 @@ export function createWebhookHandlers({
         description: body.description,
       })
       if (Object.keys(fields).length) return validation(fields)
+      const reauth = reauthRequired()
+      if (reauth) return reauth
       const secret = newSecret()
       const webhook: MockWebhook = {
         id: `wh_${randomToken().slice(0, 10)}`,
@@ -452,13 +452,13 @@ export function createWebhookHandlers({
         const state = readState()
         const current = find(state, params.id, access)
         if (!current) return notFound()
+        const fields = check(body)
+        if (Object.keys(fields).length) return validation(fields)
         if (body.url !== undefined && body.url.trim() !== current.url) {
           // Нова адреса — туди підуть дані компанії: як і створення, після підтвердження.
           const reauth = reauthRequired()
           if (reauth) return reauth
         }
-        const fields = check(body)
-        if (Object.keys(fields).length) return validation(fields)
         const next: MockWebhook = {
           ...current,
           ...(body.url !== undefined ? { url: body.url.trim() } : {}),

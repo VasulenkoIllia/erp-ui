@@ -44,7 +44,7 @@ export const PROFILE_SCENARIOS = [
     id: "company.profile",
     title:
       "реквізити читає кожен працівник компанії, а зміна однієї компанії другої не торкається",
-    norm: "ADR-0014",
+    norm: "RIGHTS-2.4",
     needs: [COMPANY_ENDPOINTS.get, COMPANY_ENDPOINTS.update],
     async run(session) {
       const person: ConformancePersonKey = "nobody"
@@ -75,7 +75,7 @@ export const PROFILE_SCENARIOS = [
   {
     id: "company.branches",
     title: "філії — своєї компанії: в іншій їх не видно й не змінити (404)",
-    norm: "ADR-0014",
+    norm: "RIGHTS-2.4",
     needs: [
       COMPANY_ENDPOINTS.get,
       COMPANY_ENDPOINTS.createBranch,

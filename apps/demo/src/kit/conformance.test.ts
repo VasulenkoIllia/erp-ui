@@ -31,14 +31,16 @@ const session = describeConformance(
 const { calls, notes } = session
 
 /** Скільки адрес звірено зі схемою успішної відповіді: нова частина набору число піднімає, жодна не зменшує. */
-const CHECKED_ENDPOINTS = 69
+const CHECKED_ENDPOINTS = 72
 /** Скільки адрес із тілом прийняли тіло набору: мок звірив його зі схемою запису в обидва боки. */
-const CHECKED_BODIES = 21
+const CHECKED_BODIES = 22
 /**
  * Скільки разів пройшов якийсь сценарій на якомусь ресурсі. Опис, з якого зникло поле (`links`, `bulk`), мовчки
  * забирає перевірки лише на своєму ресурсі: сценарій лишається зеленим на інших.
  */
-const PASSED_RUNS = 573
+const PASSED_RUNS = 591
+/** Скільки адрес відмовили під «Увійти як…»: адреса без `impersonation_forbidden` у записі випала б з перевірки мовчки. */
+const CLOSED_ADDRESSES = 52
 /** Відмови, яких у записі адреси не пишемо: вони можливі всюди. */
 const COMMON_CODES = new Set(["unauthenticated", "rate_limited", "server"])
 
@@ -74,6 +76,13 @@ describe("перелік адрес і самоперевірка", () => {
   it("звірених тіл запитів не менше, ніж було", () => {
     const withBody = checkedEndpoints(calls).filter(({ request }) => request)
     expect(withBody.length).toBeGreaterThanOrEqual(CHECKED_BODIES)
+  })
+
+  it("закритих під «Увійти як…» адрес не менше, ніж було", () => {
+    const closed = [...calls.values()].filter(({ errorCodes }) =>
+      errorCodes.has("impersonation_forbidden"),
+    )
+    expect(closed.length).toBeGreaterThanOrEqual(CLOSED_ADDRESSES)
   })
 
   it("кожна відмова моків названа в `errors` адреси", () => {

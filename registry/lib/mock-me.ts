@@ -26,6 +26,7 @@ import {
   mockUserRolesIn,
 } from "@/registry/lib/mock-company-roles"
 import { mockEndpoint } from "@/registry/lib/mock-endpoint"
+import { lastOwnerLeaving } from "@/registry/lib/mock-last-owner"
 import {
   currentMockUser,
   getMockSession,
@@ -207,11 +208,13 @@ export function createMeHandlers({
     mockEndpoint(baseUrl, AUTH_ENDPOINTS.changeEmail, async ({ request }) => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
-      const denied = impersonationForbidden() ?? reauthRequired()
+      const denied = impersonationForbidden()
       if (denied) return denied
       const { email } = (await request.json()) as { email?: string }
       if (!email?.includes("@")) return validation({ email: "invalid" })
       if (findUser(email)) return validation({ email: "taken" })
+      const reauth = reauthRequired()
+      if (reauth) return reauth
       const session = getMockSession()
       if (session) writeMockSession({ ...session, pendingEmail: email })
       sendMockMessage({
@@ -233,7 +236,10 @@ export function createMeHandlers({
     mockEndpoint(baseUrl, AUTH_ENDPOINTS.confirmEmail, async ({ request }) => {
       const user = currentMockUser()
       const session = getMockSession()
-      if (!user || !session?.pendingEmail) return unauthenticated()
+      if (!user) return unauthenticated()
+      const denied = impersonationForbidden()
+      if (denied) return denied
+      if (!session?.pendingEmail) return unauthenticated()
       const { code } = (await request.json()) as { code?: string }
       if (code !== sentCode) return validation({ code: "invalid" })
       sendMockMessage({ channel: "email", to: user.email, kind: "notice" })
@@ -259,7 +265,9 @@ export function createMeHandlers({
     mockEndpoint(baseUrl, AUTH_ENDPOINTS.deleteAccount, () => {
       const user = currentMockUser()
       if (!user) return unauthenticated()
-      const denied = impersonationForbidden() ?? reauthRequired()
+      // Останній власник (ADR-0127) — до пароля: його не просять, щоб відмовити.
+      const denied =
+        impersonationForbidden() ?? lastOwnerLeaving(user) ?? reauthRequired()
       if (denied) return denied
       removeMockUser(user.id)
       writeMockSession(null)

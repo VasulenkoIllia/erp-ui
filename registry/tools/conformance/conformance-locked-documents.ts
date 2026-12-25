@@ -223,7 +223,7 @@ export const DOCUMENT_PERIOD_SCENARIOS = [
   {
     id: "period.company",
     title: "закритий період однієї компанії не зачіпає іншої",
-    norm: "ADR-0036",
+    norm: "RIGHTS-2.4",
     needs,
     missing,
     async run(bench) {

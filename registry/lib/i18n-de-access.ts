@@ -372,6 +372,8 @@ export const deAccess = {
     urlHint: "HTTPS-URL, die POST-Anfragen annimmt.",
     urlInsecure:
       "Nur https://, da Unternehmensdaten nie unverschlüsselt gesendet werden",
+    urlInternal:
+      "Diese URL führt in ein internes Netzwerk. Geben Sie eine aus dem Internet erreichbare URL an",
     urlInvalid: "Prüfen Sie die URL",
     descriptionLabel: "Beschreibung (optional)",
     descriptionHint: "Wofür: „Abgleich mit der Buchhaltung“.",

@@ -154,6 +154,8 @@ export const API_ERROR_CODES = [
   "reauth_required",
   "password_change_required",
   "factor_required",
+  /** Після дії в компанії не лишилось би людини з усіма правами (ADR-0127). */
+  "last_owner",
   "impersonation_forbidden",
   "factor_setup_required",
   "ip_not_allowed",

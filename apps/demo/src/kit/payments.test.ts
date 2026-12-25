@@ -10,6 +10,7 @@ import {
 } from "vitest"
 
 import { createApiClient, isApiError } from "@/registry/lib/api"
+import { createAuthProvider } from "@/registry/lib/auth"
 import { setCompanyId } from "@/registry/lib/company-scope"
 import { createDataProvider } from "@/registry/lib/data-provider"
 import { createNumberingMocks } from "@/registry/lib/mock-numbering"
@@ -183,7 +184,11 @@ const payments = createPaymentsMocks({
   today: TODAY,
 })
 const server = setupServer(
-  ...createPlatformHandlers({ users: [ACCOUNTANT, VIEWER], baseUrl: BASE }),
+  ...createPlatformHandlers({
+    users: [ACCOUNTANT, VIEWER],
+    baseUrl: BASE,
+    apiResources: { [PAYMENTS]: { uk: "Оплати", en: "Payments" } },
+  }),
   ...numbering.handlers,
   ...periodLock.handlers,
   ...invoices.handlers,
@@ -322,6 +327,34 @@ describe("оплата K4: моки", () => {
     expect(await openInvoices(paid.clientId)).not.toContainEqual(
       expect.objectContaining({ id: OVERDUE }),
     )
+  })
+
+  it("токен API з правом на створення реєструє оплату, а скасувати її не може", async () => {
+    const { account, reauthenticate } = createAuthProvider(
+      createApiClient({ baseUrl: BASE, getLanguage: () => "uk" }),
+      { baseUrl: BASE },
+    )
+    await reauthenticate({ password: ACCOUNTANT.password })
+    const { token } = await account.createApiToken({
+      name: "Банк",
+      scopes: [`${PAYMENTS}:create`],
+      expiresInDays: 30,
+    })
+    const body = await payInFull(OVERDUE, "request-by-token")
+    signInMock(null)
+    const post = (path: string, data: object) =>
+      fetch(`${BASE}/${PAYMENTS}${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      })
+    const created = await post("", body)
+    expect(created.status).toBe(201)
+    const { id } = (await created.json()) as { id: string }
+    expect((await post(`/${id}/cancel`, { version: 1 })).status).toBe(403)
   })
 
   it("той самий ключ з іншою сумою — 409 request_id_reused, другої оплати немає", async () => {

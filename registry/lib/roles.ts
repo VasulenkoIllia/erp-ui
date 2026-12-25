@@ -33,6 +33,22 @@ import { z } from "zod"
 import type { ApiClient } from "@/registry/lib/api"
 import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
+/**
+ * Службові ресурси кіта: записів у них немає. Каталог прав не дає їм «Свої / Усі» (ADR-0038), а токен API до них
+ * не ходить (ADR-0127).
+ */
+export const SERVICE_RESOURCES: ReadonlySet<string> = new Set([
+  "users",
+  "roles",
+  "security",
+  "audit",
+  "webhooks",
+  "company",
+  "numbering-series",
+  "period-lock",
+  "period-lock-exceptions",
+])
+
 export const roleSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -107,6 +123,7 @@ export const ROLE_ENDPOINTS = {
       "not_found",
       "validation",
       "conflict",
+      "last_owner",
       "reauth_required",
       "impersonation_forbidden",
     ],

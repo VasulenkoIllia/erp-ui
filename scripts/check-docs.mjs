@@ -2,6 +2,7 @@
 /**
  * Перевірка документів (`pnpm check:docs`, частина `pnpm lint`, ADR-0089):
  *   - покажчик ADR актуальний, рядки «Змінено» збігаються з ним в обидва боки (`scripts/adr-index.mjs`, ADR-0080);
+ *   - норма прав і набір `tools/conformance` називають одне одного (`scripts/norm.mjs`, ADR-0127);
  *   - скіл: ядро `SKILL.md` і кожна довідка `references/<тема>.md` у межах розміру, таблиця ядра називає кожну
  *     довідку, названі довідки існують, а реєстр ставить у проект кожен файл скіла за його шляхом;
  *   - блок проекту `CLAUDE.project.md` у межах розміру (ADR-0109);
@@ -15,6 +16,7 @@ import { fileURLToPath } from "node:url"
 
 import { readRegistry } from "../registry/tools/erp-ui-kit-lib.mjs"
 import { checkAdrDir } from "./adr-index.mjs"
+import { normProblems } from "./norm.mjs"
 
 export const SKILL_DIR = "registry/claude/skills/erp-ui"
 const PROJECT_BLOCK = "registry/claude/CLAUDE.project.md"
@@ -253,6 +255,7 @@ function main() {
       "покажчик ADR",
       () => checkAdrDir(path.join(root, "docs/adr")).problems,
     ),
+    ...runCheck("норма прав", () => normProblems(root)),
     ...runCheck("скіл", () => skillProblems(root)),
     ...runCheck("блок проекту", () => projectBlockProblems(root)),
     ...runCheck("файли скіла в реєстрі", () => shippedProblems(root)),
@@ -263,7 +266,9 @@ function main() {
     console.error(`\ncheck:docs: розбіжностей — ${String(problems.length)}`)
     process.exit(1)
   }
-  console.log("check:docs: покажчик ADR, позначки «Змінено» й скіл актуальні")
+  console.log(
+    "check:docs: покажчик ADR, позначки «Змінено», норма прав і скіл актуальні",
+  )
 }
 
 if (import.meta.main) main()

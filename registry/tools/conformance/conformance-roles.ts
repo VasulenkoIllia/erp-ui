@@ -55,7 +55,7 @@ export const ROLE_SCENARIOS = [
     id: "roles.validate",
     title:
       "назва ролі обов'язкова й одна на компанію, права — лише з каталогу (422)",
-    norm: "ADR-0014",
+    norm: "RIGHTS-5.2",
     needs: ROLE_ADDRESSES,
     async run(session) {
       const create = (body: { name: string; permissions: string[] }) =>
@@ -99,7 +99,7 @@ export const ROLE_SCENARIOS = [
     id: "roles.company",
     title:
       "роль — своя в кожній компанії: чужу не видно, не змінити й не призначити",
-    norm: "ADR-0033",
+    norm: "RIGHTS-5.1",
     needs: ROLE_ADDRESSES,
     async run(session) {
       const south = { company: "south" } as const
@@ -150,7 +150,7 @@ export const ROLE_SCENARIOS = [
   {
     id: "roles.assigned",
     title: "призначену роль не видалити (409), а `usersCount` рахує її людей",
-    norm: "ADR-0014",
+    norm: "RIGHTS-5.5",
     needs: ROLE_ADDRESSES,
     async run(session) {
       await withColleague(session, readRights(session), async ({ id }) => {
@@ -166,7 +166,7 @@ export const ROLE_SCENARIOS = [
   {
     id: "roles.effect",
     title: "нові права ролі діють одразу, без нового входу людини",
-    norm: "ADR-0014",
+    norm: "RIGHTS-1.3",
     needs: ROLE_ADDRESSES,
     missing: ({ resources }) =>
       resources.length ? undefined : "ресурсів у драйвері немає",
@@ -211,7 +211,7 @@ export const ROLE_SCENARIOS = [
   {
     id: "roles.self",
     title: "своїх ролей не змінити, а без жодної ролі людину не лишити (422)",
-    norm: "ADR-0014",
+    norm: "RIGHTS-5.6",
     needs: ROLE_ADDRESSES,
     async run(session) {
       // Та сама роль, що вже є: сервер із вадою нічого б не зіпсував.
@@ -233,7 +233,7 @@ export const ROLE_SCENARIOS = [
     id: "roles.reauth",
     title:
       "призначити роль чи змінити її права — лише з паролем ще раз; назву — без нього",
-    norm: "ADR-0040",
+    norm: "RIGHTS-4.3",
     needs: ROLE_ADDRESSES,
     async run(session) {
       const colleague = await personId(session, "colleague")
