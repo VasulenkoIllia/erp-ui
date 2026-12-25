@@ -6,7 +6,8 @@
  *   шляхи контракту (ADR-0052).
  * - Писати може кожен, хто бачить запис, як на справжньому сервері; нотатку й файл змінює автор.
  * - Зміни полів мок не зберігає: бере з журналу аудиту запису (`mockRecordChanges`).
- * - Повідомлення приходить зі станом `queued`, за `MESSAGE_SEND_MS` стає `sent`, і йде подія каналу.
+ * - Повідомлення приходить зі станом `queued`, за `MESSAGE_SEND_MS` стає `sent`, і йде подія каналу. Те, що не
+ *   пішло, надсилає ще раз `lib/mock-timeline-resend` (ADR-0128).
  * - Сценарії — ресурс `timeline`: `empty` дає порожню стрічку, `conflict` імітує чуже збереження один
  *   раз на запис, тож «Зберегти мої зміни» далі проходить.
  */
@@ -23,6 +24,7 @@ import {
   addActivity,
   patchActivity,
 } from "@/registry/lib/mock-timeline-activities"
+import { resendMessage } from "@/registry/lib/mock-timeline-resend"
 import {
   bumpMockTimelineItem,
   changeMockTimeline,
@@ -153,7 +155,7 @@ function listEntries(request: Request, access: MockTimelineRequest) {
 /** Перезавантаження вкладки зупиняє таймер надсилання: стан не лишається `queued` назавжди. */
 const finishedSending = (entry: MockTimelineEntry): MockTimelineEntry =>
   entry.status === "queued" &&
-  Date.now() - Date.parse(entry.at) > MESSAGE_SEND_MS * 2
+  Date.now() - Date.parse(entry.queuedAt ?? entry.at) > MESSAGE_SEND_MS * 2
     ? { ...entry, status: "sent" }
     : entry
 
@@ -162,7 +164,8 @@ function sendLater(access: MockTimelineRequest, entryId: string): void {
   setTimeout(() => {
     changeMockTimeline(access.key, ({ entries }) => {
       const entry = entries.find((item) => item.id === entryId)
-      if (entry) entry.status = "sent"
+      // Тим часом повідомлення могло стати «Не надіслано»: запізнілий таймер цього не стирає.
+      if (entry?.status === "queued") entry.status = "sent"
     })
     notifyMockTimeline(access.resource, access.id, access.companyId)
   }, MESSAGE_SEND_MS)
@@ -341,6 +344,16 @@ function recordHandlers(
         const access = await guard(request, params)
         if (access instanceof Response) return access
         return removeEntry(access, params.entryId)
+      },
+      fixed,
+    ),
+    mockEndpoint(
+      baseUrl,
+      TIMELINE_ENDPOINTS.resend,
+      async ({ request, params }) => {
+        const access = await guard(request, params)
+        if (access instanceof Response) return access
+        return resendMessage(access, params.entryId, sendLater)
       },
       fixed,
     ),

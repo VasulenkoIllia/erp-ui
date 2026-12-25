@@ -30,6 +30,10 @@ const TRANSLATION_GROUPS = {
     "планування",
     "дошка, календар, повтори, стрічка запису, оформлений текст і фото",
   ],
+  messages: [
+    "листи",
+    "лист, перегляд листа, змінні, шаблони й готові відповіді",
+  ],
 }
 
 /**
@@ -1195,6 +1199,22 @@ export const CODE_ITEMS = {
     demo: "realtime",
     spec: ["PF19"],
   },
+  "hooks/use-email-composer": {
+    title: "Стан листа",
+    description:
+      "useEmailComposer: перевірка листа, підстановка шаблону, готової відповіді й значень, підпис, надсилання зі сталим requestId, помилки сервера біля полів; частина erp/email-composer (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§8.2"],
+  },
+  "hooks/use-message-templates": {
+    title: "Шаблони листів компанії",
+    description:
+      "useMessageTemplates(вид) і useTemplatesFor(вид, ресурс, enabled): шаблони й готові відповіді компанії одним переліком; без права message-templates:read запиту немає (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08"],
+  },
   "hooks/use-edit-session": {
     title: "Сеанс редагування на сторінці форми",
     description:
@@ -1665,6 +1685,101 @@ export const CODE_ITEMS = {
     status: "beta",
     demo: "numbering",
     spec: ["PF03", "§17"],
+  },
+  "lib/letter-variables": {
+    title: "Змінні листа",
+    description:
+      "Мітка {customer.name} у темі, тексті листа й готовій відповіді, той самий запис, що в шаблоні .docx: letterTokensIn, letterTokenKeys (що ще порожнє), fillLetterText і fillLetterBody (мітка, розрізана оформленням, замінюється цілою; порожнє й невідоме лишається міткою). Чистий файл для форми й сервера (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§17"],
+  },
+  "lib/email": {
+    title: "Лист: адреси й тіло запиту",
+    description:
+      "emailInputSchema — тіло «надіслати лист» (requestId, to, cc, bcc, subject одним рядком, body документом, language), межі 50 адрес і 200 символів теми; parseEmailAddresses і withParsedAddresses — адреси з набраного чи вставленого тексту, хибне лишається в полі. Чистий файл для форми й сервера (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§17"],
+  },
+  "lib/email-colors": {
+    title: "Кольори листа",
+    description:
+      "EMAIL_COLORS: кольори світлої теми кожної палітри в hex, бо пошта не читає CSS-змінних. Генерує design/generate-themes.mjs, руками не правити (PF08, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["PF08", "§6.2"],
+  },
+  "lib/email-html": {
+    title: "HTML листа в бренді компанії",
+    description:
+      "renderEmailHtml і renderEmailText: логотип чи назва, колір палітри, текст документом кіта, код, кнопка з адресою поруч, підвал із реквізитами; таблиці й стилі в рядку для пошти, все екрановано, небезпечні адреси зникають; emailBrandOf бере вигляд із профілю компанії. Чистий файл: лист будує сервер проекту (PF08, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["PF08", "§6.2", "§17"],
+  },
+  "lib/email-letters": {
+    title: "Службові листи",
+    description:
+      "systemLetter(лист, мова): вміст дев'яти листів, які система шле сама (вхід, новий пароль, запрошення, підтвердження адреси, зміна email, архів даних, вхід із нового пристрою, відновлення доступу, скинутий другий крок) мовою отримувача для renderEmailHtml і renderEmailText (PF08, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["PF08", "§11", "§17"],
+  },
+  "lib/email-letter-texts": {
+    title: "Тексти службових листів",
+    description:
+      "Тексти lib/email-letters українською, англійською, російською й німецькою: окремо від рядків інтерфейсу, бо лист будує сервер (PF08, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["PF08", "§11"],
+  },
+  "lib/message-templates": {
+    title: "Шаблони листів: контракт",
+    description:
+      "Ресурс message-templates: шаблони листів і готові відповіді, спільні для компанії (вид, назва без повторів серед виду, для яких записів, мова, тема, текст документом); адреси ресурсу зі схемами й помилками (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§17"],
+  },
+  "lib/message-template-scope": {
+    title: "Записи й змінні шаблонів",
+    description:
+      "MessageTemplateScope: для яких записів проект має змінні та які саме (мовою листа, зі значеннями-прикладами); для erp/message-template-settings (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08"],
+  },
+  "lib/mock-message-templates": {
+    title: "Мок шаблонів листів",
+    description:
+      "createMessageTemplateMocks({ seeds }): ресурс message-templates на createResourceHandlers — права, компанія, версія й 409, 422 теми, тексту й повтору назви, журнал, сценарії (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§17"],
+  },
+  "lib/i18n-uk-email": {
+    title: "Рядки листів українською",
+    description:
+      "Лист, порожні місця, перегляд листа, шаблони й готові відповіді (ADR-0128): окремий файл, простір імен erp-ui той самий; вантажиться з функцією: useErpUiT(частина), ADR-0094.",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§11"],
+  },
+  "lib/i18n-en-email": {
+    title: "Рядки листів англійською",
+    description: "Ті самі рядки листів англійською.",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§11"],
+  },
+  "lib/mock-timeline-resend": {
+    title: "Мок «Надіслати ще раз»",
+    description:
+      "Повторне надсилання повідомлення стрічки: failed знову стає в чергу, queued і sent повертаються як є; частина lib/mock-timeline (ADR-0128).",
+    status: "beta",
+    demo: "timeline",
+    spec: ["PF05", "UI01", "§17"],
   },
   "lib/mock-period-lock": {
     title: "Мок закритих періодів",
@@ -4090,6 +4205,102 @@ export const CODE_ITEMS = {
     demo: "numbering",
     spec: ["PF03", "§8.2", "§8.3", "§10"],
   },
+  "erp/email-composer": {
+    title: "Композер листа",
+    description:
+      "EmailComposer: отримувачі з копіями, тема, текст, шаблон, готові відповіді, змінні документа, підпис і перегляд у бренді компанії. Порожнє місце видно до відправки, і лист із ним не йде; заміна написаного шаблоном — з підтвердженням; відмова сервера лишає все введене, повтор іде з тим самим requestId. Адресу надсилання дає проект через onSend (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§8", "§9", "§10"],
+  },
+  "erp/email-composer-fields": {
+    title: "Поля листа",
+    description:
+      "Кому, «Копія» й «Прихована копія» за кнопками, тема, порожні місця, текст і підпис; частина erp/email-composer (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§8.2", "§10"],
+  },
+  "erp/email-recipients": {
+    title: "Отримувачі листа",
+    description:
+      "EmailRecipients: адреси мітками з підказкою з контактів; кома, пробіл після адреси, Enter чи вставлення списку додає, хибне лишається в полі; Escape і вихід із поля отримувачів не стирають (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§9", "§10"],
+  },
+  "erp/email-preview": {
+    title: "Перегляд листа",
+    description:
+      "EmailPreview: той самий HTML, що піде отримувачу, в ізольованому кадрі без скриптів, на ширині комп'ютера чи телефона (PF08, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["PF08", "§9", "§10"],
+  },
+  "erp/insert-menu": {
+    title: "Меню «вставити в текст»",
+    description:
+      "InsertMenu: кнопка зі списком і пошуком, що нічого не запам'ятовує; фокус іде туди, куди вставили. Для змінних, шаблонів і готових відповідей (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§10"],
+  },
+  "erp/letter-variable-menu": {
+    title: "Змінні листа в формі",
+    description:
+      "LetterVariableMenu — вибір змінної зі значенням поруч; MissingVariables — порожні місця листа з полем для кожного; частина erp/email-composer і erp/message-template-settings (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§8", "§10"],
+  },
+  "erp/message-template-menu": {
+    title: "Вибір шаблону чи готової відповіді",
+    description:
+      "MessageTemplateMenu: шаблони компанії для цього ресурсу й «для будь-яких», пошук за назвою, стани завантаження, помилки й порожньо; без права message-templates:read кнопки немає (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§8"],
+  },
+  "erp/message-template-settings": {
+    title: "Шаблони листів і готові відповіді",
+    description:
+      "MessageTemplateSettings: перелік шаблонів компанії за видом, створення, зміна й видалення за правами message-templates, без права на зміну — лише перегляд, усі стани (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§8", "§9", "§10"],
+  },
+  "erp/message-template-form": {
+    title: "Форма шаблону",
+    description:
+      "MessageTemplateForm: назва, для яких записів, мова, тема й текст зі змінними; змінна, якої для цих записів немає, — помилка біля поля; чуже збереження — порівняння (409); частина erp/message-template-settings (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "§8.2", "§8.3"],
+  },
+  "erp/message-template-fields": {
+    title: "Поля шаблону",
+    description:
+      "Тема й текст зі змінними та «Приклад листа» у бренді компанії; частина erp/message-template-form (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12", "PF08", "§8.2"],
+  },
+  "erp/rich-text-tokens": {
+    title: "Мітки в полі тексту",
+    description:
+      "Підсвічування міток {name} у редакторі без зміни документа; вигляд дає проп tokenLook поля erp/rich-text-field (UI12, ADR-0128).",
+    status: "beta",
+    demo: "email",
+    spec: ["UI12"],
+  },
+  "erp/timeline-resend": {
+    title: "«Надіслати ще раз» у стрічці",
+    description:
+      "Кнопка біля повідомлення зі станом «Не надіслано»; після успіху фокус переходить на запис; частина erp/timeline-entry (ADR-0128).",
+    status: "beta",
+    demo: "timeline",
+    spec: ["PF05", "UI01", "§8", "§10"],
+  },
   "erp/print-preview": {
     title: "Перегляд друку",
     description:
@@ -4746,6 +4957,7 @@ const CONFORMANCE_FILES = [
   "conformance-links",
   "conformance-lists",
   "conformance-locked-documents",
+  "conformance-messages",
   "conformance-numbering",
   "conformance-owner",
   "conformance-people",
@@ -5147,7 +5359,7 @@ export const BUNDLE_ITEMS = {
     layer: "tools",
     title: "Перевірка бекенду",
     description:
-      "src/conformance/erp-ui/ для Vitest: describeConformance({ baseUrl, password, resources }) ганяє сценарії контракту на сервері проекту з тестовою базою — вхід і сесія, cookie, службові адреси, компанія запиту й запису, список (пошук, фільтри, діапазон, сортування, сторінки, підсумки), запис (створення, обов'язкові поля, версія й 409, видалення, права), права на запис («Свої», deniedActions, передача), ролі й «стеля», люди компанії, блокування й вилучення, запрошення, реквізити й філії; документ (дії графа, порядок відмов, виправлена копія й сторно, документ на підставі, потік, номери й лічильники, суми, курс, закритий період, оплати й кредит-ноти в межах рахунку), масові дії, закріплення, посилання на записи іншої компанії, валюти й курси, журнал, вебхуки й токени в межах компанії; кожна відповідь звіряється зі схемою адреси, відмова — з кодом і статусом, 5xx — завжди вада; драйвер: свій вхід, адреса застосунку, адреси, яких проект не має, пропущені сценарії з причиною (для всього бекенду чи одного ресурсу); опис ресурсу готує пов'язані записи (prepare); токен із тестової пошти для прийняття запрошень; conformanceSeed — дві компанії, чотири ролі й шість людей для засіву; описи ресурсів модулів — modules/<ID>/conformance.ts (ADR-0126).",
+      "src/conformance/erp-ui/ для Vitest: describeConformance({ baseUrl, password, resources }) ганяє сценарії контракту на сервері проекту з тестовою базою — вхід і сесія, cookie, службові адреси, компанія запиту й запису, список (пошук, фільтри, діапазон, сортування, сторінки, підсумки), запис (створення, обов'язкові поля, версія й 409, видалення, права), права на запис («Свої», deniedActions, передача), ролі й «стеля», люди компанії, блокування й вилучення, запрошення, реквізити й філії; документ (дії графа, порядок відмов, виправлена копія й сторно, документ на підставі, потік, номери й лічильники, суми, курс, закритий період, оплати й кредит-ноти в межах рахунку), масові дії, закріплення, шаблони листів і повторне надсилання, посилання на записи іншої компанії, валюти й курси, журнал, вебхуки й токени в межах компанії; кожна відповідь звіряється зі схемою адреси, відмова — з кодом і статусом, 5xx — завжди вада; драйвер: свій вхід, адреса застосунку, адреси, яких проект не має, пропущені сценарії з причиною (для всього бекенду чи одного ресурсу); опис ресурсу готує пов'язані записи (prepare); токен із тестової пошти для прийняття запрошень; conformanceSeed — дві компанії, чотири ролі й шість людей для засіву; описи ресурсів модулів — modules/<ID>/conformance.ts (ADR-0126).",
     status: "beta",
     spec: ["§17", "§18.4"],
     files: CONFORMANCE_FILES,
@@ -5186,6 +5398,11 @@ export const CONTRACT_LAYER = {
     "document-sums",
     "document-totals",
     "edit-lock",
+    "email",
+    "email-colors",
+    "email-html",
+    "email-letter-texts",
+    "email-letters",
     "endpoints",
     "extension-fields-core",
     "extensions",
@@ -5196,9 +5413,12 @@ export const CONTRACT_LAYER = {
     "invite-check",
     "jobs",
     "key-value",
+    "letter-variables",
     "list-params",
     "list-settings",
     "localized-text",
+    "message-template-scope",
+    "message-templates",
     "module-core",
     "notification-settings",
     "notifications",

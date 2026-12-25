@@ -42,6 +42,8 @@ export const ukTimeline = {
       sent: "Надіслано",
       failed: "Не надіслано",
     },
+    resend: "Надіслати ще раз",
+    resent: "Надсилаємо ще раз",
     entryActions: "Дії із записом від {{time}}",
     edit: "Змінити",
     delete: "Видалити",

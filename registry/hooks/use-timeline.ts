@@ -261,6 +261,7 @@ export function createTimelineActions(
     updateNote: (entryId, input) =>
       timeline.updateNote(target, entryId, input).then(done),
     remove: (entryId) => timeline.remove(target, entryId).then(done),
+    resend: (entryId) => timeline.resend(target, entryId).then(done),
     uploadFile: (file, requestId) =>
       timeline.uploadFile(target, file, requestId).then(done),
     follow: (userId) => timeline.follow(target, userId).then(done),

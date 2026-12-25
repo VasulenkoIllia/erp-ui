@@ -200,6 +200,7 @@ function FeedList({
   feed,
   actions,
   readOnly,
+  canResend,
   mentions,
   renderMention,
   isSwitching,
@@ -209,6 +210,7 @@ function FeedList({
   feed: TimelineFeedData
   actions: TimelineActions
   readOnly: boolean
+  canResend?: boolean
   mentions?: MentionSearch | false
   renderMention?: RichTextViewProps["renderMention"]
   /** Новий фільтр ще не прийшов, видно попередній список. */
@@ -236,6 +238,7 @@ function FeedList({
             entry={entry}
             actions={actions}
             readOnly={readOnly}
+            canResend={canResend}
             mentions={mentions}
             renderMention={renderMention}
             onDelete={onDelete}

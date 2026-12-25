@@ -34,6 +34,8 @@ export interface MockTimelineEntry {
   editedAt?: string
   direction?: "outgoing" | "incoming"
   status?: "queued" | "sent" | "failed"
+  /** Коли повідомлення поставили в чергу ще раз; без поля — час запису. */
+  queuedAt?: string
   party?: string
   file?: TimelineFile
   activity?: { type: string; title: string; status: "done" | "cancelled" }

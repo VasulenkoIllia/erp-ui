@@ -14,6 +14,7 @@ import { ukDevPanel } from "@/registry/lib/i18n-uk-dev-panel"
 import { ukDocuments } from "@/registry/lib/i18n-uk-documents"
 import { ukDocumentGenerator } from "@/registry/lib/i18n-uk-document-generator"
 import { ukDocumentLines } from "@/registry/lib/i18n-uk-document-lines"
+import { ukEmail } from "@/registry/lib/i18n-uk-email"
 import { ukModules } from "@/registry/lib/i18n-uk-modules"
 import { ukNumbering } from "@/registry/lib/i18n-uk-numbering"
 import { ukParty } from "@/registry/lib/i18n-uk-party"
@@ -66,6 +67,7 @@ export const uk = {
   ...ukRealtime,
   ...ukRichText,
   ...ukTimeline,
+  ...ukEmail,
   ...ukWizard,
   ...ukImport,
   ...ukDocuments,
@@ -101,6 +103,7 @@ export const ukParts: Readonly<Record<string, object>> = {
   ukDocumentGenerator,
   ukDocumentLines,
   ukDocuments,
+  ukEmail,
   ukImport,
   ukLists,
   ukModules,

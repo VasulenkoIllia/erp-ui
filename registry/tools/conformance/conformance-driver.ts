@@ -125,11 +125,20 @@ export interface ResourceProbe {
   readonly links?: Readonly<Record<string, ResourceProbe>>
   /** Записи закріплюють угорі списку (ADR-0024). */
   readonly pins?: boolean
+  /** На картці запису є стрічка з повідомленнями (ADR-0053). */
+  readonly timeline?: boolean
   /** Масові дії ресурсу (ADR-0018, ADR-0066): `submit`, `delete`. */
   readonly bulk?: readonly string[]
   readonly document?: DocumentProbe
   /** Сценарії, які цей ресурс свідомо не виконує: `id` → причина. Для решти ресурсів вони йдуть. */
   readonly skip?: Readonly<Record<string, string>>
+}
+
+/** Повідомлення в стрічці запису: `id` тестового сервера. */
+export interface FailedMessage {
+  readonly resource: string
+  readonly recordId: string
+  readonly entryId: string
 }
 
 type TableProbe = Pick<ResourceProbe, "resource" | "schema">
@@ -177,6 +186,11 @@ export interface ConformanceDriver {
    * прийняття запрошення й вилучення з компанії не перевірено.
    */
   readonly inviteToken?: (email: string) => Promise<string>
+  /**
+   * Зробити надіслане повідомлення стрічки «Не надіслано» (`failed`), як відмова поштового сервера. Без нього
+   * не перевірено, що «Надіслати ще раз» справді повертає його в чергу.
+   */
+  readonly failMessage?: (message: FailedMessage) => Promise<void>
   /**
    * Адреса тестового приймача вебхуків. Типова — вигадана, у домені `.example`: сервер, що перевіряє, куди вона
    * вказує (ADR-0113), її не прийме, і без цього поля вебхуки буде пропущено.

@@ -338,6 +338,8 @@ export const dePlanning = {
       sent: "Gesendet",
       failed: "Nicht gesendet",
     },
+    resend: "Erneut senden",
+    resent: "Wird erneut gesendet",
     entryActions: "Aktionen für den Eintrag vom {{time}}",
     edit: "Bearbeiten",
     delete: "Löschen",

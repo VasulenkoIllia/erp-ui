@@ -11,6 +11,7 @@ import { deBase } from "@/registry/lib/i18n-de-base"
 import { deCompany } from "@/registry/lib/i18n-de-company"
 import { deDocuments } from "@/registry/lib/i18n-de-documents"
 import { deLists } from "@/registry/lib/i18n-de-lists"
+import { deMessages } from "@/registry/lib/i18n-de-messages"
 import { dePlanning } from "@/registry/lib/i18n-de-planning"
 
 export const de = {
@@ -21,6 +22,7 @@ export const de = {
   ...deLists,
   ...deDocuments,
   ...dePlanning,
+  ...deMessages,
   auth: { ...deBase.auth, ...deAccount.auth },
   documentGenerator: {
     ...deBase.documentGenerator,

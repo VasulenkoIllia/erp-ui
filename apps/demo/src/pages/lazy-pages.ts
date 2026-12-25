@@ -67,6 +67,8 @@ export const PAGES = {
   timeline: lazyWithPreload(() =>
     import("./TimelinePage").then((m) => m.TimelinePage),
   ),
+  // Композер листа, листи в бренді компанії, шаблони й готові відповіді (ADR-0128).
+  email: lazyWithPreload(() => import("./EmailPage").then((m) => m.EmailPage)),
   // Майстер імпорту й діалог експорту; бібліотека xlsx вантажиться окремо, коли потрібен файл.
   importExport: lazyWithPreload(() =>
     import("./ImportExportPage").then((m) => m.ImportExportPage),

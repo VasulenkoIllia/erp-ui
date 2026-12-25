@@ -15,6 +15,10 @@
  * - `PATCH /<ресурс>/<id>/timeline/<entryId>` { version, body } → нотатка; чужа версія — 409 із
  *   `current`. Повідомлення вже пішло, зміни полів пише сервер: їх не змінюють.
  * - `DELETE /<ресурс>/<id>/timeline/<entryId>` → 204: нотатка чи файл.
+ * - `POST /<ресурс>/<id>/timeline/<entryId>/resend` без тіла → той самий запис, 200 (ADR-0128): вихідне
+ *   повідомлення зі станом `failed` стає `queued`, і сервер надсилає його знову тому самому отримувачу. Для
+ *   `queued` і `sent` сервер нічого не шле й повертає запис як є: друге натискання чи колега поруч не надішлють
+ *   листа двічі, тож ключа повтору немає. Нотатка, вхідне чи чужий запис — 404.
  * - `POST /<ресурс>/<id>/files` multipart (`requestId`, `file`) → запис `file`, 201. `url` у файлі —
  *   абсолютна адреса `http(s)`, що відкривається без заголовків і живе довше за відкриту картку: стрічка
  *   з каналом не перечитується сама. Відносну адресу кіт не показує посиланням. Файл сервер віддає з
@@ -345,6 +349,13 @@ export const TIMELINE_ENDPOINTS = {
     path: `${TIMELINE_RECORD}/timeline/:entryId`,
     norm: TIMELINE_NORM,
   },
+  resend: {
+    method: "POST",
+    path: `${TIMELINE_RECORD}/timeline/:entryId/resend`,
+    response: timelineEntrySchema,
+    norm: "ADR-0128",
+    errors: ["forbidden", "not_found"],
+  },
   uploadFile: {
     method: "POST",
     path: `${TIMELINE_RECORD}/files`,
@@ -438,6 +449,8 @@ export interface TimelineApi {
     input: { version: number; body: RichTextDoc },
   ) => Promise<TimelineEntry>
   remove: (target: TimelineTarget, entryId: string) => Promise<void>
+  /** Ще раз надіслати повідомлення, що не пішло; надіслане вдруге не йде. */
+  resend: (target: TimelineTarget, entryId: string) => Promise<TimelineEntry>
   uploadFile: (
     target: TimelineTarget,
     file: File,
@@ -511,6 +524,11 @@ export function createTimelineApi(client: ApiClient): TimelineApi {
         params: { ...recordOf(target), entryId },
       })
     },
+    resend: (target, entryId) =>
+      callEndpoint(client, TIMELINE_ENDPOINTS.resend, {
+        ...WRITE,
+        params: { ...recordOf(target), entryId },
+      }),
     uploadFile(target, file, requestId) {
       const body = new FormData()
       // Ключ перед файлом: сервер, що читає форму потоком, відхилить дубль до тіла файла.

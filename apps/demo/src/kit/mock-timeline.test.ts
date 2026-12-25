@@ -145,6 +145,50 @@ afterAll(() => {
   server.close()
 })
 
+describe("«Надіслати ще раз»", () => {
+  const addMessage = (id: string, fields: Record<string, unknown>) => {
+    addMockTimelineEntry({ ...TARGET, companyId: "a" }, {
+      id,
+      at: "2026-10-30T12:00:00.000Z",
+      kind: "message",
+      direction: "outgoing",
+      author: { id: "u-1", name: "Людина u-1" },
+      body: "Рахунок",
+      ...fields,
+    } as Parameters<typeof addMockTimelineEntry>[1])
+  }
+
+  it("ненадіслане стає в чергу й іде; друге натискання другого листа не шле", async () => {
+    addMessage("m-failed", { status: "failed" })
+    const first = await api.resend(TARGET, "m-failed")
+    expect(first).toMatchObject({ id: "m-failed", status: "queued" })
+    const again = await api.resend(TARGET, "m-failed")
+    expect(again).toMatchObject({ id: "m-failed" })
+    expect(again).not.toMatchObject({ status: "failed" })
+    const { total } = await api.list(TARGET, "message", 1, 20)
+    expect(total).toBe(1)
+  })
+
+  it("надіслане лишається надісланим", async () => {
+    addMessage("m-sent", { status: "sent" })
+    await expect(api.resend(TARGET, "m-sent")).resolves.toMatchObject({
+      status: "sent",
+    })
+  })
+
+  it("нотатка, вхідне й невідомий запис: 404", async () => {
+    addMessage("m-in", { direction: "incoming", status: undefined })
+    for (const id of ["plain", "m-in", "nothing"])
+      expect((await failure(api.resend(TARGET, id))).status).toBe(404)
+  })
+
+  it("хто не бачить запису, не надішле", async () => {
+    addMessage("m-failed", { status: "failed" })
+    signInMock(STRANGER.id)
+    expect((await failure(api.resend(TARGET, "m-failed"))).status).toBe(404)
+  })
+})
+
 describe("стрічка", () => {
   it("віддає і документ, і простий рядок, новіші першими", async () => {
     const { data, total } = await api.list(TARGET, "all", 1, 20)

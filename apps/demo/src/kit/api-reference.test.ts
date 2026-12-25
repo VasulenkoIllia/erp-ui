@@ -75,6 +75,10 @@ const GROUPS: Record<
     title: "Стрічка запису",
     source: "`TIMELINE_ENDPOINTS`, `lib/timeline`",
   },
+  messageTemplates: {
+    title: "Шаблони листів і готові відповіді",
+    source: "`MESSAGE_TEMPLATE_ENDPOINTS`, `lib/message-templates`",
+  },
   trash: { title: "Кошик", source: "`TRASH_ENDPOINTS`, `lib/trash`" },
   periodLock: {
     title: "Закриття періоду",

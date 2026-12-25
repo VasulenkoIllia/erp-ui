@@ -272,6 +272,7 @@
 | `POST /:resource/:id/timeline` | `requestId: string, kind: "note" \| "message", body: { type, content }` | `{ id, at, author, kind, body, version, editedAt?, deniedActions? } \| { id, at, author, kind, body, direction, status?, party? } \| { id, at, author, kind, changes } \| { id, at, author, kind, file, deniedActions? } \| { id, at, author, kind, activity } \| { id, at, author, text? }` | — | ADR-0053 |
 | `PATCH /:resource/:id/timeline/:entryId` | `version: integer, body: { type, content }` | як відповідь `POST /:resource/:id/timeline` | — | ADR-0053 |
 | `DELETE /:resource/:id/timeline/:entryId` | — | — | — | ADR-0053 |
+| `POST /:resource/:id/timeline/:entryId/resend` | — | як відповідь `POST /:resource/:id/timeline` | `forbidden`, `not_found` | ADR-0128 |
 | `POST /:resource/:id/files` | форма `multipart/form-data`: `requestId`, `file` | як відповідь `POST /:resource/:id/timeline` | — | ADR-0053 |
 | `GET /:resource/:id/followers` | — | `data: { id, name }[]` | — | ADR-0053 |
 | `PUT /:resource/:id/followers/:userId` | — | — | — | ADR-0053 |
@@ -280,6 +281,18 @@
 | `POST /:resource/:id/activities` | `type: string, title: string, dueDate: string, assigneeId: string, requestId: string` | `id: string, version: integer, type: string, title: string, dueDate: string, assignee: { id, name }, deniedActions?: Record<string, string>` | — | ADR-0053 |
 | `PATCH /:resource/:id/activities/:activityId` | `type?: string, title?: string, dueDate?: string, assigneeId?: string, version: integer, status?: "done" \| "cancelled"` | як відповідь `POST /:resource/:id/activities` | — | ADR-0053 |
 | `GET /me/activities` | — | `data: { id, version, type, title, dueDate, assignee, deniedActions?, record }[], total: integer` | — | ADR-0054 |
+
+## Шаблони листів і готові відповіді
+
+Карта: `MESSAGE_TEMPLATE_ENDPOINTS`, `lib/message-templates`.
+
+| Адреса | Тіло запиту | Відповідь | Помилки | Норма |
+| --- | --- | --- | --- | --- |
+| `GET /message-templates` | — | `data: { id, version, companyId?, kind, name, resource, language, subject, body }[], total: integer` | `forbidden`, `validation` | ADR-0128 |
+| `GET /message-templates/:id` | — | `id: string, version: integer, companyId?: string \| null, kind: "email" \| "reply", name: string, resource: string \| null, language: "uk" \| "en" \| "ru" \| "de" \| null, subject: string, body: string \| { type }` | `forbidden`, `not_found` | ADR-0128 |
+| `POST /message-templates` | `kind: "email" \| "reply", name: string, resource: string \| null, language: "uk" \| "en" \| "ru" \| "de" \| null, subject: string, body: string \| { type }` | як відповідь `GET /message-templates/:id` | `forbidden`, `validation` | ADR-0128 |
+| `PATCH /message-templates/:id` | `kind?: "email" \| "reply", name?: string, resource?: string \| null, language?: "uk" \| "en" \| "ru" \| "de" \| null, subject?: string, body?: string \| { type }, version: integer` | як відповідь `GET /message-templates/:id` | `forbidden`, `not_found`, `conflict`, `validation` | ADR-0128 |
+| `DELETE /message-templates/:id` | — | — | `forbidden`, `not_found` | ADR-0128 |
 
 ## Кошик
 
