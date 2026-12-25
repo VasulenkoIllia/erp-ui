@@ -191,7 +191,10 @@ export function conformanceHandlers() {
         "notes.created": { label: text("Запис створено") },
         "contacts.created": { label: text("Контакт створено") },
       },
-      apiResources: { notes: text("Записи") },
+      // Кожен ресурс драйвера: у тестового проекту `notes` немає, а запит токеном потребує права на свій ресурс.
+      apiResources: Object.fromEntries(
+        resources.map(({ resource }) => [resource, text(resource)]),
+      ),
       // Сесія в іншому браузері: моки показують адміністраторові лише збережені, а не ті, що відкрив «браузер».
       accountSeeds: Object.fromEntries(
         ["owner", "stranger"].map((key) => [
