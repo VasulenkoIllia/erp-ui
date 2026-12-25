@@ -14,6 +14,7 @@ import {
   createTransitionHandlers,
   documentDeniedActions,
 } from "@/registry/lib/mock-transitions"
+import { createMessageTemplateMocks } from "@/registry/lib/mock-message-templates"
 import { createListSettingsHandlers } from "@/registry/lib/mock-lists"
 import { createNumberingMocks } from "@/registry/lib/mock-numbering"
 import { createPeriodLockMocks } from "@/registry/lib/mock-period-lock"
@@ -90,6 +91,7 @@ import {
   pipelineDealSchema,
   type PipelineDeal,
 } from "@/data/pipeline"
+import { createLetterTemplateSeeds } from "@/data/letters"
 import { MY_ACTIVITY_SEEDS, TIMELINE_SEEDS } from "@/data/timeline"
 import {
   makeProductsWithTrash,
@@ -515,6 +517,11 @@ const documentTransitions = createTransitionHandlers({
   afterTransition: documentLock.afterTransition,
 })
 
+/** Шаблони листів і готові відповіді (UI12, ADR-0128) сторінки «Листи». */
+const letterTemplates = createMessageTemplateMocks({
+  seeds: createLetterTemplateSeeds,
+})
+
 /**
  * Модуль K2 «Рахунки клієнтам» (ADR-0070): обліковий документ — закритий період демо його стосується.
  * Видалена чернетка рахунку з замовлення звільняє замовлення B3, а оплачене дають оплати K4 (моки B3 і K4 —
@@ -712,6 +719,7 @@ export const handlers = [
   ...salesInvoices.handlers,
   ...salesPayments.handlers,
   ...numbering.handlers,
+  ...letterTemplates.handlers,
   ...periodLock.handlers,
   ...contacts.handlers,
   ...tasks.handlers,

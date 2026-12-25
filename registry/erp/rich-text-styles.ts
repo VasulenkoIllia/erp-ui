@@ -11,6 +11,18 @@ export const richTextContentClass =
 export const richTextMentionClass =
   "rounded-sm bg-muted px-0.5 font-medium text-foreground forced-colors:outline-1 forced-colors:outline-solid"
 
+/** Мітка змінної в полі: є в переліку чи без значення. */
+export type RichTextTokenTone = "filled" | "missing"
+
+/** Мітка без значення — ще й пунктирна лінія: різницю видно не лише кольором. */
+export const richTextTokenClasses: Readonly<Record<RichTextTokenTone, string>> =
+  {
+    filled:
+      "rounded-sm bg-info-soft px-0.5 text-info-foreground forced-colors:outline-1 forced-colors:outline-solid",
+    missing:
+      "rounded-sm bg-warning-soft px-0.5 text-warning-foreground underline decoration-dashed underline-offset-4 forced-colors:outline-1 forced-colors:outline-dashed",
+  }
+
 /** Рамка поля: стани такі самі, як у `ui/textarea`. */
 export const richTextFrameClass =
   "@container flex w-full min-w-0 flex-col rounded-lg border border-input bg-transparent transition-colors outline-none dark:bg-input/30"

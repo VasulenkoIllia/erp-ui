@@ -47,6 +47,7 @@ export const ROLES: MockRole[] = [
       "dictionary-defaults:*",
       "import-runs:read",
       "numbering-series:read",
+      "message-templates:*",
     ],
   },
   {
@@ -153,6 +154,7 @@ export const ROLES: MockRole[] = [
       "tags:read",
       "reasons:read",
       "dictionary-defaults:read",
+      "message-templates:read",
     ],
   },
   {
@@ -210,6 +212,7 @@ export const ROLES: MockRole[] = [
       "reasons:read",
       "dictionary-defaults:read",
       "numbering-series:read",
+      "message-templates:read",
     ],
   },
   // Сильніша за адміністратора й нікому не призначена: «стеля» в демо (ADR-0032) — Олена її не дасть,
@@ -465,6 +468,11 @@ export const PERMISSION_RESOURCES: Record<string, MockPermissionResource> = {
     label: { uk: "Нумерація документів", en: "Document numbering" },
     group: ADMIN,
     actions: ["read", "update"],
+  },
+  "message-templates": {
+    label: { uk: "Шаблони листів", en: "Message templates" },
+    group: ADMIN,
+    actions: ["read", "create", "update", "delete"],
   },
   // Закриті періоди (PF13, ADR-0069): читає кожен у компанії, тож у матриці лише зміна.
   "period-lock": {

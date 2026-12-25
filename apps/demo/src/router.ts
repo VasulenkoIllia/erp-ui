@@ -31,6 +31,7 @@ export const ROUTES = {
   documentGenerator: "/document-generator",
   richText: "/rich-text",
   timeline: "/timeline",
+  email: "/email",
   trash: "/trash",
   setup: "/setup",
   states: "/states",

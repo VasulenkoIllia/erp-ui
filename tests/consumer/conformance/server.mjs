@@ -15,6 +15,8 @@ import { createServer as createVite } from "vite"
 const SESSION_KEY = "erp-ui:mock-session"
 const API_PATH = "/api/v1"
 const MAILBOX_PATH = "/test-mail/invite"
+/** Поштовий сервер відмовив: повідомлення стрічки стає «Не надіслано». */
+const BOUNCE_PATH = "/test-mail/bounce"
 const FIXTURES = "/src/conformance/conformance.fixtures.ts"
 
 const stored = new Map()
@@ -126,6 +128,11 @@ async function handle(request) {
     return {
       response: new Response(await mockConformanceOptions.inviteToken(email)),
     }
+  }
+  if (url.pathname === BOUNCE_PATH) {
+    const message = JSON.parse(body.toString("utf8"))
+    await inTurn(() => mockConformanceOptions.failMessage(message))
+    return { response: new Response(null, { status: 204 }) }
   }
   if (isForeign(request, origin)) return { response: refusal(403, "forbidden") }
   const target = `${CONFORMANCE_BASE}${url.pathname.slice(API_PATH.length)}${url.search}`

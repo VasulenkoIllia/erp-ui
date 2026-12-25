@@ -18,7 +18,10 @@ export const FIXTURES = [
 ]
 const SERVER_START_TIMEOUT_MS = 60_000
 /** Моки, яких немає ні в пакунку `mocks`, ні в модулях, а дані самоперевірки їх беруть. */
-export const CONFORMANCE_MOCK_ITEMS = ["lib/mock-views"]
+export const CONFORMANCE_MOCK_ITEMS = [
+  "lib/mock-message-templates",
+  "lib/mock-views",
+]
 
 /** Шляхи реєстру → шляхи проекту, як їх переписує CLI shadcn. */
 const PROJECT_PATHS = [

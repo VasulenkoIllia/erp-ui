@@ -48,6 +48,8 @@ export interface RecordTimelineProps {
   readOnly?: boolean
   /** `false`: у проекта немає пошти, лишаються нотатки, зникає й фільтр повідомлень. */
   messages?: boolean
+  /** `false`: сервер проекту ще не має адреси «Надіслати ще раз» (ADR-0128), кнопки немає. */
+  resend?: boolean
   /** `false`: файлів немає, ні кнопки, ні фільтра. */
   files?: boolean
   followers?: boolean
@@ -104,6 +106,7 @@ function TimelineBody({
   id,
   readOnly = false,
   messages = true,
+  resend = true,
   files = true,
   followers = true,
   activities = true,
@@ -174,6 +177,7 @@ function TimelineBody({
         filter={filter}
         actions={actions}
         readOnly={readOnly}
+        canResend={resend}
         mentions={mentions}
         renderMention={renderMention}
         onResetFilter={() => {

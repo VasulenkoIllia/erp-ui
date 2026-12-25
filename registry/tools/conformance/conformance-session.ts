@@ -7,6 +7,7 @@ import { AUTH_ENDPOINTS } from "@/lib/auth-core"
 import type { Endpoint, EndpointMap } from "@/lib/endpoints"
 import { RESOURCE_ENDPOINTS } from "@/lib/resource-endpoints"
 import { BACKGROUND_HEADER, SESSION_EXPIRES_HEADER } from "@/lib/session"
+import { TIMELINE_ENDPOINTS } from "@/lib/timeline"
 
 import type { ConformanceDriver, ResourceProbe } from "./conformance-driver"
 import {
@@ -102,11 +103,14 @@ interface GuestCall {
 
 /** Адреси, які ресурс має за своїм описом: 404 замість 401 на них — уже вада. */
 function describedEndpoints(probe: ResourceProbe): ReadonlySet<Endpoint> {
-  const { permanent, unchangeable, pins, document } = probe
+  const { permanent, unchangeable, pins, timeline, document } = probe
   const described = new Set(BASIC_RESOURCE_ENDPOINTS)
   if (permanent) described.delete(RESOURCE_ENDPOINTS.remove)
   if (unchangeable) described.delete(RESOURCE_ENDPOINTS.update)
   if (pins) described.add(RESOURCE_ENDPOINTS.pin).add(RESOURCE_ENDPOINTS.unpin)
+  if (timeline)
+    for (const endpoint of Object.values(TIMELINE_ENDPOINTS))
+      if (endpoint.path.includes(RESOURCE_PARAM)) described.add(endpoint)
   if (document) described.add(RESOURCE_ENDPOINTS.documentFlow)
   return described
 }

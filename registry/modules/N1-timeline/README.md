@@ -61,6 +61,7 @@ const slots = useRecordSlots({ record, resource: "invoices", aside: timelineModu
 Файл проекту `src/extensions/N1-timeline.ts` (тип `TimelineExtension`):
 
 - `card.messages: false` — проект без пошти: лишаються нотатки, зникає й фільтр повідомлень.
+- `card.resend: false` — сервер ще не має адреси «Надіслати ще раз» (ADR-0128): кнопки біля ненадісланого повідомлення немає.
 - `card.files`, `card.followers`, `card.activities: false` — без файлів, підписників, запланованих дій.
 - `card.mentions` — свій пошук людей чи `false`; `card.renderMention` — згадка посиланням на людину; `card.maxFileBytes` — найбільший файл.
 - `card.label` — назва блоку; типово «Стрічка».

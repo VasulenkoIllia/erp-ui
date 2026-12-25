@@ -9,6 +9,7 @@ import { enImport } from "@/registry/lib/i18n-en-import"
 import { enDocuments } from "@/registry/lib/i18n-en-documents"
 import { enDocumentGenerator } from "@/registry/lib/i18n-en-document-generator"
 import { enDocumentLines } from "@/registry/lib/i18n-en-document-lines"
+import { enEmail } from "@/registry/lib/i18n-en-email"
 import { enNumbering } from "@/registry/lib/i18n-en-numbering"
 import { enParty } from "@/registry/lib/i18n-en-party"
 import { enPeriodLock } from "@/registry/lib/i18n-en-period-lock"
@@ -1479,6 +1480,7 @@ export const en = {
   ...enRealtime,
   ...enRichText,
   ...enTimeline,
+  ...enEmail,
   ...enWizard,
   ...enImport,
   ...enDocuments,

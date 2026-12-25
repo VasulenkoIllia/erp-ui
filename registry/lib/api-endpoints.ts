@@ -12,6 +12,7 @@ import { COMPANY_ENDPOINTS } from "@/registry/lib/company"
 import type { EndpointMap } from "@/registry/lib/endpoints"
 import { INVITATION_ENDPOINTS } from "@/registry/lib/invitations"
 import { INVITE_CHECK_ENDPOINTS } from "@/registry/lib/invite-check"
+import { MESSAGE_TEMPLATE_ENDPOINTS } from "@/registry/lib/message-templates"
 import { NOTIFICATION_ENDPOINTS } from "@/registry/lib/notifications"
 import { NUMBERING_ENDPOINTS } from "@/registry/lib/numbering"
 import { PERIOD_LOCK_ENDPOINTS } from "@/registry/lib/period-lock"
@@ -50,6 +51,7 @@ export const API_ENDPOINTS = {
   listSettings: LIST_SETTINGS_ENDPOINTS,
   savedViews: SAVED_VIEW_ENDPOINTS,
   timeline: TIMELINE_ENDPOINTS,
+  messageTemplates: MESSAGE_TEMPLATE_ENDPOINTS,
   trash: TRASH_ENDPOINTS,
   periodLock: PERIOD_LOCK_ENDPOINTS,
   numbering: NUMBERING_ENDPOINTS,

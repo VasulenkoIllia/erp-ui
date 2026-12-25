@@ -173,6 +173,7 @@ const TIMELINE_METHODS: Record<keyof TimelineApi, true> = {
   post: true,
   updateNote: true,
   remove: true,
+  resend: true,
   uploadFile: true,
   followers: true,
   follow: true,

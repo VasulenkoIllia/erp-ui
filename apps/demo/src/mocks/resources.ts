@@ -46,6 +46,7 @@ export const MOCK_RESOURCES = [
   "meetings",
   "realtime",
   "timeline",
+  "message-templates",
 ]
 
 /**

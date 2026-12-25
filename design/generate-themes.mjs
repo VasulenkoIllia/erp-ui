@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * Генератор design/themes.css з design/palette-tokens.json (джерело правди для кольорів).
- *   node design/generate-themes.mjs          — перезаписати themes.css
- *   node design/generate-themes.mjs --check  — перевірити, що themes.css актуальний (для CI)
- * Руками themes.css не правимо.
+ * Генератор design/themes.css і кольорів листа registry/lib/email-colors.ts (ADR-0128) з
+ * design/palette-tokens.json (джерело правди для кольорів).
+ *   node design/generate-themes.mjs          — перезаписати обидва файли
+ *   node design/generate-themes.mjs --check  — перевірити, що вони актуальні (для CI)
+ * Руками ці файли не правимо.
  */
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const designDir = path.dirname(fileURLToPath(import.meta.url))
 const TOKENS = path.join(designDir, "palette-tokens.json")
 const OUTPUT = path.join(designDir, "themes.css")
+const EMAIL_OUTPUT = path.join(designDir, "../registry/lib/email-colors.ts")
 
 /** Порядок палітр у файлі; перша — типова (`:root` без атрибута). */
 const ORDER = ["sapphire", "indigo", "graphite", "teal", "terracotta"]
@@ -285,20 +287,71 @@ export function generateThemes({ dataColors, ...palettes }) {
   return parts.join("")
 }
 
+/** Кольори листа: світлі токени палітри, якими пишемо текст, рамку й кнопку. */
+const EMAIL_COLOR_KEYS = [
+  "background",
+  "card",
+  "foreground",
+  "mutedForeground",
+  "border",
+  "primary",
+  "primaryForeground",
+]
+
+const EMAIL_HEADER = `/**
+ * Кольори листа за палітрою компанії (ADR-0128). Згенеровано з design/palette-tokens.json (\`pnpm themes\`), руками
+ * не правимо. Пошта не знає ні змінних CSS, ні OKLCH, тож тут hex світлої теми: пари тексту й тла ті самі, що
+ * перевіряє звіт контрасту.
+ */
+import type { Palette } from "@/registry/lib/appearance-core"
+`
+
+/** `lib/email-colors.ts`: hex світлих токенів кожної палітри. */
+export function generateEmailColors(tokens) {
+  const mark = "// erp-ui: allow-raw-value — лист, згенеровано з токенів"
+  const palettes = ORDER.map((id) => {
+    const colors = EMAIL_COLOR_KEYS.map((key) => {
+      const hex = tokens[id]?.light?.[key]?.hex
+      if (!hex) throw new Error(`${id}: немає hex токена ${key}`)
+      return `    ${key}: "${hex}", ${mark}`
+    })
+    return `  ${id}: {\n${colors.join("\n")}\n  },`
+  })
+  const fields = EMAIL_COLOR_KEYS.map((key) => `  readonly ${key}: string`)
+  return `${EMAIL_HEADER}
+export interface EmailColors {
+${fields.join("\n")}
+}
+
+export const EMAIL_COLORS: Readonly<Record<Palette, EmailColors>> = {
+${palettes.join("\n")}
+}
+`
+}
+
 function main() {
-  const css = generateThemes(JSON.parse(readFileSync(TOKENS, "utf8")))
+  const tokens = JSON.parse(readFileSync(TOKENS, "utf8"))
+  const outputs = [
+    [OUTPUT, generateThemes(tokens)],
+    [EMAIL_OUTPUT, generateEmailColors(tokens)],
+  ]
   if (process.argv.includes("--check")) {
-    if (readFileSync(OUTPUT, "utf8") !== css) {
-      console.error(
-        "design/themes.css застарів або правлений вручну. Запустіть `pnpm themes` і закомітьте результат.",
-      )
-      process.exit(1)
+    for (const [file, text] of outputs) {
+      const name = path.relative(path.join(designDir, ".."), file)
+      if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
+        console.error(
+          `${name} застарів або правлений вручну. Запустіть \`pnpm themes\` і закомітьте результат.`,
+        )
+        process.exit(1)
+      }
+      console.log(`${name}: актуальний`)
     }
-    console.log("themes.css: актуальний")
     return
   }
-  writeFileSync(OUTPUT, css)
-  console.log(`Записано ${path.relative(process.cwd(), OUTPUT)}`)
+  for (const [file, text] of outputs) {
+    writeFileSync(file, text)
+    console.log(`Записано ${path.relative(process.cwd(), file)}`)
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()

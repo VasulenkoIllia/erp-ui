@@ -1,7 +1,12 @@
 import * as React from "react"
 // Peer-залежність `@tiptap/suggestion`: реєстр бере пакети елемента лише з імпортів.
 import type {} from "@floating-ui/dom"
-import type { Attributes, Extensions, JSONContent } from "@tiptap/core"
+import type {
+  Attributes,
+  Editor as TiptapEditor,
+  Extensions,
+  JSONContent,
+} from "@tiptap/core"
 import Blockquote from "@tiptap/extension-blockquote"
 import Bold from "@tiptap/extension-bold"
 import Document from "@tiptap/extension-document"
@@ -31,6 +36,13 @@ import {
   richTextLinkSlot,
   richTextMentionClass,
 } from "@/registry/erp/rich-text-styles"
+import {
+  createTokenLooks,
+  createTokensExtension,
+  useTokenLook,
+  type RichTextTokenLook,
+  type TokenLooks,
+} from "@/registry/erp/rich-text-tokens"
 import { RichTextToolbar } from "@/registry/erp/rich-text-toolbar"
 import { useMentionSearch } from "@/registry/hooks/use-mention-search"
 import {
@@ -97,6 +109,11 @@ const FOCUS_CLASS =
 
 export interface RichTextHandle {
   focus: () => void
+  /**
+   * Вставити текст чи документ на місце курсора (замість виділеного) і перейти в поле. Необов'язковий: свою
+   * реалізацію поля, написану до появи методу, він не ламає; редактор кіта має його завжди.
+   */
+  insert?: (content: string | RichTextDoc) => void
 }
 
 export interface RichTextEditorProps {
@@ -108,6 +125,8 @@ export interface RichTextEditorProps {
   placeholder?: string
   /** Свій пошук людей; `false` вимикає згадки. Без нього — довідник `users` (`useMentionSearch`). */
   mentions?: MentionSearch | false
+  /** Показати мітки `{customer.name}` (`lib/letter-variables`): вигляд за ключем. Без нього мітка — просто текст. */
+  tokenLook?: RichTextTokenLook
   className?: string
   editorRef?: React.Ref<RichTextHandle>
   "aria-label"?: string
@@ -116,8 +135,9 @@ export interface RichTextEditorProps {
   "aria-invalid"?: boolean | "true" | "false"
 }
 
-function createExtensions(menu: MentionMenu): Extensions {
+function createExtensions(menu: MentionMenu, tokens: TokenLooks): Extensions {
   return [
+    createTokensExtension(tokens),
     Document,
     Paragraph,
     Text,
@@ -199,6 +219,30 @@ function useLabelFocus(labelId: string | undefined, focus: () => void) {
   }, [labelId, focus])
 }
 
+/**
+ * Рядок — вузлом тексту: рядок для Tiptap — HTML, і `<` у вставленому слові зник би. Документ з одного абзацу —
+ * теж рядок: інакше він розірвав би речення, у яке його вставили.
+ */
+function insertContent(
+  editor: TiptapEditor,
+  content: string | RichTextDoc,
+  hasCursor: boolean,
+) {
+  const blocks = toRichText(content).content
+  const [first] = blocks
+  const nodes =
+    blocks.length === 1 && first?.type === "paragraph"
+      ? (first.content ?? [])
+      : blocks
+  if (nodes.length)
+    editor
+      .chain()
+      // У текст ще не заходили: курсор ProseMirror на початку, а людина чекає вставленого в кінці.
+      .focus(hasCursor ? null : "end")
+      .insertContent([...nodes] as JSONContent[])
+      .run()
+}
+
 function Editor({
   id,
   value,
@@ -206,6 +250,7 @@ function Editor({
   onBlur,
   placeholder,
   search,
+  tokenLook,
   className,
   editorRef,
   "aria-label": label,
@@ -214,7 +259,8 @@ function Editor({
   "aria-invalid": invalid,
 }: Omit<RichTextEditorProps, "mentions"> & { search: MentionSearch | null }) {
   const [menu] = React.useState(createMentionMenu)
-  const [extensions] = React.useState(() => createExtensions(menu))
+  const [tokens] = React.useState(() => createTokenLooks(tokenLook ?? null))
+  const [extensions] = React.useState(() => createExtensions(menu, tokens))
   const [initial] = React.useState(() => {
     const doc = toRichText(value)
     return { content: toContent(doc), json: JSON.stringify(doc) }
@@ -247,11 +293,15 @@ function Editor({
     [id, label, labelledBy, describedBy, isInvalid, placeholder, hasMentions],
   )
   const emitted = React.useRef(initial.json)
+  const hasCursor = React.useRef(false)
   const editor = useEditor({
     extensions,
     content: initial.content,
     editorProps,
     injectCSS: false,
+    onFocus: () => {
+      hasCursor.current = true
+    },
     onUpdate: ({ editor: current }) => {
       const doc = toRichText(current.getJSON())
       emitted.current = JSON.stringify(doc)
@@ -263,6 +313,7 @@ function Editor({
     const next = JSON.stringify(doc)
     if (next === emitted.current) return
     emitted.current = next
+    if (!editor.isFocused) hasCursor.current = false
     // Поза історією: Ctrl+Z не повертає текст попереднього запису у форму.
     editor
       .chain()
@@ -270,10 +321,20 @@ function Editor({
       .setContent(toContent(doc), { emitUpdate: false })
       .run()
   }, [editor, value])
+  useTokenLook(editor, tokens, tokenLook)
   const focus = React.useCallback(() => {
     editor.commands.focus()
   }, [editor])
-  React.useImperativeHandle(editorRef, () => ({ focus }), [focus])
+  React.useImperativeHandle(
+    editorRef,
+    () => ({
+      focus,
+      insert: (content) => {
+        insertContent(editor, content, hasCursor.current)
+      },
+    }),
+    [editor, focus],
+  )
   useLabelFocus(labelledBy, focus)
   const dismissMention = React.useCallback(() => {
     exitSuggestion(editor.view, MENTION_PLUGIN_KEY)

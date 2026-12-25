@@ -1,11 +1,11 @@
 import * as React from "react"
 
-/** Значення, що змінилось `delayMs` тому й більше не змінювалось. */
-export function useDebouncedValue(value: string, delayMs: number): string {
-  const [settled, setSettled] = React.useState(value)
+/** Значення, що змінилось `delayMs` тому й більше не змінювалось. Об'єкт має бути сталим між рендерами (`useMemo`). */
+export function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [settled, setSettled] = React.useState(() => value)
   React.useEffect(() => {
     const timer = setTimeout(() => {
-      setSettled(value)
+      setSettled(() => value)
     }, delayMs)
     return () => {
       clearTimeout(timer)

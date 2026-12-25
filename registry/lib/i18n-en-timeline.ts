@@ -42,6 +42,8 @@ export const enTimeline: ErpUiTranslation<typeof ukTimeline> = {
       sent: "Sent",
       failed: "Not sent",
     },
+    resend: "Send again",
+    resent: "Sending again",
     entryActions: "Actions for the entry from {{time}}",
     edit: "Edit",
     delete: "Delete",

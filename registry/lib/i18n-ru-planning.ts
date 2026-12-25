@@ -360,6 +360,8 @@ export const ruPlanning = {
       sent: "Отправлено",
       failed: "Не отправлено",
     },
+    resend: "Отправить ещё раз",
+    resent: "Отправляем ещё раз",
     entryActions: "Действия с записью от {{time}}",
     edit: "Изменить",
     delete: "Удалить",

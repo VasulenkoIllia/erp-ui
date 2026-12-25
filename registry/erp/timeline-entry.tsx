@@ -18,6 +18,7 @@ import {
   type RichTextViewProps,
 } from "@/registry/erp/rich-text-view"
 import { TimelineNoteEditor } from "@/registry/erp/timeline-note-editor"
+import { TimelineResend } from "@/registry/erp/timeline-resend"
 import { useRecordDenialReason } from "@/registry/hooks/use-record-access"
 import type { TimelineActions } from "@/registry/hooks/use-timeline"
 import { useFormat } from "@/registry/lib/format"
@@ -49,6 +50,8 @@ export interface TimelineEntryItemProps {
   entry: TimelineEntry
   actions: TimelineActions
   readOnly: boolean
+  /** `false` — сервер ще не вміє «Надіслати ще раз» (ADR-0128). */
+  canResend?: boolean
   mentions?: MentionSearch | false
   renderMention?: RichTextViewProps["renderMention"]
   /** `opener` — кнопка меню: пункт зник разом із меню, а фокус має кудись повернутись. */
@@ -280,11 +283,13 @@ export function TimelineEntryItem({
   entry,
   actions,
   readOnly,
+  canResend = true,
   mentions,
   renderMention,
   onDelete,
 }: TimelineEntryItemProps) {
   const t = useErpUiT(ukTimeline)
+  const format = useFormat()
   const [isEditing, setIsEditing] = React.useState(false)
   const item = React.useRef<HTMLLIElement>(null)
   const menuButton = React.useRef<HTMLButtonElement>(null)
@@ -336,6 +341,18 @@ export function TimelineEntryItem({
             </span>
           ) : null}
           {entry.kind === "message" ? <MessageMeta entry={entry} /> : null}
+          {entry.kind === "message" &&
+          entry.direction === "outgoing" &&
+          entry.status === "failed" &&
+          canResend &&
+          !readOnly ? (
+            <TimelineResend
+              entryId={entry.id}
+              time={format.date(entry.at, "dateTime")}
+              actions={actions}
+              entryRef={item}
+            />
+          ) : null}
           {canChange ? (
             <EntryMenu
               entry={entry}

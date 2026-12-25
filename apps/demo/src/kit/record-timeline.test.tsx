@@ -1,6 +1,7 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query"
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -79,6 +80,7 @@ function setup(
     post: vi.fn(() => Promise.resolve(note("n2"))),
     updateNote: vi.fn(() => Promise.resolve(note("n1"))),
     remove: vi.fn(() => Promise.resolve()),
+    resend: vi.fn(() => Promise.resolve(note("m1"))),
     uploadFile: vi.fn(() => Promise.resolve(note("f"))),
     followers: vi.fn(() => Promise.resolve([])),
     follow: vi.fn(() => Promise.resolve()),
@@ -182,6 +184,62 @@ describe("RecordTimeline: перше завантаження", () => {
       await screen.findByRole("button", { name: "Спробувати ще" }),
     )
     expect(await screen.findByText("Нотатка n1")).toBeInTheDocument()
+  })
+
+  it("ненадіслане: «Надіслати ще раз» шле той самий запис, фокус лишається на ньому", async () => {
+    const message = (status: "failed" | "queued"): TimelineEntry => ({
+      id: "m1",
+      at: "2026-10-30T10:00:00.000Z",
+      kind: "message",
+      direction: "outgoing",
+      status,
+      author: { id: "u-1", name: "Олена Коваль" },
+      body: doc("Рахунок"),
+    })
+    const list = vi.fn(() => Promise.resolve(pageOf([message("failed")])))
+    const resend = vi.fn(() => {
+      list.mockResolvedValue(pageOf([message("queued")]))
+      return Promise.resolve(message("queued"))
+    })
+    setup({ list, resend })
+    const button = await screen.findByRole("button", {
+      name: /Надіслати ще раз/,
+    })
+    await userEvent.click(button)
+    expect(resend).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ resource: "invoices", id: "inv-1" }),
+      "m1",
+    )
+    await waitFor(() => {
+      expect(button).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(document.activeElement).toHaveAttribute(
+        "data-slot",
+        "timeline-entry",
+      )
+    })
+  })
+
+  it("проект без повтору (`resend={false}`) і лише читання: кнопки немає", async () => {
+    const failed: TimelineEntry = {
+      id: "m1",
+      at: "2026-10-30T10:00:00.000Z",
+      kind: "message",
+      direction: "outgoing",
+      status: "failed",
+      author: { id: "u-1", name: "Олена Коваль" },
+      body: doc("Рахунок"),
+    }
+    const list = vi.fn(() => Promise.resolve(pageOf([failed])))
+    for (const props of [{ resend: false }, { readOnly: true }]) {
+      setup({ list }, props)
+      expect(await screen.findByText("Не надіслано")).toBeVisible()
+      expect(
+        screen.queryByRole("button", { name: /Надіслати ще раз/ }),
+      ).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it("порожньо: пояснення й дія веде у поле", async () => {

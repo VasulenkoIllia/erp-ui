@@ -34,8 +34,8 @@ import type { ApiClient } from "@/registry/lib/api"
 import { callEndpoint, type EndpointMap } from "@/registry/lib/endpoints"
 
 /**
- * Службові ресурси кіта: записів у них немає. Каталог прав не дає їм «Свої / Усі» (ADR-0038), а токен API до них
- * не ходить (ADR-0127).
+ * Службові ресурси кіта: люди й налаштування компанії, зокрема шаблони листів. Каталог прав не дає їм «Свої / Усі»
+ * (ADR-0038), а токен API до них не ходить (ADR-0127): змінений шаблон пішов би клієнтам від імені компанії.
  */
 export const SERVICE_RESOURCES: ReadonlySet<string> = new Set([
   "users",
@@ -47,6 +47,7 @@ export const SERVICE_RESOURCES: ReadonlySet<string> = new Set([
   "numbering-series",
   "period-lock",
   "period-lock-exceptions",
+  "message-templates",
 ])
 
 export const roleSchema = z.object({

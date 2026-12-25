@@ -11,6 +11,7 @@ import { ruBase } from "@/registry/lib/i18n-ru-base"
 import { ruCompany } from "@/registry/lib/i18n-ru-company"
 import { ruDocuments } from "@/registry/lib/i18n-ru-documents"
 import { ruLists } from "@/registry/lib/i18n-ru-lists"
+import { ruMessages } from "@/registry/lib/i18n-ru-messages"
 import { ruPlanning } from "@/registry/lib/i18n-ru-planning"
 
 export const ru = {
@@ -21,6 +22,7 @@ export const ru = {
   ...ruLists,
   ...ruDocuments,
   ...ruPlanning,
+  ...ruMessages,
   auth: { ...ruBase.auth, ...ruAccount.auth },
   documentGenerator: {
     ...ruBase.documentGenerator,

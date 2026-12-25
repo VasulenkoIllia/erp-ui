@@ -17,6 +17,7 @@ import type ukMessages from "./i18n/uk.json"
 export interface TimelineCardExtension extends Pick<
   RecordTimelineProps,
   | "messages"
+  | "resend"
   | "files"
   | "followers"
   | "activities"

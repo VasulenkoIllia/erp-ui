@@ -23,6 +23,7 @@ import { JOINING_SCENARIOS } from "./conformance-joining"
 import { AUDIT_SCENARIOS } from "./conformance-journal"
 import { LINK_SCENARIOS, RESOURCE_LINK_SCENARIOS } from "./conformance-links"
 import { LIST_SCENARIOS } from "./conformance-lists"
+import { MESSAGE_SCENARIOS } from "./conformance-messages"
 import { NUMBERING_SCENARIOS } from "./conformance-numbering"
 import { OWNER_SCENARIOS } from "./conformance-owner"
 import { PEOPLE_SCENARIOS } from "./conformance-people"
@@ -73,6 +74,7 @@ export const RESOURCE_GROUPS = {
   Журнал: AUDIT_SCENARIOS,
   "Масові дії": BULK_SCENARIOS,
   Закріплення: PIN_SCENARIOS,
+  "Листи й шаблони": MESSAGE_SCENARIOS,
 } as const satisfies Record<string, readonly ResourceScenario[]>
 
 /** Сценарії документа: лише для ресурсів з `document` в описі. */

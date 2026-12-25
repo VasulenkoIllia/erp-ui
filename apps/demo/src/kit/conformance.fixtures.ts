@@ -8,9 +8,13 @@ import {
 } from "@/registry/lib/mock-company-roles"
 import type { MockPermissionResource } from "@/registry/lib/mock-team"
 import { createBulkHandlers, createJobHandlers } from "@/registry/lib/mock-jobs"
+import { createMessageTemplateMocks } from "@/registry/lib/mock-message-templates"
 import { createListSettingsHandlers } from "@/registry/lib/mock-lists"
 import { subscribeMockMessages } from "@/registry/lib/mock-server"
-import { timelineTargetMock } from "@/registry/lib/mock-timeline-store"
+import {
+  changeMockTimeline,
+  timelineTargetMock,
+} from "@/registry/lib/mock-timeline-store"
 import { createTrashMocks } from "@/registry/lib/mock-trash"
 import { createSavedViewHandlers } from "@/registry/lib/mock-views"
 import {
@@ -22,7 +26,11 @@ import { usersConformance } from "@/registry/modules/A2-users/conformance"
 import { createUsersMocks } from "@/registry/modules/A2-users/mocks"
 import { dictionariesConformance } from "@/registry/modules/A6-dictionaries/conformance"
 import { createDictionariesMocks } from "@/registry/modules/A6-dictionaries/mocks"
-import { contactsConformance } from "@/registry/modules/B1-contacts/conformance"
+import {
+  contactProbe,
+  organizationProbe,
+  segmentProbe,
+} from "@/registry/modules/B1-contacts/conformance"
 import { RESPONSIBLE_ID } from "@/registry/modules/B1-contacts/contract"
 import { createContactsMocks } from "@/registry/modules/B1-contacts/mocks"
 import { createTimelineMocks } from "@/registry/modules/N1-timeline/mocks"
@@ -31,6 +39,7 @@ import type {
   ConformanceFetch,
   ResourceProbe,
 } from "@/registry/tools/conformance/conformance-driver"
+import { messageTemplateProbe } from "@/registry/tools/conformance/conformance-messages"
 import { conformanceSeed } from "@/registry/tools/conformance/conformance-seed"
 
 import {
@@ -70,9 +79,12 @@ const notesProbe: ResourceProbe = {
 
 const resources: readonly ResourceProbe[] = [
   notesProbe,
-  ...contactsConformance,
+  { ...contactProbe, timeline: true },
+  organizationProbe,
+  segmentProbe,
   ...dictionariesConformance,
   ...moduleProbes,
+  messageTemplateProbe,
 ]
 const PASSWORD = "mock-password"
 const seed = conformanceSeed(
@@ -216,6 +228,7 @@ export function conformanceHandlers() {
     ...createDictionariesMocks({ baseUrl, companies: ["north", "south"] })
       .handlers,
     ...trash.handlers,
+    ...createMessageTemplateMocks({ baseUrl }).handlers,
     ...createSavedViewHandlers({ baseUrl }),
     ...createListSettingsHandlers({ baseUrl }),
     ...createJobHandlers({ baseUrl }),
@@ -288,6 +301,16 @@ export const mockConformanceOptions: ConformanceOptions = {
     return token
       ? Promise.resolve(token)
       : Promise.reject(new Error(`Листа із запрошенням на ${email} не було`))
+  },
+  failMessage: ({ resource, recordId, entryId }) => {
+    const isFound = changeMockTimeline(`${resource}/${recordId}`, (record) => {
+      const entry = record.entries.find(({ id }) => id === entryId)
+      if (entry) entry.status = "failed"
+      return Boolean(entry)
+    })
+    return isFound
+      ? Promise.resolve()
+      : Promise.reject(new Error(`Повідомлення ${entryId} у стрічці немає`))
   },
   skip: {
     "session.logout-revokes": BROWSER_SESSION,
